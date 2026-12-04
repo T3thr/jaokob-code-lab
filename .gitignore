@@ -1,0 +1,74 @@
+# =====================================================================================
+# jaokob-code-lab · .gitignore (Public Repository Hygiene & Private Dev Docs)
+#
+# NOTE FOR AI AGENTS & DEVELOPERS:
+# Files ignored under "Private / Internal Dev Docs" stay on the local machine so they
+# are NOT leaked to the public GitHub repo, BUT AI agents MUST still read and follow
+# them during local development. NEVER run `git add -f` on any ignored path below.
+# =====================================================================================
+
+# ---------------------------------------------------------------------
+# 1. OS, Build Artifacts, Dependencies & Secrets (Always Ignored)
+# ---------------------------------------------------------------------
+.DS_Store
+**/.DS_Store
+Thumbs.db
+
+# Local secrets & environment variables
+.env
+.env.*
+!.env.example
+
+# Package managers, Node & Monorepo build outputs
+node_modules/
+.pnpm-store/
+.turbo/
+.next/
+out/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Python & local verification caches
+__pycache__/
+*.pyc
+.venv/
+
+# Test & Playwright outputs
+playwright-report/
+test-results/
+output/playwright/
+
+# ---------------------------------------------------------------------
+# 2. Local AI Agent Harnesses & Steering Files (Private, Readable in Dev)
+# ---------------------------------------------------------------------
+AGENTS.md
+CLAUDE.md
+.agents/
+.claude/
+.cursorrules
+.mimocode/
+
+# ---------------------------------------------------------------------
+# 3. Private / Internal Planning, Audit & Local-Path Docs (Readable in Dev)
+#    (Uncomment/comment any line below if you later want it public on GitHub)
+# ---------------------------------------------------------------------
+docs/sprints/
+docs/changelog/
+docs/traceability/
+docs/rfc/
+docs/archive/
+docs/integration/
+docs/private/
+
+# ---------------------------------------------------------------------
+# 4. Raw Source Binaries / Copyrighted PDFs / Local Ingest Drops
+#    (Keep raw/README.md, MANIFEST.sha256, INGESTION_LEDGER.yaml & .gitkeep public)
+# ---------------------------------------------------------------------
+raw/inbox/*
+!raw/inbox/.gitkeep
+raw/processing/*
+raw/archive/*
+!raw/archive/.gitkeep
