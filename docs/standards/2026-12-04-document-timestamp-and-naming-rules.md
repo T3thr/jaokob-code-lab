@@ -1,9 +1,9 @@
 ---
 title: "มาตรฐานเวลาอ้างอิง การตั้งชื่อเอกสาร และการจัดเก็บ Changelog รายเดือน (Document Timestamp & Naming Rules)"
-timestamp: "2026-12-04T19:21:21+07:00"
+timestamp: "2026-12-04T23:50:33+07:00"
 created_at: "2026-12-04T19:21:21+07:00"
-updated_at: "2026-12-04T19:21:21+07:00"
-version: "1.0.0"
+updated_at: "2026-12-04T23:50:33+07:00"
+version: "1.0.1"
 status: "active"
 owner: "main-director"
 standard_ref: "ISO/IEC/IEEE 12207:2017 & ISO 9001:2015"
@@ -22,10 +22,10 @@ standard_ref: "ISO/IEC/IEEE 12207:2017 & ISO 9001:2015"
 ```yaml
 ---
 title: "ชื่อเอกสาร"
-timestamp: "2026-12-04T19:21:21+07:00"
+timestamp: "2026-12-04T23:50:33+07:00"
 created_at: "2026-12-04T19:21:21+07:00"
-updated_at: "2026-12-04T19:21:21+07:00"
-version: "1.0.0"
+updated_at: "2026-12-04T23:50:33+07:00"
+version: "1.0.1"
 status: "active"
 owner: "main-director"
 ---
@@ -65,6 +65,7 @@ owner: "main-director"
 | **Phase / Sprint SSOT Plan** | `docs/sprints/` | `YYYY-MM-DD-phase-NN-ssot.md` | `docs/sprints/2026-12-04-phase-01-ssot.md` |
 | **Architecture Decision Record** | `docs/adr/` | `YYYY-MM-DD-ADR-NNN-<short-slug>.md` | `docs/adr/2026-12-04-ADR-001-web-monorepo-and-local-first-stack.md` |
 | **Traceability Matrix** | `docs/traceability/` | `YYYY-MM-DD-phase-NN-traceability-matrix.md` | `docs/traceability/2026-12-04-phase-01-traceability-matrix.md` |
+| **Curriculum Syllabus SSOT** | `docs/curriculum/` | `YYYY-MM-DD-<lang>-<track>-syllabus-ssot.md` | `docs/curriculum/2026-12-04-cpp-iot-syllabus-ssot.md` |
 | **Project Standard / Rule** | `docs/standards/` | `YYYY-MM-DD-<short-slug>.md` | `docs/standards/2026-12-04-document-timestamp-and-naming-rules.md` |
 | **Change Request / RFC** | `docs/rfc/` | `YYYY-MM-DD-CR-NNNN-<short-slug>.md` | `docs/rfc/2026-12-05-CR-0001-example-change.md` |
 | **Historical Archive** | `docs/archive/` | `YYYY-MM-DD-<short-slug>.md` | `docs/archive/2026-12-31-phase-0-snapshot.md` |
@@ -86,6 +87,6 @@ owner: "main-director"
 
 1. ไฟล์ `.md` / `.mdx` ทุกไฟล์มี `timestamp`, `created_at`, และ `updated_at` ครบทั้ง 3 ฟิลด์ในรูปแบบ `YYYY-MM-DDTHH:mm:ss+07:00`
 2. ไฟล์บันทึกใน `docs/changelog/` ทุกไฟล์ (ยกเว้น `README.md`) อยู่ในโฟลเดอร์ `YYYY-MM/` และตรงตามรูปแบบ `YYYY-MM-DD-HHmm-<slug>.md`
-3. ไฟล์ใหม่ใน `docs/sprints/`, `docs/adr/`, `docs/traceability/`, `docs/standards/`, `docs/rfc/` (ยกเว้น `README.md`) ขึ้นต้นด้วย `YYYY-MM-DD-`
+3. ไฟล์ใหม่ใน `docs/sprints/`, `docs/adr/`, `docs/curriculum/`, `docs/traceability/`, `docs/standards/`, `docs/rfc/` (ยกเว้น `README.md`) ขึ้นต้นด้วย `YYYY-MM-DD-`
 4. พบ `0` เครื่องหมายดอลลาร์ (`U+0024`) และ `0` คำสั่ง LaTeX
 5. พบ `0` ลิงก์ Relative ที่ชี้ไปยังไฟล์ไม่มีอยู่จริง

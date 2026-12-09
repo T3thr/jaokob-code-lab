@@ -1,9 +1,9 @@
 ---
 title: "ดัชนีเอกสารสถาปัตยกรรม แผนงาน และธรรมาภิบาล (Documentation Hub)"
-timestamp: "2026-12-04T19:21:21+07:00"
+timestamp: "2026-12-04T23:50:33+07:00"
 created_at: "2026-12-04T03:40:27+07:00"
-updated_at: "2026-12-04T19:21:21+07:00"
-version: "0.2.0"
+updated_at: "2026-12-04T23:50:33+07:00"
+version: "0.3.0"
 status: "active"
 owner: "main-director"
 ---
@@ -20,8 +20,9 @@ owner: "main-director"
 | `docs/sprints/` | Tier 1 | แผนงานและเช็กลิสต์ SSOT รายระยะ (`YYYY-MM-DD-phase-NN-ssot.md`) | [docs/sprints/README.md](./sprints/README.md) |
 | `docs/adr/` | Tier 1 | บันทึกการตัดสินใจสถาปัตยกรรมแบบ Immutable (`YYYY-MM-DD-ADR-NNN-<slug>.md`) | [docs/adr/README.md](./adr/README.md) |
 | `docs/architecture/` | Tier 1 | ผัง Monorepo, Data Model 5 ชั้น, `raw/` Ingestion และ Dynamic Docs | [REPO_ARCHITECTURE.md](./architecture/REPO_ARCHITECTURE.md) |
+| `docs/curriculum/` | Tier 2 | ซิลลาบัสและขอบเขตเนื้อหาหลักสูตร (`YYYY-MM-DD-<lang>-<track>-syllabus-ssot.md`) | [docs/curriculum/README.md](./curriculum/README.md) |
 | `docs/design-system/` | Tier 2 | ระบบออกแบบ `/unslop`, Token Architecture, Gamification & Responsive | [DESIGN_SYSTEM.md](./design-system/DESIGN_SYSTEM.md) |
-| `docs/integration/` | Tier 2 | สเปกเชื่อมโยงมาสคอตเจ้ากบ (AI Tutor) และฮาร์ดแวร์ `sensor-network` | [jaokob-mascot-and-ai.md](./integration/jaokob-mascot-and-ai.md) · [sensor-network-hardware-map.md](./integration/sensor-network-hardware-map.md) |
+| `docs/integration/` | Tier 2 | สเปกเชื่อมโยงมาสคอตเจ้ากบ (AI Routing & `gemini-decision-1`) และฮาร์ดแวร์ `sensor-network` | [jaokob-mascot-and-ai.md](./integration/jaokob-mascot-and-ai.md) · [2026-12-04-jaokob-ai-routing-and-decision-1-spec.md](./integration/2026-12-04-jaokob-ai-routing-and-decision-1-spec.md) · [sensor-network-hardware-map.md](./integration/sensor-network-hardware-map.md) |
 | `docs/traceability/` | Tier 2 | เมทริกซ์ Requirement ↔ Module ↔ Verification Test (`YYYY-MM-DD-phase-NN-traceability-matrix.md`) | [docs/traceability/README.md](./traceability/README.md) |
 | `docs/rfc/` | Tier 2 | คำร้องขอเปลี่ยนแปลงและข้อเสนอ (`YYYY-MM-DD-CR-NNNN-<slug>.md`) | [docs/rfc/README.md](./rfc/README.md) |
 | `docs/research/` | Tier 3 | เอกสารวิจัยเทคโนโลยีและแหล่งอ้างอิงจริง | [tech-stack-dec-2026.md](./research/tech-stack-dec-2026.md) |
@@ -38,8 +39,10 @@ owner: "main-director"
 | Tier 1 | ADRs | [docs/adr/README.md](./adr/README.md) (`ADR-001` ถึง `ADR-006`) | main-director | `1.0.0` | `2026-12-04T19:21:21+07:00` | Accepted |
 | Tier 1 | Architecture | [REPO_ARCHITECTURE.md](./architecture/REPO_ARCHITECTURE.md) | repo-architect | `0.2.0` | `2026-12-04T19:21:21+07:00` | Verified |
 | Tier 1 | Ingestion & Docs | [RAW_INGESTION_AND_DYNAMIC_DOCS.md](./architecture/RAW_INGESTION_AND_DYNAMIC_DOCS.md) | repo-architect | `0.2.0` | `2026-12-04T19:21:21+07:00` | Verified |
+| Tier 2 | Curriculum | [2026-12-04-cpp-iot-syllabus-ssot.md](./curriculum/2026-12-04-cpp-iot-syllabus-ssot.md) | main-director | `0.1.0-draft` | `2026-12-04T23:50:33+07:00` | Draft v0.1 |
 | Tier 2 | Design System | [DESIGN_SYSTEM.md](./design-system/DESIGN_SYSTEM.md) | design-architect | `0.2.0` | `2026-12-04T19:21:21+07:00` | Verified |
 | Tier 2 | Mascot & AI | [jaokob-mascot-and-ai.md](./integration/jaokob-mascot-and-ai.md) | jaokob-auditor | `0.1.0-draft` | `2026-12-04T03:39:30+07:00` | Verified |
+| Tier 2 | AI Routing | [2026-12-04-jaokob-ai-routing-and-decision-1-spec.md](./integration/2026-12-04-jaokob-ai-routing-and-decision-1-spec.md) | main-director | `1.0.0` | `2026-12-04T23:50:33+07:00` | Active |
 | Tier 2 | Hardware & Labs | [sensor-network-hardware-map.md](./integration/sensor-network-hardware-map.md) | hardware-auditor | `0.1.0-draft` | `2026-12-04T03:29:57+07:00` | Verified |
 | Tier 2 | Traceability | [2026-12-04-phase-01-traceability-matrix.md](./traceability/2026-12-04-phase-01-traceability-matrix.md) | main-director | `1.0.0` | `2026-12-04T19:21:21+07:00` | Active |
 | Tier 3 | Tech Research | [tech-stack-dec-2026.md](./research/tech-stack-dec-2026.md) | tech-researcher | `0.2.0` | `2026-12-04T19:21:21+07:00` | Verified |
