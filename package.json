@@ -1,0 +1,28 @@
+{
+  "name": "jaokob-code-lab",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:e2e": "echo 'shortcut: no Playwright suite before Batch 1.8, replace with playwright test when tests/e2e lands'",
+    "verify:docs": "node tools/verify/verify-docs.mjs",
+    "verify:schema": "node tools/verify/verify-schema.mjs",
+    "verify:design": "node tools/docs/generate-tokens.mjs --check && biome lint .",
+    "verify:jaokob": "echo 'shortcut: no mascot assets before Batch 1.5, replace with sync-jaokob-assets.mjs --check then'",
+    "verify:all": "pnpm verify:docs && pnpm verify:schema && pnpm verify:design && pnpm verify:jaokob",
+    "tokens:build": "node tools/docs/generate-tokens.mjs",
+    "docs:sync": "node tools/docs/assemble-changelog.mjs && node tools/docs/build-docs-index.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "turbo": "^2.11.13",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,28 @@
+// /unslop gate for stylesheets (DESIGN_SYSTEM.md §2.1, §2.4, §2.5).
+language css
+
+CssDeclarationWithSemicolon() as $d where {
+  or {
+    and {
+      $d <: r"(?is)\s*transition(?:-property)?\s*:.*\ball\b.*",
+      register_diagnostic(span=$d, message="unslop: transition: all is banned, name the transitioned property")
+    },
+    and {
+      $d <: r"(?is)\s*font-weight\s*:\s*(?:[7-9]00|bold|bolder)\b.*",
+      register_diagnostic(span=$d, message="unslop: font weights stay 400-600")
+    },
+    and {
+      $d <: r"(?is)\s*font-style\s*:\s*italic\b.*",
+      register_diagnostic(span=$d, message="unslop: italic is banned, use weight 500/600 or accent ink")
+    },
+    and {
+      $d <: r"(?is).*\b(?:linear|radial|conic)-gradient\(.*",
+      register_diagnostic(span=$d, message="unslop: gradients are banned, use surface steps")
+    },
+    // A glow is a zero-offset shadow with blur; a 0 0 0 Npx hairline ring has no blur and stays allowed.
+    and {
+      $d <: r"(?is)\s*(?:box-shadow|text-shadow|filter)\s*:(?:.*[,(])?\s*(?:inset\s+)?0(?:px)?\s+0(?:px)?\s+(?:[1-9]|0?\.\d*[1-9]).*",
+      register_diagnostic(span=$d, message="unslop: glow shadows (0 0 blur) are banned, depth comes from surface steps")
+    }
+  }
+}

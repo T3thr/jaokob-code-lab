@@ -1,0 +1,512 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "updated_at": {
+      "type": "string",
+      "allOf": [
+        {
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+        },
+        {
+          "pattern": "\\+07:00$"
+        }
+      ]
+    },
+    "allowed_states": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "string",
+          "const": "queued"
+        },
+        {
+          "type": "string",
+          "const": "analyzing"
+        },
+        {
+          "type": "string",
+          "const": "verified"
+        },
+        {
+          "type": "string",
+          "const": "ingested"
+        },
+        {
+          "type": "string",
+          "const": "superseded"
+        }
+      ],
+      "items": false,
+      "minItems": 5,
+      "maxItems": 5
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^RAW-\\d{8}-\\d{3}$"
+              },
+              "filename": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "agent_id": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "evidence_tier": {
+                "type": "string",
+                "enum": [
+                  "E1",
+                  "E2",
+                  "E3",
+                  "E4"
+                ]
+              },
+              "source_origin": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "source_url": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "queued_at": {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "pattern": "\\+07:00$"
+                  }
+                ]
+              },
+              "target_files": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^(?!\\/)(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\]+$"
+                }
+              },
+              "error_notes": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "const": "queued"
+              }
+            },
+            "required": [
+              "id",
+              "filename",
+              "sha256",
+              "agent_id",
+              "evidence_tier",
+              "source_origin",
+              "source_url",
+              "queued_at",
+              "state"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^RAW-\\d{8}-\\d{3}$"
+              },
+              "filename": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "agent_id": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "evidence_tier": {
+                "type": "string",
+                "enum": [
+                  "E1",
+                  "E2",
+                  "E3",
+                  "E4"
+                ]
+              },
+              "source_origin": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "source_url": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "queued_at": {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "pattern": "\\+07:00$"
+                  }
+                ]
+              },
+              "target_files": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^(?!\\/)(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\]+$"
+                }
+              },
+              "error_notes": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "const": "analyzing"
+              }
+            },
+            "required": [
+              "id",
+              "filename",
+              "sha256",
+              "agent_id",
+              "evidence_tier",
+              "source_origin",
+              "source_url",
+              "queued_at",
+              "state"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^RAW-\\d{8}-\\d{3}$"
+              },
+              "filename": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "agent_id": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "evidence_tier": {
+                "type": "string",
+                "enum": [
+                  "E1",
+                  "E2",
+                  "E3",
+                  "E4"
+                ]
+              },
+              "source_origin": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "source_url": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "queued_at": {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "pattern": "\\+07:00$"
+                  }
+                ]
+              },
+              "target_files": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^(?!\\/)(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\]+$"
+                }
+              },
+              "error_notes": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "const": "verified"
+              },
+              "verified_at": {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "pattern": "\\+07:00$"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "filename",
+              "sha256",
+              "agent_id",
+              "evidence_tier",
+              "source_origin",
+              "source_url",
+              "queued_at",
+              "state",
+              "verified_at"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^RAW-\\d{8}-\\d{3}$"
+              },
+              "filename": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "agent_id": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "evidence_tier": {
+                "type": "string",
+                "enum": [
+                  "E1",
+                  "E2",
+                  "E3",
+                  "E4"
+                ]
+              },
+              "source_origin": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "source_url": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "queued_at": {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "pattern": "\\+07:00$"
+                  }
+                ]
+              },
+              "target_files": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^(?!\\/)(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\]+$"
+                }
+              },
+              "error_notes": {
+                "type": "string"
+              },
+              "verified_at": {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "pattern": "\\+07:00$"
+                  }
+                ]
+              },
+              "ingested_at": {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "pattern": "\\+07:00$"
+                  }
+                ]
+              },
+              "changelog_entry": {
+                "type": "string",
+                "pattern": "^docs\\/changelog\\/\\d{4}-\\d{2}\\/\\d{4}-\\d{2}-\\d{2}-\\d{4}-[a-z0-9-]+\\.md$"
+              },
+              "state": {
+                "type": "string",
+                "const": "ingested"
+              }
+            },
+            "required": [
+              "id",
+              "filename",
+              "sha256",
+              "agent_id",
+              "evidence_tier",
+              "source_origin",
+              "source_url",
+              "queued_at",
+              "target_files",
+              "verified_at",
+              "ingested_at",
+              "changelog_entry",
+              "state"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^RAW-\\d{8}-\\d{3}$"
+              },
+              "filename": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "agent_id": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "evidence_tier": {
+                "type": "string",
+                "enum": [
+                  "E1",
+                  "E2",
+                  "E3",
+                  "E4"
+                ]
+              },
+              "source_origin": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "source_url": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "queued_at": {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "pattern": "\\+07:00$"
+                  }
+                ]
+              },
+              "target_files": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^(?!\\/)(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\]+$"
+                }
+              },
+              "error_notes": {
+                "type": "string"
+              },
+              "verified_at": {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "pattern": "\\+07:00$"
+                  }
+                ]
+              },
+              "ingested_at": {
+                "type": "string",
+                "allOf": [
+                  {
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "pattern": "\\+07:00$"
+                  }
+                ]
+              },
+              "changelog_entry": {
+                "type": "string",
+                "pattern": "^docs\\/changelog\\/\\d{4}-\\d{2}\\/\\d{4}-\\d{2}-\\d{2}-\\d{4}-[a-z0-9-]+\\.md$"
+              },
+              "state": {
+                "type": "string",
+                "const": "superseded"
+              }
+            },
+            "required": [
+              "id",
+              "filename",
+              "sha256",
+              "agent_id",
+              "evidence_tier",
+              "source_origin",
+              "source_url",
+              "queued_at",
+              "target_files",
+              "verified_at",
+              "ingested_at",
+              "changelog_entry",
+              "state"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "updated_at",
+    "allowed_states",
+    "items"
+  ],
+  "additionalProperties": false
+}

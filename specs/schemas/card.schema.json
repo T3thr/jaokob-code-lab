@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^CARD-[A-Z0-9]+(?:-[A-Z0-9]+)*$"
+    },
+    "titleEn": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "titleTh": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "stageNumber": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8
+    },
+    "trackIds": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 64,
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+      }
+    },
+    "evidenceTier": {
+      "type": "string",
+      "enum": [
+        "E1",
+        "E2",
+        "E3",
+        "E4"
+      ]
+    },
+    "visualKind": {
+      "type": "string",
+      "enum": [
+        "truth-table",
+        "bit-diagram",
+        "resistor-band",
+        "waveform",
+        "code-snippet"
+      ]
+    },
+    "summaryTh": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "review": {
+      "type": "object",
+      "properties": {
+        "questionTh": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "answerTh": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      },
+      "required": [
+        "questionTh",
+        "answerTh"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "titleEn",
+    "titleTh",
+    "stageNumber",
+    "trackIds",
+    "evidenceTier",
+    "visualKind",
+    "summaryTh",
+    "review"
+  ],
+  "additionalProperties": false
+}

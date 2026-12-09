@@ -1,0 +1,23 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!**/*.md", "!**/*.mdx", "!specs/schemas", "!packages/design-tokens/dist"]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "plugins": [
+    {
+      "path": "./tools/biome/unslop.grit",
+      "includes": ["**", "!**/*.test.*"]
+    },
+    "./tools/biome/unslop-css.grit"
+  ]
+}

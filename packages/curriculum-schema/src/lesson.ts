@@ -1,0 +1,185 @@
+import { z } from "zod";
+import { CardIdSchema } from "./card.ts";
+import {
+  EvidenceTierSchema,
+  KebabSlugSchema,
+  NonEmptyTextSchema,
+  RelativePathSchema,
+  SchemaVersionSchema,
+  StageNumberSchema,
+  Timestamp07Schema,
+} from "./common.ts";
+
+/** One rung of the 3 Mastery Tiers (syllabus §1.2). */
+export const MasteryTierSchema = z.strictObject({
+  objectiveTh: NonEmptyTextSchema,
+  passCriteriaTh: NonEmptyTextSchema,
+});
+
+/** Tier 1 Zero-to-Pass, Tier 2 Solid Builder, Tier 3 Career & Defense. */
+export const MasteryTiersSchema = z.strictObject({
+  tier1: MasteryTierSchema,
+  tier2: MasteryTierSchema,
+  tier3: MasteryTierSchema,
+});
+
+/** PRIMM Predict, plus an optional Parsons puzzle whose lines are stored in solution order (syllabus §4.1). */
+export const PrimmWarmupSchema = z.strictObject({
+  predict: z.strictObject({
+    code: NonEmptyTextSchema,
+    questionTh: NonEmptyTextSchema,
+    expectedAnswer: NonEmptyTextSchema,
+    explanationTh: NonEmptyTextSchema,
+  }),
+  parsons: z
+    .strictObject({
+      promptTh: NonEmptyTextSchema,
+      solutionLines: z.array(NonEmptyTextSchema).min(3),
+    })
+    .optional(),
+});
+
+/** Canonical Misconception Bank entry (syllabus §4.2). */
+export const MisconceptionSchema = z.strictObject({
+  id: z.string().regex(/^MC-S[0-8]-\d{2}$/, "must look like MC-S0-01"),
+  wrongBeliefTh: NonEmptyTextSchema,
+  detectionSignal: NonEmptyTextSchema,
+  socraticCounterQuestionTh: NonEmptyTextSchema,
+  /** true: unsafe wiring, JaoKob skips Socratic questioning and warns at once (circuit-alert). */
+  hardwareSafetyOverride: z.boolean().optional(),
+});
+
+/** Tier 3 Cross-Language Bridge (syllabus §4.3). */
+export const CrossLanguageLinkSchema = z.strictObject({
+  languageId: KebabSlugSchema,
+  idiom: NonEmptyTextSchema,
+  contrastTh: NonEmptyTextSchema,
+});
+
+export const FallbackHintsSchema = z.strictObject({
+  tier1AnalogicalTh: NonEmptyTextSchema,
+  tier2PinpointTh: NonEmptyTextSchema,
+  tier3MinimalSnippetTh: NonEmptyTextSchema,
+});
+
+export const ProfessorDefenseSchema = z.strictObject({
+  challengePromptTh: NonEmptyTextSchema,
+  probeQuestions: z.strictObject({
+    whyQuestionTh: NonEmptyTextSchema,
+    edgeCaseProbeTh: NonEmptyTextSchema,
+    memoryTraceProbeTh: NonEmptyTextSchema,
+  }),
+  rubricWeights: z.strictObject({
+    conceptualAccuracyMax: z.literal(4),
+    edgeCaseAwarenessMax: z.literal(4),
+    terminologyClarityMax: z.literal(2),
+    passingScore: z.literal(8),
+  }),
+});
+
+export const VisualizerKindSchema = z.enum([
+  // code-and-memory (university-c)
+  "bits-and-ascii",
+  "stdin-buffer",
+  "branch-path",
+  "call-stack",
+  // code-and-circuit (iot)
+  "bits-and-ohms",
+  "stack-heap",
+  "bitwise-leds",
+  "fsm-timeline",
+  "isr-latency",
+  "protocol-frame",
+]);
+
+export const PinStateSchema = z.enum(["HIGH", "LOW", "PWM", "INPUT_PULLUP"]);
+const GpioSchema = z.int().min(0).max(39);
+
+// shortcut: checks live inline in lesson.yaml (REPO_ARCHITECTURE §4.2), give tests.json its own schema if Batch 1.6 splits them out
+const checkBase = {
+  id: KebabSlugSchema,
+  descriptionTh: NonEmptyTextSchema,
+  allowedEvidenceTiers: z.array(EvidenceTierSchema).min(1),
+};
+
+/** Standard C console check: feed stdin, compare the exact stdout (so a missing "\n" fails). */
+export const MemoryCheckSchema = z.strictObject({
+  ...checkBase,
+  stdin: z.string(),
+  expectedStdout: z.string(),
+});
+
+export const CircuitCheckSchema = z.strictObject({
+  ...checkBase,
+  expectedSerialLines: z.array(z.string()),
+  expectedPinStates: z.record(z.string().regex(/^(?:[0-9]|[1-3][0-9])$/), PinStateSchema),
+});
+
+const guidedLabBase = {
+  starterCodePath: RelativePathSchema,
+  unlockCardIds: z.array(CardIdSchema),
+  fallbackHints: FallbackHintsSchema,
+};
+
+export const MemoryGuidedLabSchema = z.strictObject({
+  ...guidedLabBase,
+  /** Optional: a console lesson needs no circuit. */
+  diagramPath: RelativePathSchema.optional(),
+  deterministicChecks: z.array(MemoryCheckSchema).min(1),
+});
+
+export const CircuitGuidedLabSchema = z.strictObject({
+  ...guidedLabBase,
+  benchTier: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  diagramPath: RelativePathSchema,
+  requiredPins: z.array(GpioSchema).min(1),
+  deterministicChecks: z.array(CircuitCheckSchema).min(1),
+});
+
+const layersBase = {
+  history: z.strictObject({
+    eraLabel: NonEmptyTextSchema,
+    mdxSectionId: KebabSlugSchema,
+    sourceRefs: z.array(NonEmptyTextSchema).min(1),
+  }),
+  /** Ids of entries in content/languages/<lang>/lexicon/*.yaml. */
+  lexicon: z.array(KebabSlugSchema).min(1),
+  mentalModel: z.strictObject({
+    visualizerKind: VisualizerKindSchema,
+    mdxSectionId: KebabSlugSchema,
+  }),
+  professorDefense: ProfessorDefenseSchema,
+};
+
+const lessonBase = {
+  schemaVersion: SchemaVersionSchema,
+  id: KebabSlugSchema,
+  languageId: KebabSlugSchema,
+  trackId: KebabSlugSchema,
+  moduleId: KebabSlugSchema,
+  stageNumber: StageNumberSchema,
+  titleTh: NonEmptyTextSchema,
+  titleEn: NonEmptyTextSchema,
+  createdAt: Timestamp07Schema,
+  updatedAt: Timestamp07Schema,
+  masteryTiers: MasteryTiersSchema,
+  primmWarmup: PrimmWarmupSchema,
+  misconceptions: z.array(MisconceptionSchema).min(1),
+  crossLanguageLinks: z.array(CrossLanguageLinkSchema).min(1),
+};
+
+/** content/languages/<lang>/tracks/<track>/modules/<module>/lesson.yaml — 5 depth layers, per workbench mode. */
+export const LessonManifestSchema = z.discriminatedUnion("workbenchMode", [
+  z.strictObject({
+    ...lessonBase,
+    workbenchMode: z.literal("code-and-memory"),
+    layers: z.strictObject({ ...layersBase, guidedLab: MemoryGuidedLabSchema }),
+  }),
+  z.strictObject({
+    ...lessonBase,
+    workbenchMode: z.literal("code-and-circuit"),
+    layers: z.strictObject({ ...layersBase, guidedLab: CircuitGuidedLabSchema }),
+  }),
+]);
+
+export type LessonManifest = z.infer<typeof LessonManifestSchema>;

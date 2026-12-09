@@ -1,0 +1,1097 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "languageId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "trackId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "moduleId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "stageNumber": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "titleTh": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "titleEn": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "createdAt": {
+          "type": "string",
+          "allOf": [
+            {
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+              "pattern": "\\+07:00$"
+            }
+          ]
+        },
+        "updatedAt": {
+          "type": "string",
+          "allOf": [
+            {
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+              "pattern": "\\+07:00$"
+            }
+          ]
+        },
+        "masteryTiers": {
+          "type": "object",
+          "properties": {
+            "tier1": {
+              "type": "object",
+              "properties": {
+                "objectiveTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "passCriteriaTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "objectiveTh",
+                "passCriteriaTh"
+              ],
+              "additionalProperties": false
+            },
+            "tier2": {
+              "type": "object",
+              "properties": {
+                "objectiveTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "passCriteriaTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "objectiveTh",
+                "passCriteriaTh"
+              ],
+              "additionalProperties": false
+            },
+            "tier3": {
+              "type": "object",
+              "properties": {
+                "objectiveTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "passCriteriaTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "objectiveTh",
+                "passCriteriaTh"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "tier1",
+            "tier2",
+            "tier3"
+          ],
+          "additionalProperties": false
+        },
+        "primmWarmup": {
+          "type": "object",
+          "properties": {
+            "predict": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "questionTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "expectedAnswer": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "explanationTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "code",
+                "questionTh",
+                "expectedAnswer",
+                "explanationTh"
+              ],
+              "additionalProperties": false
+            },
+            "parsons": {
+              "type": "object",
+              "properties": {
+                "promptTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "solutionLines": {
+                  "minItems": 3,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                }
+              },
+              "required": [
+                "promptTh",
+                "solutionLines"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "predict"
+          ],
+          "additionalProperties": false
+        },
+        "misconceptions": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^MC-S[0-8]-\\d{2}$"
+              },
+              "wrongBeliefTh": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "detectionSignal": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "socraticCounterQuestionTh": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "hardwareSafetyOverride": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "wrongBeliefTh",
+              "detectionSignal",
+              "socraticCounterQuestionTh"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "crossLanguageLinks": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "languageId": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 64,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "idiom": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "contrastTh": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "languageId",
+              "idiom",
+              "contrastTh"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "workbenchMode": {
+          "type": "string",
+          "const": "code-and-memory"
+        },
+        "layers": {
+          "type": "object",
+          "properties": {
+            "history": {
+              "type": "object",
+              "properties": {
+                "eraLabel": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "mdxSectionId": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 64,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                "sourceRefs": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                }
+              },
+              "required": [
+                "eraLabel",
+                "mdxSectionId",
+                "sourceRefs"
+              ],
+              "additionalProperties": false
+            },
+            "lexicon": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 64,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              }
+            },
+            "mentalModel": {
+              "type": "object",
+              "properties": {
+                "visualizerKind": {
+                  "type": "string",
+                  "enum": [
+                    "bits-and-ascii",
+                    "stdin-buffer",
+                    "branch-path",
+                    "call-stack",
+                    "bits-and-ohms",
+                    "stack-heap",
+                    "bitwise-leds",
+                    "fsm-timeline",
+                    "isr-latency",
+                    "protocol-frame"
+                  ]
+                },
+                "mdxSectionId": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 64,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                }
+              },
+              "required": [
+                "visualizerKind",
+                "mdxSectionId"
+              ],
+              "additionalProperties": false
+            },
+            "professorDefense": {
+              "type": "object",
+              "properties": {
+                "challengePromptTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "probeQuestions": {
+                  "type": "object",
+                  "properties": {
+                    "whyQuestionTh": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "edgeCaseProbeTh": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "memoryTraceProbeTh": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "required": [
+                    "whyQuestionTh",
+                    "edgeCaseProbeTh",
+                    "memoryTraceProbeTh"
+                  ],
+                  "additionalProperties": false
+                },
+                "rubricWeights": {
+                  "type": "object",
+                  "properties": {
+                    "conceptualAccuracyMax": {
+                      "type": "number",
+                      "const": 4
+                    },
+                    "edgeCaseAwarenessMax": {
+                      "type": "number",
+                      "const": 4
+                    },
+                    "terminologyClarityMax": {
+                      "type": "number",
+                      "const": 2
+                    },
+                    "passingScore": {
+                      "type": "number",
+                      "const": 8
+                    }
+                  },
+                  "required": [
+                    "conceptualAccuracyMax",
+                    "edgeCaseAwarenessMax",
+                    "terminologyClarityMax",
+                    "passingScore"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "challengePromptTh",
+                "probeQuestions",
+                "rubricWeights"
+              ],
+              "additionalProperties": false
+            },
+            "guidedLab": {
+              "type": "object",
+              "properties": {
+                "starterCodePath": {
+                  "type": "string",
+                  "pattern": "^(?!\\/)(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\]+$"
+                },
+                "unlockCardIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^CARD-[A-Z0-9]+(?:-[A-Z0-9]+)*$"
+                  }
+                },
+                "fallbackHints": {
+                  "type": "object",
+                  "properties": {
+                    "tier1AnalogicalTh": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "tier2PinpointTh": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "tier3MinimalSnippetTh": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "required": [
+                    "tier1AnalogicalTh",
+                    "tier2PinpointTh",
+                    "tier3MinimalSnippetTh"
+                  ],
+                  "additionalProperties": false
+                },
+                "diagramPath": {
+                  "type": "string",
+                  "pattern": "^(?!\\/)(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\]+$"
+                },
+                "deterministicChecks": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 64,
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                      },
+                      "descriptionTh": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "allowedEvidenceTiers": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "E1",
+                            "E2",
+                            "E3",
+                            "E4"
+                          ]
+                        }
+                      },
+                      "stdin": {
+                        "type": "string"
+                      },
+                      "expectedStdout": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "descriptionTh",
+                      "allowedEvidenceTiers",
+                      "stdin",
+                      "expectedStdout"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "starterCodePath",
+                "unlockCardIds",
+                "fallbackHints",
+                "deterministicChecks"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "history",
+            "lexicon",
+            "mentalModel",
+            "professorDefense",
+            "guidedLab"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "id",
+        "languageId",
+        "trackId",
+        "moduleId",
+        "stageNumber",
+        "titleTh",
+        "titleEn",
+        "createdAt",
+        "updatedAt",
+        "masteryTiers",
+        "primmWarmup",
+        "misconceptions",
+        "crossLanguageLinks",
+        "workbenchMode",
+        "layers"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "languageId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "trackId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "moduleId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "stageNumber": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "titleTh": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "titleEn": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "createdAt": {
+          "type": "string",
+          "allOf": [
+            {
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+              "pattern": "\\+07:00$"
+            }
+          ]
+        },
+        "updatedAt": {
+          "type": "string",
+          "allOf": [
+            {
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+            },
+            {
+              "pattern": "\\+07:00$"
+            }
+          ]
+        },
+        "masteryTiers": {
+          "type": "object",
+          "properties": {
+            "tier1": {
+              "type": "object",
+              "properties": {
+                "objectiveTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "passCriteriaTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "objectiveTh",
+                "passCriteriaTh"
+              ],
+              "additionalProperties": false
+            },
+            "tier2": {
+              "type": "object",
+              "properties": {
+                "objectiveTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "passCriteriaTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "objectiveTh",
+                "passCriteriaTh"
+              ],
+              "additionalProperties": false
+            },
+            "tier3": {
+              "type": "object",
+              "properties": {
+                "objectiveTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "passCriteriaTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "objectiveTh",
+                "passCriteriaTh"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "tier1",
+            "tier2",
+            "tier3"
+          ],
+          "additionalProperties": false
+        },
+        "primmWarmup": {
+          "type": "object",
+          "properties": {
+            "predict": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "questionTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "expectedAnswer": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "explanationTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              },
+              "required": [
+                "code",
+                "questionTh",
+                "expectedAnswer",
+                "explanationTh"
+              ],
+              "additionalProperties": false
+            },
+            "parsons": {
+              "type": "object",
+              "properties": {
+                "promptTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "solutionLines": {
+                  "minItems": 3,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                }
+              },
+              "required": [
+                "promptTh",
+                "solutionLines"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "predict"
+          ],
+          "additionalProperties": false
+        },
+        "misconceptions": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^MC-S[0-8]-\\d{2}$"
+              },
+              "wrongBeliefTh": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "detectionSignal": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "socraticCounterQuestionTh": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "hardwareSafetyOverride": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "wrongBeliefTh",
+              "detectionSignal",
+              "socraticCounterQuestionTh"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "crossLanguageLinks": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "languageId": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 64,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              },
+              "idiom": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "contrastTh": {
+                "type": "string",
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "languageId",
+              "idiom",
+              "contrastTh"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "workbenchMode": {
+          "type": "string",
+          "const": "code-and-circuit"
+        },
+        "layers": {
+          "type": "object",
+          "properties": {
+            "history": {
+              "type": "object",
+              "properties": {
+                "eraLabel": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "mdxSectionId": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 64,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                "sourceRefs": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  }
+                }
+              },
+              "required": [
+                "eraLabel",
+                "mdxSectionId",
+                "sourceRefs"
+              ],
+              "additionalProperties": false
+            },
+            "lexicon": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 64,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              }
+            },
+            "mentalModel": {
+              "type": "object",
+              "properties": {
+                "visualizerKind": {
+                  "type": "string",
+                  "enum": [
+                    "bits-and-ascii",
+                    "stdin-buffer",
+                    "branch-path",
+                    "call-stack",
+                    "bits-and-ohms",
+                    "stack-heap",
+                    "bitwise-leds",
+                    "fsm-timeline",
+                    "isr-latency",
+                    "protocol-frame"
+                  ]
+                },
+                "mdxSectionId": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 64,
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                }
+              },
+              "required": [
+                "visualizerKind",
+                "mdxSectionId"
+              ],
+              "additionalProperties": false
+            },
+            "professorDefense": {
+              "type": "object",
+              "properties": {
+                "challengePromptTh": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "probeQuestions": {
+                  "type": "object",
+                  "properties": {
+                    "whyQuestionTh": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "edgeCaseProbeTh": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "memoryTraceProbeTh": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "required": [
+                    "whyQuestionTh",
+                    "edgeCaseProbeTh",
+                    "memoryTraceProbeTh"
+                  ],
+                  "additionalProperties": false
+                },
+                "rubricWeights": {
+                  "type": "object",
+                  "properties": {
+                    "conceptualAccuracyMax": {
+                      "type": "number",
+                      "const": 4
+                    },
+                    "edgeCaseAwarenessMax": {
+                      "type": "number",
+                      "const": 4
+                    },
+                    "terminologyClarityMax": {
+                      "type": "number",
+                      "const": 2
+                    },
+                    "passingScore": {
+                      "type": "number",
+                      "const": 8
+                    }
+                  },
+                  "required": [
+                    "conceptualAccuracyMax",
+                    "edgeCaseAwarenessMax",
+                    "terminologyClarityMax",
+                    "passingScore"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "challengePromptTh",
+                "probeQuestions",
+                "rubricWeights"
+              ],
+              "additionalProperties": false
+            },
+            "guidedLab": {
+              "type": "object",
+              "properties": {
+                "starterCodePath": {
+                  "type": "string",
+                  "pattern": "^(?!\\/)(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\]+$"
+                },
+                "unlockCardIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^CARD-[A-Z0-9]+(?:-[A-Z0-9]+)*$"
+                  }
+                },
+                "fallbackHints": {
+                  "type": "object",
+                  "properties": {
+                    "tier1AnalogicalTh": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "tier2PinpointTh": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    },
+                    "tier3MinimalSnippetTh": {
+                      "type": "string",
+                      "pattern": "\\S"
+                    }
+                  },
+                  "required": [
+                    "tier1AnalogicalTh",
+                    "tier2PinpointTh",
+                    "tier3MinimalSnippetTh"
+                  ],
+                  "additionalProperties": false
+                },
+                "benchTier": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "const": 1
+                    },
+                    {
+                      "type": "number",
+                      "const": 2
+                    },
+                    {
+                      "type": "number",
+                      "const": 3
+                    }
+                  ]
+                },
+                "diagramPath": {
+                  "type": "string",
+                  "pattern": "^(?!\\/)(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\]+$"
+                },
+                "requiredPins": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 39
+                  }
+                },
+                "deterministicChecks": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 2,
+                        "maxLength": 64,
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                      },
+                      "descriptionTh": {
+                        "type": "string",
+                        "pattern": "\\S"
+                      },
+                      "allowedEvidenceTiers": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "E1",
+                            "E2",
+                            "E3",
+                            "E4"
+                          ]
+                        }
+                      },
+                      "expectedSerialLines": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "expectedPinStates": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string",
+                          "pattern": "^(?:[0-9]|[1-3][0-9])$"
+                        },
+                        "additionalProperties": {
+                          "type": "string",
+                          "enum": [
+                            "HIGH",
+                            "LOW",
+                            "PWM",
+                            "INPUT_PULLUP"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "descriptionTh",
+                      "allowedEvidenceTiers",
+                      "expectedSerialLines",
+                      "expectedPinStates"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "starterCodePath",
+                "unlockCardIds",
+                "fallbackHints",
+                "benchTier",
+                "diagramPath",
+                "requiredPins",
+                "deterministicChecks"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "history",
+            "lexicon",
+            "mentalModel",
+            "professorDefense",
+            "guidedLab"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "id",
+        "languageId",
+        "trackId",
+        "moduleId",
+        "stageNumber",
+        "titleTh",
+        "titleEn",
+        "createdAt",
+        "updatedAt",
+        "masteryTiers",
+        "primmWarmup",
+        "misconceptions",
+        "crossLanguageLinks",
+        "workbenchMode",
+        "layers"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

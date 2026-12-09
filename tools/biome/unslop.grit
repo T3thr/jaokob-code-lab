@@ -1,0 +1,56 @@
+// /unslop + zero-LaTeX gate for class strings and UI copy (DESIGN_SYSTEM.md §2.4, §2.5, §5.2).
+// shortcut: Lucide 16/18 px + strokeWidth 1.5 and nested-radius rules are not linted, add when apps/web icons land in Batch 1.7
+language js
+
+or {
+  JsStringLiteralExpression(),
+  JsxString(),
+  JsxText(),
+  JsTemplateChunkElement()
+} as $s where {
+  or {
+    and {
+      $s <: r"(?s).*(?:\bbg-(?:gradient|linear|radial|conic)\b|\b(?:from|via|to)-(?:purple|violet|fuchsia|pink)-\d|\bbg-clip-text\b).*",
+      register_diagnostic(span=$s, message="unslop: hue gradient or gradient text is banned, use the neutral ramp and one accent")
+    },
+    and {
+      $s <: r"(?s).*(?:(?:drop-)?shadow-\[0_0_|\b(?:drop-)?shadow-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-|\bblur-(?:2xl|3xl)\b).*",
+      register_diagnostic(span=$s, message="unslop: glow or colored shadow and blur blobs are banned, use surface steps and hairlines")
+    },
+    and {
+      $s <: r"(?s).*(?:\banimate-(?:pulse|ping|bounce)\b|hover:scale-|\btransition-all\b).*",
+      register_diagnostic(span=$s, message="unslop: banned motion class, name the transitioned property and use active:scale-[0.98] only")
+    },
+    // tracking-widest is banned everywhere, not only beside uppercase: §2.4 allows 0em (Thai) or 0.01em (Latin meta) only.
+    and {
+      $s <: r"(?s).*(?:\bfont-(?:bold|extrabold|black)\b|\bfont-\[(?:[7-9]\d\d|bold|bolder)\]|(?:^|[\s\"'`:])italic(?:$|[\s\"'`])|\btracking-widest\b|\btracking-\[-).*",
+      register_diagnostic(span=$s, message="unslop: weights stay 400-600, no italic, no wide or negative tracking")
+    },
+    and {
+      $s <: r"(?s).*\b(?:[mp][trblxyse]?|gap(?:-[xy])?|space-[xy]|inset(?:-[xy])?|top|right|bottom|left|[wh]|size)-\[-?(?:\d*[02468][1235679]|\d*[13579][01345789]|[1235679]|\d+\.\d+)px\].*",
+      register_diagnostic(span=$s, message="unslop: arbitrary spacing must sit on the 4 px grid")
+    },
+    // Extended_Pictographic catches text-style dingbats like ⚙; ASCII is never pictographic, and ©®™ plus the ↔ arrow family stay allowed.
+    and {
+      $s <: r"(?s).*[\p{Extended_Pictographic}\x{FE0F}--[\x{00A9}\x{00AE}\x{2122}\x{2194}-\x{2199}\x{21A9}\x{21AA}]].*",
+      register_diagnostic(span=$s, message="unslop: emoji are banned in UI labels, use a Lucide icon or plain text")
+    },
+    and {
+      $s <: r"(?s).*(?:\p{Thai}.*\x{2014}|\x{2014}.*\p{Thai}).*",
+      register_diagnostic(span=$s, message="unslop: no Em Dash (U+2014) in Thai copy, use a colon or parentheses")
+    },
+    and {
+      $s <: r"(?s).*\\{1,2}(?:frac|dfrac|tfrac|sqrt|times|div|pm|cdot|leq?|geq?|neq?|approx|equiv|infty|sum|rightarrow|leftarrow|Rightarrow|Leftarrow|leftrightarrow|text|textbf|mathrm|mathbf|begin|end)\b.*",
+      register_diagnostic(span=$s, message="zero-LaTeX: write the Unicode symbol instead of a LaTeX command")
+    },
+    // JSX copy only, so `${expr}` interpolation in JS template literals stays legal.
+    and {
+      $s <: or {
+        JsxText(),
+        JsxString()
+      },
+      $s <: r"(?s).*\$.*",
+      register_diagnostic(span=$s, message="zero-dollar: U+0024 is banned in UI copy, write USD or the Unicode symbol")
+    }
+  }
+}

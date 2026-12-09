@@ -26,6 +26,8 @@ node_modules/
 .next/
 out/
 dist/
+# Generated design tokens are committed so `pnpm tokens:build --check` proves byte parity on a fresh clone
+!packages/design-tokens/dist/
 build/
 coverage/
 *.tsbuildinfo

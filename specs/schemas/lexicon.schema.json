@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "languageId": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "entries": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "termEn": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "partOfSpeech": {
+            "type": "string",
+            "enum": [
+              "noun",
+              "verb",
+              "adjective",
+              "keyword",
+              "operator",
+              "acronym"
+            ]
+          },
+          "stageNumber": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8
+          },
+          "ipa": {
+            "type": "string",
+            "pattern": "^\\/[^/]+\\/$"
+          },
+          "thaiPhonetic": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "literalRootTh": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "csMeaningTh": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "historyNoteTh": {
+            "type": "string",
+            "pattern": "\\S"
+          },
+          "audioAssetHash": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "id",
+          "termEn",
+          "partOfSpeech",
+          "stageNumber",
+          "ipa",
+          "thaiPhonetic",
+          "literalRootTh",
+          "csMeaningTh",
+          "historyNoteTh"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "languageId",
+    "entries"
+  ],
+  "additionalProperties": false
+}

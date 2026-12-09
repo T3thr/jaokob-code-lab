@@ -1,0 +1,9 @@
+# LF everywhere so generated tokens, schemas and docs keep byte parity across OSes.
+*.json text eol=lf
+*.css text eol=lf
+*.md text eol=lf
+*.mdx text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.ts text eol=lf
+*.mjs text eol=lf

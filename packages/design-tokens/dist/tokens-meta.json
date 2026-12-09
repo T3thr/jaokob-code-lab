@@ -1,0 +1,634 @@
+{
+  "generator": "tools/docs/generate-tokens.mjs",
+  "source": "packages/design-tokens/tokens.json",
+  "sourceSha256": "b775968b55b9f6d44dfb98900577419ff2e8207497ef533729288937a6e4c0a0",
+  "wcag": {
+    "version": "2.1",
+    "aa": 4.5,
+    "aaa": 7
+  },
+  "summary": {
+    "pairs": 62,
+    "failures": 0,
+    "minimumRatio": 4.61
+  },
+  "contrast": [
+    {
+      "mode": "light",
+      "foreground": "textPrimary",
+      "background": "bgCanvas",
+      "ratio": 15.95,
+      "minimum": 7,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "textPrimary",
+      "background": "bgSurface",
+      "ratio": 16.94,
+      "minimum": 7,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "textPrimary",
+      "background": "bgRaised",
+      "ratio": 14.5,
+      "minimum": 7,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "textSecondary",
+      "background": "bgCanvas",
+      "ratio": 7.24,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "textSecondary",
+      "background": "bgSurface",
+      "ratio": 7.69,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "textSecondary",
+      "background": "bgRaised",
+      "ratio": 6.58,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "textMuted",
+      "background": "bgCanvas",
+      "ratio": 5.46,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "textMuted",
+      "background": "bgSurface",
+      "ratio": 5.79,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "textMuted",
+      "background": "bgRaised",
+      "ratio": 4.96,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "accentPrimary",
+      "background": "bgCanvas",
+      "ratio": 8.33,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "accentPrimary",
+      "background": "bgSurface",
+      "ratio": 8.85,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "accentPrimary",
+      "background": "bgRaised",
+      "ratio": 7.57,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "accentInk",
+      "background": "bgCanvas",
+      "ratio": 10.6,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "accentInk",
+      "background": "bgSurface",
+      "ratio": 11.26,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "accentInk",
+      "background": "bgRaised",
+      "ratio": 9.63,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "pass",
+      "background": "bgCanvas",
+      "ratio": 5.73,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "pass",
+      "background": "bgSurface",
+      "ratio": 6.09,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "pass",
+      "background": "bgRaised",
+      "ratio": 5.21,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "warn",
+      "background": "bgCanvas",
+      "ratio": 5.67,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "warn",
+      "background": "bgSurface",
+      "ratio": 6.02,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "warn",
+      "background": "bgRaised",
+      "ratio": 5.15,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "error",
+      "background": "bgCanvas",
+      "ratio": 5.89,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "error",
+      "background": "bgSurface",
+      "ratio": 6.26,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "error",
+      "background": "bgRaised",
+      "ratio": 5.36,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "voltageHigh",
+      "background": "bgCanvas",
+      "ratio": 5.7,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "voltageHigh",
+      "background": "bgSurface",
+      "ratio": 6.05,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "voltageHigh",
+      "background": "bgRaised",
+      "ratio": 5.18,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "voltageLow",
+      "background": "bgCanvas",
+      "ratio": 6.9,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "voltageLow",
+      "background": "bgSurface",
+      "ratio": 7.33,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "voltageLow",
+      "background": "bgRaised",
+      "ratio": 6.28,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "light",
+      "foreground": "onAccent",
+      "background": "accentPrimary",
+      "ratio": 9.15,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "textPrimary",
+      "background": "bgCanvas",
+      "ratio": 16.01,
+      "minimum": 7,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "textPrimary",
+      "background": "bgSurface",
+      "ratio": 14.98,
+      "minimum": 7,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "textPrimary",
+      "background": "bgRaised",
+      "ratio": 13.17,
+      "minimum": 7,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "textSecondary",
+      "background": "bgCanvas",
+      "ratio": 8.14,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "textSecondary",
+      "background": "bgSurface",
+      "ratio": 7.62,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "textSecondary",
+      "background": "bgRaised",
+      "ratio": 6.7,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "textMuted",
+      "background": "bgCanvas",
+      "ratio": 5.79,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "textMuted",
+      "background": "bgSurface",
+      "ratio": 5.42,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "textMuted",
+      "background": "bgRaised",
+      "ratio": 4.77,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "accentPrimary",
+      "background": "bgCanvas",
+      "ratio": 7.25,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "accentPrimary",
+      "background": "bgSurface",
+      "ratio": 6.78,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "accentPrimary",
+      "background": "bgRaised",
+      "ratio": 5.97,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "accentInk",
+      "background": "bgCanvas",
+      "ratio": 8.41,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "accentInk",
+      "background": "bgSurface",
+      "ratio": 7.87,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "accentInk",
+      "background": "bgRaised",
+      "ratio": 6.92,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "pass",
+      "background": "bgCanvas",
+      "ratio": 8.33,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "pass",
+      "background": "bgSurface",
+      "ratio": 7.79,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "pass",
+      "background": "bgRaised",
+      "ratio": 6.85,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "warn",
+      "background": "bgCanvas",
+      "ratio": 8.08,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "warn",
+      "background": "bgSurface",
+      "ratio": 7.56,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "warn",
+      "background": "bgRaised",
+      "ratio": 6.65,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "error",
+      "background": "bgCanvas",
+      "ratio": 5.6,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "error",
+      "background": "bgSurface",
+      "ratio": 5.24,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "error",
+      "background": "bgRaised",
+      "ratio": 4.61,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "voltageHigh",
+      "background": "bgCanvas",
+      "ratio": 7.8,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "voltageHigh",
+      "background": "bgSurface",
+      "ratio": 7.3,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "voltageHigh",
+      "background": "bgRaised",
+      "ratio": 6.42,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "voltageLow",
+      "background": "bgCanvas",
+      "ratio": 6.39,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "voltageLow",
+      "background": "bgSurface",
+      "ratio": 5.98,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "voltageLow",
+      "background": "bgRaised",
+      "ratio": 5.26,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "mode": "dark",
+      "foreground": "onAccent",
+      "background": "accentPrimary",
+      "ratio": 7.23,
+      "minimum": 4.5,
+      "pass": true
+    }
+  ],
+  "tokens": {
+    "meta": {
+      "name": "computer-programming-tokens",
+      "version": "0.1.0",
+      "gridUnitPx": 4,
+      "source": "docs/design-system/DESIGN_SYSTEM.md §2"
+    },
+    "color": {
+      "light": {
+        "bgDeepest": "#EFEAE0",
+        "bgCanvas": "#F7F4EE",
+        "bgSurface": "#FDFBF7",
+        "bgRaised": "#EFE9DF",
+        "textPrimary": "#1C1915",
+        "textSecondary": "#575046",
+        "textMuted": "#6B6256",
+        "accentPrimary": "#1B4B72",
+        "accentInk": "#153B5A",
+        "pass": "#126E43",
+        "warn": "#8F5204",
+        "error": "#B91C1C",
+        "voltageHigh": "#9E4706",
+        "voltageLow": "#475569",
+        "onAccent": "#FFFFFF"
+      },
+      "dark": {
+        "bgDeepest": "#0D0F12",
+        "bgCanvas": "#121417",
+        "bgSurface": "#181B20",
+        "bgRaised": "#22262D",
+        "textPrimary": "#ECEFF4",
+        "textSecondary": "#A5ADB8",
+        "textMuted": "#88919E",
+        "accentPrimary": "#5AA9E6",
+        "accentInk": "#6DB6EE",
+        "pass": "#4CC38A",
+        "warn": "#E09F3E",
+        "error": "#EB6060",
+        "voltageHigh": "#E59838",
+        "voltageLow": "#8E99A8",
+        "onAccent": "#0D151D"
+      }
+    },
+    "colorMix": {
+      "borderSubtle": {
+        "base": "textPrimary",
+        "percent": {
+          "light": 6,
+          "dark": 6
+        }
+      },
+      "borderHairline": {
+        "base": "textPrimary",
+        "percent": {
+          "light": 8,
+          "dark": 8
+        }
+      },
+      "borderStrong": {
+        "base": "textPrimary",
+        "percent": {
+          "light": 10,
+          "dark": 10
+        }
+      },
+      "accentTint": {
+        "base": "accentPrimary",
+        "percent": {
+          "light": 8,
+          "dark": 10
+        }
+      }
+    },
+    "spacingScalePx": [
+      4,
+      8,
+      12,
+      16,
+      20,
+      24,
+      32,
+      40,
+      48,
+      64,
+      80,
+      96,
+      128
+    ],
+    "radiusPx": {
+      "panel": 16,
+      "card": 12,
+      "control": 8,
+      "chip": 4
+    },
+    "font": {
+      "sans": "\"IBM Plex Sans Thai\", \"IBM Plex Sans\", system-ui, sans-serif",
+      "thaiLooped": "\"Noto Sans Thai Looped\", \"IBM Plex Sans Thai\", sans-serif",
+      "mono": "\"JetBrains Mono\", ui-monospace, monospace"
+    },
+    "motion": {
+      "ease": "cubic-bezier(0.22, 1, 0.36, 1)",
+      "durationMs": {
+        "press": 150,
+        "popover": 200,
+        "drawer": 320
+      },
+      "staggerMs": 40,
+      "staggerMaxItems": 6,
+      "risePx": 8
+    },
+    "elevation": {
+      "light": {
+        "card": "0 1px 2px rgba(28, 25, 21, 0.05)",
+        "popover": "0 8px 24px rgba(28, 25, 21, 0.06)"
+      },
+      "dark": {
+        "card": "none",
+        "activeRow": "inset 0 1px 0 rgba(236, 239, 244, 0.10)"
+      }
+    }
+  }
+}
