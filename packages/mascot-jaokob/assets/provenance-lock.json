@@ -1,0 +1,67 @@
+{
+  "upstreamRepo": "jao-kob",
+  "upstreamRepoCommit": "af553d67fb32ea579dff4c98970d17e1afbbc679",
+  "poReviewStatus": "pending-public-release",
+  "mirrorAllowed": false,
+  "files": {
+    "adult-neutral-left.webp": {
+      "upstreamPath": "assets/images/characters/jao-kob/versions/v2/adult-neutral-left.webp",
+      "sha256": "20c14685ba278725e9f03ab4a0b9dbd2fc65652ced19ef081e123e9f79c92d8c",
+      "byteLength": 105440,
+      "facing": "left",
+      "eyeAnchorFromTop": 0.22
+    },
+    "adult-neutral-right.webp": {
+      "upstreamPath": "assets/images/characters/jao-kob/versions/v2/adult-neutral-right.webp",
+      "sha256": "e244e1d4d54cbf57955d1455c55cc2685aff21562507bc0e4d2bbe7ea2c96491",
+      "byteLength": 113780,
+      "facing": "right",
+      "eyeAnchorFromTop": 0.22
+    },
+    "adult-observant-right.webp": {
+      "upstreamPath": "assets/images/characters/jao-kob/versions/v2/adult-observant-right.webp",
+      "sha256": "ac12366ff83ad876cbb5377bab67b9e0bde5b7fe21af83ed5a22f76f6464d57b",
+      "byteLength": 119478,
+      "facing": "right",
+      "eyeAnchorFromTop": 0.23
+    },
+    "adult-determined-right.webp": {
+      "upstreamPath": "assets/images/characters/jao-kob/versions/v2/adult-determined-right.webp",
+      "sha256": "a259761fe72f74f66750c28a0f615a4cf4119f9a8262d95fc644e1760bd29dd9",
+      "byteLength": 123590,
+      "facing": "right",
+      "eyeAnchorFromTop": 0.22
+    },
+    "childhood-neutral-left.webp": {
+      "upstreamPath": "assets/images/characters/jao-kob/versions/v2/childhood-neutral-left.webp",
+      "sha256": "950865ff5ce56b8a8f74c1d2da0c3c61ef7c501070c3888411284921d42ff887",
+      "byteLength": 101976,
+      "facing": "left",
+      "eyeAnchorFromTop": 0.22
+    },
+    "childhood-neutral-right.webp": {
+      "upstreamPath": "assets/images/characters/jao-kob/versions/v2/childhood-neutral-right.webp",
+      "sha256": "4005720d5d2d95be4892ac3d3e7f95420b34149189543bd8741b7481b72bd6f1",
+      "byteLength": 97400,
+      "facing": "right",
+      "eyeAnchorFromTop": 0.23
+    },
+    "childhood-curious-right.webp": {
+      "upstreamPath": "assets/images/characters/jao-kob/versions/v2/childhood-curious-right.webp",
+      "sha256": "43ab0f384fcf8a1489d6921e86f439758358fe2de381fae32e4732b977df2a61",
+      "byteLength": 94202,
+      "facing": "right",
+      "eyeAnchorFromTop": 0.23
+    },
+    "lotus-mark.svg": {
+      "upstreamPath": "assets/images/ui/lotus-mark.svg",
+      "sha256": "b2aaa530a4c92bff50e7ac65527d7db4cdc7119f515b4640feb3cd53cd599325",
+      "byteLength": 344
+    },
+    "decision-soft-click.mp3": {
+      "upstreamPath": "assets/audio/sfx/decision-soft-click.mp3",
+      "sha256": "d75ade6752367c0e9d7514124fa2822355b7331da980654f2ade0d754313bdd8",
+      "byteLength": 2238
+    }
+  }
+}

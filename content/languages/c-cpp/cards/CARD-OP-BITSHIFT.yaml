@@ -1,0 +1,23 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 2 (ทั้งสอง Track)
+schemaVersion: "1.0.0"
+id: CARD-OP-BITSHIFT
+titleEn: Bit Shift Operators
+titleTh: ตัวดำเนินการเลื่อนบิต
+stageNumber: 2
+trackIds:
+  - university-c
+  - iot
+evidenceTier: E3
+visualKind: bit-diagram
+summaryTh: >-
+  x << n เลื่อนบิตไปซ้าย n ตำแหน่งแล้วเติม 0 ทางขวา = x × 2ⁿ เมื่อไม่ล้น · x >> n เลื่อนไปขวา
+  = x ÷ 2ⁿ ปัดลงสำหรับค่าไม่ติดลบ · 1 << i สร้างมาสก์บิตเดี่ยว เช่น 1 << 3 = 0b1000 = 8
+  · เลื่อนด้วยจำนวนติดลบ หรือเลื่อนเท่ากับหรือเกินความกว้างของชนิด = Undefined Behavior ทั้งภาษา C และ C++
+  · 1 << 31 บน int 32 บิต: ภาษา C (C11/C23 §6.5.7) เป็น Undefined Behavior เพราะ 2³¹ เกินช่วง int ส่วน C++20
+  [expr.shift] นิยามผลเป็น −2147483648 (สมภาคกับ 2³¹ โมดูโล 2³²) · สำนวนที่ปลอดภัยในทั้งสองภาษาคือ 1U << 31
+  · >> ของจำนวนติดลบ: ภาษา C เป็น implementation-defined ส่วน C++20 นิยามเป็นการเลื่อนแบบรักษาเครื่องหมาย (ปัดลง)
+review:
+  questionTh: >-
+    ไฟวิ่ง 4 ดวงใช้ 1 << step โดย step = 0, 1, 2, 3 ค่าที่ได้แต่ละรอบเป็นเท่าไร?
+  answerTh: >-
+    1, 2, 4, 8 หรือ 0b0001, 0b0010, 0b0100, 0b1000 แต่ละค่าเปิดบิตเดียว จึงเปิด LED ทีละดวงไล่ไป

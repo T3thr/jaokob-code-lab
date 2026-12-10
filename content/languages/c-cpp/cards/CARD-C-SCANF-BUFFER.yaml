@@ -1,0 +1,22 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 1 Track university-c
+schemaVersion: "1.0.0"
+id: CARD-C-SCANF-BUFFER
+titleEn: scanf and the stdin Buffer
+titleTh: scanf กับบัฟเฟอร์ stdin
+stageNumber: 1
+trackIds:
+  - university-c
+evidenceTier: E3
+visualKind: code-snippet
+summaryTh: >-
+  stdin คือคิวไบต์ ปุ่ม Enter ฝาก '\n' (รหัส 10) ไว้ในคิวทุกครั้ง · %d %f %s ข้าม whitespace นำหน้าให้เอง
+  แต่ %c อ่านไบต์ถัดไปทันที · แก้ด้วย scanf(" %c", &ch) ช่องว่างในสตริงรูปแบบสั่งให้ข้าม whitespace ทุกตัว
+  · ต้องส่งที่อยู่ &x เสมอ (ชื่ออาร์เรย์เป็นที่อยู่อยู่แล้ว) · %31s กันล้นกล่อง char[32]
+  · scanf คืนจำนวนค่าที่อ่านสำเร็จ หรือ EOF (−1) เมื่ออินพุตหมด
+review:
+  questionTh: >-
+    พิมพ์ 20 กด Enter แล้วพิมพ์ y กด Enter ถ้าโปรแกรมเรียก scanf("%d", &n); ตามด้วย scanf("%c", &ch);
+    ตัวแปร ch ได้ค่าอะไร?
+  answerTh: >-
+    ได้ '\n' (รหัส 10) เพราะ %d หยุดอ่านตรงหน้า '\n' แล้ว %c หยิบไบต์ถัดไปทันทีโดยไม่ข้าม whitespace
+    ต้องเขียน scanf(" %c", &ch); จึงจะได้ 'y'

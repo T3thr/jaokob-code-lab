@@ -1,0 +1,228 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · หลักสูตร SSOT §3.1 Stage 1 + §4.1–4.5
+# id ของเคสวงจรเข้ารหัสฉากทดลอง: loops-<n> (บังคับ), tick-<ms>, btn1-held, btn1-tap-<press>-<release>, wrap-<ms>
+schemaVersion: "1.0.0"
+id: iot-stage-01-types-and-memory
+languageId: c-cpp
+trackId: iot
+moduleId: stage-01-types-and-memory
+stageNumber: 1
+titleTh: "Stage 1: ชนิดข้อมูลและหน่วยความจำบน Xtensa: พิสูจน์ struct_message 44 ไบต์"
+titleEn: "Stage 1: Types & Memory on Xtensa: Proving the 44-Byte struct_message"
+createdAt: "2026-12-10T17:56:38+07:00"
+updatedAt: "2026-12-10T22:51:32+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      เลือกชนิดข้อมูล int, uint8_t, uint32_t, float, double, char และ bool ให้เหมาะกับช่วงค่าและหน่วยความจำของ ESP32
+      ทำนายการวนรอบของ uint8_t (255 + 1 = 0) และอธิบายว่า bool true กลายเป็น HIGH ได้อย่างไร
+    passCriteriaTh: >-
+      ทาย Predict ได้ "0 และ 44" พร้อมเหตุผล และเรียง Parsons การประกาศ struct กับการพิมพ์ sizeof ได้ถูก
+  tier2:
+    objectiveTh: >-
+      เขียนสเก็ตช์ที่รายงานขนาดชนิดข้อมูลบน Xtensa พิสูจน์ sizeof(struct_message) == 44 ด้วยผลรวมฟิลด์และ padding ที่คำนวณจาก
+      sizeof ทั้งหมด และอัปเดตแพ็กเก็ต Telemetry ทุกวินาทีโดยให้ bool คุม LED1
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเชิงกำหนดครบ 3 เคส (E3) ด้วย Diagnostics เป็น 0 แล้วปลดล็อก CARD-OP-SIZEOF และ CARD-MEM-ALIGNMENT-44B
+  tier3:
+    objectiveTh: >-
+      อธิบาย Integer Promotion ของ uint8_t ความต่างระหว่าง unsigned wrap-around กับ signed overflow (Undefined Behavior)
+      และเหตุที่ฝั่งส่งกับฝั่งรับของ ESP-NOW ต้องมี layout ตรงกันทุกไบต์ พร้อมเทียบการจัดวางข้อมูลกับ Python, Java, Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      typedef struct struct_message {
+        char a[32];
+        int b;
+        float c;
+        bool d;
+      } struct_message;
+
+      void setup() {
+        Serial.begin(115200);
+        uint8_t x = 255;
+        x = x + 1;
+        Serial.println(x);
+        Serial.println(sizeof(struct_message));
+      }
+
+      void loop() {}
+    questionTh: >-
+      ทายสองบรรทัดที่ Serial Monitor แสดงหลังบอร์ดรีเซ็ต: ค่า x หลังบวก 1 และขนาดของ struct_message บน ESP32
+    expectedAnswer: |-
+      0
+      44
+    explanationTh: >-
+      uint8_t เก็บได้ 0 ถึง 255 นิพจน์ x + 1 คำนวณเป็น int ได้ 256 ก่อน แล้วตอนเก็บกลับลง uint8_t ค่าถูกลดแบบโมดูโล 256
+      เหลือ 0 ซึ่งสเปกนิยามไว้ชัดเจน ส่วน struct_message มีฟิลด์รวม 32 + 4 + 4 + 1 = 41 ไบต์ แต่ int และ float ต้องอยู่
+      ที่ที่อยู่หาร 4 ลงตัว และขนาดทั้งก้อนต้องหาร 4 ลงตัวด้วย คอมไพเลอร์จึงเติม padding 3 ไบต์ท้ายสุด ได้ 44
+  parsons:
+    promptTh: >-
+      เรียง 5 บรรทัดแรกให้ประกาศ struct_message แล้วพิมพ์ขนาดของมันทาง Serial Monitor ตอนบอร์ดเริ่มทำงาน
+      บรรทัดสุดท้าย void loop() {} เป็นโครงตายตัวที่ให้มาแล้ว (สเก็ตช์ Arduino ต้องมี loop() เสมอแม้จะว่าง) ไม่ต้องย้าย
+      เมื่อเรียงครบ ทั้ง 6 บรรทัดคือสเก็ตช์ที่รันได้จริงทั้งไฟล์
+    solutionLines:
+      - "typedef struct struct_message {"
+      - "  char a[32]; int b; float c; bool d;"
+      - "} struct_message;"
+      - "void setup() { Serial.begin(115200);"
+      - "  Serial.println(sizeof(struct_message)); }"
+      - "void loop() {}"
+misconceptions:
+  - id: MC-S1-02
+    wrongBeliefTh: >-
+      ลืมใส่ `&` หน้าตัวแปรใน `scanf("%d", x)` ก็แค่ส่งค่าตัวแปรไปเก็บ
+    detectionSignal: >-
+      ขาด address-of `&` ใน `scanf`
+    socraticCounterQuestionTh: >-
+      `scanf` ต้องรู้ 'เลขที่บ้านใน RAM' เพื่อเอาของไปวาง ถ้าเราส่งแค่ค่าข้างในกล่อง `x` ไปแทนที่อยู่ `&x`
+      มันจะเดินไปวางถูกบ้านได้ยังไง?
+  - id: MC-S1-03
+    wrongBeliefTh: >-
+      `int` มีขนาด 4 ไบต์เสมอและบวกเกินค่าสูงสุดแล้วจะวนกลับมาเป็นลบอย่างปลอดภัย
+    detectionSignal: >-
+      อ้างว่า signed overflow วนกลับเสมอ หรือไม่รู้เรื่อง Struct Padding `44 B`
+    socraticCounterQuestionTh: >-
+      บน C มาตรฐาน การล้นของ `unsigned` กับ `signed` ต่างกันมากนะ อันไหนที่สเปกอนุญาตให้วนกลับ
+      และอันไหนที่ถือเป็น Undefined Behavior?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "struct.calcsize('@32sif?') == 41 vs '<32sif?3x' == 44"
+    contrastTh: >-
+      int ของ Python ไม่มีวันล้น และตัวแปรไม่ใช่กล่องขนาดตายตัว เมื่อต้องถอดแพ็กเก็ต ESP-NOW บนเครื่องเกตเวย์ด้วยโมดูล struct
+      ต้องระวังว่าโหมด native ('@') เติม padding ให้เฉพาะระหว่างฟิลด์ ไม่เติมท้าย struct.calcsize('@32sif?') จึงได้ 41
+      ไม่ใช่ 44 ต้องเขียนรูปแบบ '<32sif?3x' ระบุ little-endian และ padding 3 ไบต์ให้ครบเอง
+  - languageId: java
+    idiom: "No struct: ByteBuffer.order(ByteOrder.LITTLE_ENDIAN)"
+    contrastTh: >-
+      Java ไม่มี struct และไม่เปิดเผย layout หน่วยความจำของวัตถุ การอ่านแพ็กเก็ต 44 ไบต์ต้องใช้ ByteBuffer ตั้งเป็น
+      ByteOrder.LITTLE_ENDIAN แล้วอ่าน 32 ไบต์แรกเป็นข้อความ, getInt(), getFloat(), get() ทีละฟิลด์และข้าม padding 3 ไบต์เอง
+      ส่วน int ของ Java กว้าง 32 บิตทุกเครื่องและล้นแบบวนกลับที่นิยามชัด
+  - languageId: rust
+    idiom: "#[repr(C)] struct + core::mem::size_of"
+    contrastTh: >-
+      Rust ปกติมีสิทธิ์จัดลำดับฟิลด์ใหม่เพื่อลด padding ถ้าต้องการ layout ตรงกับภาษา C ต้องใส่ #[repr(C)] แล้ว
+      size_of::<StructMessage>() จะได้ 44 ตามกฎเดียวกัน ชนิดตัวเลขกำหนดความกว้างชัดเจน (u8, i32, f32) และการล้นใน debug build
+      ทำให้ panic แทนที่จะเป็น Undefined Behavior
+layers:
+  history:
+    eraLabel: "1999–2016 · stdint.h ใน C99 ถึงแพ็กเก็ต ESP-NOW บน ESP32"
+    mdxSectionId: history-xtensa-types
+    sourceRefs:
+      - "ISO/IEC 9899:2018 §6.2.5 Types, §6.7.2.1 Structure and union specifiers (padding), §7.20 Integer types stdint.h."
+      - "Espressif Systems. ESP32 Technical Reference Manual and Xtensa LX6 ILP32 data model used by xtensa-esp-elf-gcc."
+      - "Espressif Systems. ESP-NOW Programming Guide (ESP-IDF): maximum payload 250 bytes in ESP-NOW v1.0."
+      - "docs/integration/sensor-network-hardware-map.md: LAB 5 sizeof(struct_message) == 44 verified with xtensa-esp-elf-gcc (E2)."
+  lexicon:
+    - variable
+    - integer
+    - unsigned
+    - overflow
+    - alignment
+    - sizeof
+    - byte
+  mentalModel:
+    visualizerKind: stack-heap
+    mdxSectionId: mental-model-xtensa-memory
+  guidedLab:
+    starterCodePath: starter.ino
+    unlockCardIds:
+      - CARD-OP-SIZEOF
+      - CARD-MEM-ALIGNMENT-44B
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        struct เหมือนกล่องเครื่องมือที่ทุกช่องใหญ่ต้องเริ่มตรงเส้นแบ่งทุก 4 เซนติเมตร ของชิ้นเล็กอย่าง bool กว้าง 1 เซนติเมตร
+        วางแล้วยังเหลือที่ว่าง 3 เซนติเมตรก่อนถึงเส้นถัดไป ที่ว่างนั้นก็ยังนับเป็นความยาวของกล่องด้วย
+      tier2PinpointTh: >-
+        ใน setup() ยังขาดบรรทัดขนาดของ float, double และ bool คำนวณ fieldSum จาก sizeof ของ myData.a, myData.b, myData.c,
+        myData.d แล้วพิมพ์ fields, sizeof(struct_message) และ padding ทีละบรรทัด ส่วน loop() ต้องอัปเดต b (วนกลับด้วย
+        PACKET_ID_LIMIT), c, d และสั่ง LED1 ด้วย myData.d ก่อนพิมพ์บรรทัดเดียวรูปแบบ b=1 c=27.00 d=1 level=255
+      tier3MinimalSnippetTh: |-
+        size_t fieldSum = sizeof(myData.a) + sizeof(myData.b) + sizeof(myData.c) + sizeof(myData.d);
+        Serial.println(sizeof(struct_message) - fieldSum);
+        myData.d = !myData.d;
+        digitalWrite(LED_PIN, myData.d);
+    benchTier: 1
+    diagramPath: ../../circuits/tier1-led-btn.diagram.json
+    requiredPins:
+      - 23
+    deterministicChecks:
+      - id: sizes-and-first-packet-loops-1
+        descriptionTh: >-
+          รายงานขนาดชนิดข้อมูลครบ fields = 41, sizeof(struct_message) = 44, padding = 3 แล้วแพ็กเก็ตแรกต้องเป็น b=1 c=27.00
+          d=1 level=255 และ LED1 ติด (d เป็น true)
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "sizeof(uint8_t) = 1"
+          - "sizeof(int) = 4"
+          - "sizeof(float) = 4"
+          - "sizeof(double) = 8"
+          - "sizeof(bool) = 1"
+          - "fields = 41"
+          - "sizeof(struct_message) = 44"
+          - "padding = 3"
+          - "node = node-1"
+          - "b=1 c=27.00 d=1 level=255"
+        expectedPinStates:
+          "23": HIGH
+      - id: level-wraps-255-to-0-loops-2
+        descriptionTh: >-
+          แพ็กเก็ตที่สอง level ของ uint8_t ต้องวนจาก 255 เป็น 0 อย่างนิยามชัด และ d สลับเป็น 0 ทำให้ LED1 ดับ
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "sizeof(uint8_t) = 1"
+          - "sizeof(int) = 4"
+          - "sizeof(float) = 4"
+          - "sizeof(double) = 8"
+          - "sizeof(bool) = 1"
+          - "fields = 41"
+          - "sizeof(struct_message) = 44"
+          - "padding = 3"
+          - "node = node-1"
+          - "b=1 c=27.00 d=1 level=255"
+          - "b=2 c=27.50 d=0 level=0"
+        expectedPinStates:
+          "23": LOW
+      - id: three-packets-led-follows-bool-loops-3
+        descriptionTh: >-
+          สามแพ็กเก็ตติดกัน c เพิ่มทีละ 0.50 พิมพ์ทศนิยม 2 ตำแหน่ง level เดินต่อเป็น 1 และ LED1 กลับมาติดตาม d
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "sizeof(uint8_t) = 1"
+          - "sizeof(int) = 4"
+          - "sizeof(float) = 4"
+          - "sizeof(double) = 8"
+          - "sizeof(bool) = 1"
+          - "fields = 41"
+          - "sizeof(struct_message) = 44"
+          - "padding = 3"
+          - "node = node-1"
+          - "b=1 c=27.00 d=1 level=255"
+          - "b=2 c=27.50 d=0 level=0"
+          - "b=3 c=28.00 d=1 level=1"
+        expectedPinStates:
+          "23": HIGH
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่าทำไมฝั่งส่งและฝั่งรับของ ESP-NOW ใน LAB 5 ต้องประกาศ struct_message ให้เหมือนกันทุกไบต์
+      และทำไม sizeof จึงได้ 44 ไม่ใช่ 41 โดยวาดหน่วยความจำของ myData ประกอบ
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไม level = level + 1 เมื่อ level เป็น uint8_t ค่า 255 จึงได้ 0 อย่างปลอดภัย แต่ int ที่ค่าสูงสุดแล้วบวก 1 กลับเป็น
+        Undefined Behavior? อธิบายด้วยว่าการบวกนี้เกิดขึ้นในชนิดไหน (Integer Promotion)
+      edgeCaseProbeTh: >-
+        ถ้าฝั่งส่งเป็น ESP32 แต่ฝั่งรับเป็นบอร์ดที่ int กว้าง 2 ไบต์และไม่จัดแนว 4 ไบต์อย่าง Arduino Uno (ATmega328P)
+        แพ็กเก็ตเดียวกันจะถูกตีความผิดอย่างไร และควรแก้ด้วยชนิดข้อมูลหรือการจัดวางแบบไหน
+      memoryTraceProbeTh: >-
+        วาดหน่วยความจำของ myData หลัง loop() รอบแรก ไบต์ 0 ถึง 6 ของ a มีอะไร b = 1 อยู่ที่ offset ไหนและเรียงไบต์แบบ
+        little-endian อย่างไร c = 27.0 มีรูปบิตแบบ IEEE-754 เป็นฐานสิบหกเท่าไร และ d กับ padding อยู่ที่ไบต์ไหน
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8

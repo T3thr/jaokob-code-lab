@@ -1,0 +1,24 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 3 Track iot
+schemaVersion: "1.0.0"
+id: CARD-FLOW-MILLIS-GUARD
+titleEn: Wrap-Safe millis() Guard
+titleTh: เงื่อนไขเวลา millis() ที่ปลอดภัยต่อการวนรอบ
+stageNumber: 3
+trackIds:
+  - iot
+evidenceTier: E3
+visualKind: waveform
+summaryTh: >-
+  millis() คืน unsigned long 32 บิต และวนกลับเป็น 0 ทุก 2³² ms ≈ 49.7 วัน · เทียบกับเวลานัด
+  if ((long)(millis() - nextAt) >= 0) แล้วเลื่อนนัด nextAt += ช่วงเวลา (ใช้ได้เมื่อนัดห่างจากปัจจุบันน้อยกว่า
+  2³¹ ms อย่างเคร่งครัด คือไม่เกิน 2³¹ − 1 ms ≈ 24.86 วัน เพราะที่ 2³¹ ms พอดี ผลลบเป็น 0x80000000 ทั้งก่อนและหลังนัด
+  จึงแยกสองฝั่งไม่ได้) · เทียบระยะที่ผ่านไป if (millis() - startMs >= INTERVAL) · ทั้งสองแบบถูกต้อง
+  ข้ามจุดวนรอบเพราะการลบแบบ unsigned ลดค่าแบบโมดูโล 2³² · ห้ามเขียน millis() >= nextAt
+  เพราะหลังนัดวนรอบเงื่อนไขจะจริงทันทีและยิงรัวทุกรอบ loop()
+review:
+  questionTh: >-
+    nextAt เพิ่งวนรอบไปเป็น 100 ขณะที่ millis() ยังเป็น 4294967206 เงื่อนไข millis() >= nextAt
+    กับ (long)(millis() - nextAt) >= 0 ให้ผลต่างกันอย่างไร?
+  answerTh: >-
+    millis() >= nextAt เป็นจริงทันทีเพราะ 4294967206 > 100 ทั้งที่ยังไม่ถึงเวลานัด จึงยิงก่อนเวลา ส่วน
+    millis() - nextAt = 4294967106 แปลงเป็น long ได้ −190 ซึ่งน้อยกว่า 0 จึงรอต่ออีก 190 ms อย่างถูกต้อง

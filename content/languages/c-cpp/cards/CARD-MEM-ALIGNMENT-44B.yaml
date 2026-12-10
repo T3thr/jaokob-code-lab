@@ -1,0 +1,22 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 1 (ทั้งสอง Track)
+schemaVersion: "1.0.0"
+id: CARD-MEM-ALIGNMENT-44B
+titleEn: struct_message Alignment (44 B)
+titleTh: การจัดแนวหน่วยความจำของ struct_message (44 ไบต์)
+stageNumber: 1
+trackIds:
+  - university-c
+  - iot
+evidenceTier: E3
+visualKind: bit-diagram
+summaryTh: >-
+  struct_message ของ LAB 5 (ESP-NOW) · char a[32] ที่ offset 0 (32 B) · int b ที่ offset 32 (4 B)
+  · float c ที่ offset 36 (4 B) · bool d ที่ offset 40 (1 B) · padding ท้าย 3 B (offset 41–43)
+  · ฟิลด์รวม 41 B แต่ sizeof == 44 เพราะขนาดทั้งก้อนต้องหารด้วย alignment สูงสุด (4) ลงตัว
+  · LAB 5 ยืนยันด้วย xtensa-esp-elf-gcc (E2) ส่วนการ์ดนี้ยืนยันด้วยเครื่องจำลองของแพลตฟอร์ม (E3)
+review:
+  questionTh: >-
+    ถ้าย้าย bool d ไปไว้หน้าสุดของ struct ค่า sizeof(struct_message) จะเปลี่ยนไหม?
+  answerTh: >-
+    ไม่เปลี่ยน ยังได้ 44 ไบต์ d อยู่ที่ offset 0, a อยู่ที่ 1–32, คอมไพเลอร์เติม padding 3 ไบต์ (33–35)
+    ให้ int b เริ่มที่ 36 แล้ว c อยู่ที่ 40 รวม 44 ซึ่งหาร 4 ลงตัวพอดี padding แค่ย้ายจากท้ายมาอยู่กลาง

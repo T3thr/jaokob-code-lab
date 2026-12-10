@@ -1,0 +1,21 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 0 Track university-c
+schemaVersion: "1.0.0"
+id: CARD-C-STDIO-PRINTF
+titleEn: printf Format Specifiers
+titleTh: รหัสรูปแบบของ printf
+stageNumber: 0
+trackIds:
+  - university-c
+evidenceTier: E3
+visualKind: code-snippet
+summaryTh: >-
+  #include <stdio.h> · %d int · %u unsigned int · %f double (float ถูกเลื่อนเป็น double เมื่อส่งเข้า printf)
+  · %.2f ทศนิยม 2 ตำแหน่งปัดจากค่าไบนารีจริง · %c อักขระ · %s สตริง · %X ฐานสิบหก · %zu size_t
+  · %% เครื่องหมายเปอร์เซ็นต์ · \n ขึ้นบรรทัดใหม่ (printf ไม่เติมให้เอง) · ชนิดอาร์กิวเมนต์ไม่ตรงรหัส
+  เช่น float เข้า %d = Undefined Behavior
+review:
+  questionTh: >-
+    printf("%.2f%%\n", 43.125); พิมพ์อะไรออกมา และทำไมไม่ใช่ 43.13?
+  answerTh: >-
+    พิมพ์ 43.12% เพราะ 43.125 เก็บในเลขฐานสองได้ตรงพอดี จึงเป็นกรณีเสมอกันจริง ๆ printf ของ glibc
+    และ macOS ปัดแบบ round-half-to-even ไปหาหลักคู่ (2) ส่วน %% พิมพ์เครื่องหมาย % หนึ่งตัว

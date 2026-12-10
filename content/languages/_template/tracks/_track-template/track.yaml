@@ -1,0 +1,14 @@
+# แม่แบบ track.yaml: เปลี่ยนชื่อโฟลเดอร์ _track-template เป็น <track-id> ให้ตรงกับค่า id ด้านล่าง
+# workbenchMode กับ executionProfile ต้องเป็นคู่ที่สคีมายอมรับเท่านั้น:
+#   code-and-memory  + standard-c     (Stdin/Stdout Console + Memory Visualizer)
+#   code-and-circuit + arduino-esp32  (Virtual ESP32 Bench + DC Solver)
+# moduleIds แต่ละตัวต้องมีโฟลเดอร์ modules/<module-id>/lesson.yaml ในภาษาจริง
+schemaVersion: "1.0.0"
+id: template-track
+languageId: template-lang
+titleEn: Template Track
+titleTh: สายการเรียนแม่แบบ
+workbenchMode: code-and-memory
+executionProfile: standard-c
+moduleIds:
+  - stage-00-template

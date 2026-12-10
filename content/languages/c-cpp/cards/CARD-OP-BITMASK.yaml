@@ -1,0 +1,21 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 2 (ทั้งสอง Track)
+schemaVersion: "1.0.0"
+id: CARD-OP-BITMASK
+titleEn: Bitmask Recipes
+titleTh: สูตรบิตมาสก์
+stageNumber: 2
+trackIds:
+  - university-c
+  - iot
+evidenceTier: E3
+visualKind: truth-table
+summaryTh: >-
+  ตรวจบิต (x & MASK) != 0 · เปิดบิต x |= MASK · ปิดบิต x &= ~MASK · สลับบิต x ^= MASK
+  · ตารางความจริง AND/OR/XOR: (0,0) = 0/0/0, (0,1) = 0/1/1, (1,0) = 0/1/1, (1,1) = 1/1/0
+  · ใส่วงเล็บเสมอ (flags & MASK) == 0 เพราะ & มีลำดับต่ำกว่า == · ตัวอย่าง 0b1011 & ~(0b0010 | 0b0100) = 0b1001
+review:
+  questionTh: >-
+    บัญชีมี flags = 11 (0b1011) โดยบิต 3 คือสถานะล็อก ถ้าล้างสิทธิ์ถอน (บิต 1) และสิทธิ์โอน (บิต 2)
+    ผลลัพธ์เป็นเท่าไร?
+  answerTh: >-
+    11 & ~(2 | 4) = 0b1011 & ~0b0110 = 0b1001 = 9 เหลือสิทธิ์ฝาก (บิต 0) และสถานะล็อก (บิต 3)

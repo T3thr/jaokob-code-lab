@@ -15,7 +15,7 @@
     "verify:docs": "node tools/verify/verify-docs.mjs",
     "verify:schema": "node tools/verify/verify-schema.mjs",
     "verify:design": "node tools/docs/generate-tokens.mjs --check && biome lint .",
-    "verify:jaokob": "echo 'shortcut: no mascot assets before Batch 1.5, replace with sync-jaokob-assets.mjs --check then'",
+    "verify:jaokob": "node tools/verify/sync-jaokob-assets.mjs --check",
     "verify:all": "pnpm verify:docs && pnpm verify:schema && pnpm verify:design && pnpm verify:jaokob",
     "tokens:build": "node tools/docs/generate-tokens.mjs",
     "docs:sync": "node tools/docs/assemble-changelog.mjs && node tools/docs/build-docs-index.mjs"

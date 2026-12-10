@@ -1,0 +1,22 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 2 Track university-c
+schemaVersion: "1.0.0"
+id: CARD-C-BRANCH-SWITCH
+titleEn: switch-case with break
+titleTh: switch-case และ break
+stageNumber: 2
+trackIds:
+  - university-c
+evidenceTier: E3
+visualKind: code-snippet
+summaryTh: >-
+  switch (ค่าจำนวนเต็ม) กระโดดไปที่ case ที่ตรงกัน แล้วไหลลงทุกบรรทัดจนเจอ break หรือจบบล็อก (fall-through)
+  · ลืม break = ทำงานของ case ถัดไปด้วย · default รับทุกค่าที่ไม่ตรง ควรมีเสมอเพื่อดักอินพุตผิด
+  · ค่าหลัง case ต้องเป็นค่าคงที่จำนวนเต็ม ใช้ช่วงหรือ float ไม่ได้ · ประกาศตัวแปรหลัง case
+  ต้องครอบด้วยวงเล็บปีกกา (ก่อนมาตรฐาน C23)
+review:
+  questionTh: >-
+    switch (2) { case 1: printf("A"); case 2: printf("B"); case 3: printf("C"); break; default: printf("D"); }
+    พิมพ์อะไรออกมา?
+  answerTh: >-
+    พิมพ์ BC เพราะกระโดดเข้า case 2 แล้วไหลต่อลงไป case 3 (ไม่มี break คั่น) จนเจอ break จึงออก
+    ไม่ไปถึง default

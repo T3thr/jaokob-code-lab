@@ -1,0 +1,215 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · หลักสูตร SSOT §3.1 Stage 2 + §4.1–4.5
+# id ของเคสวงจรเข้ารหัสฉากทดลอง: loops-<n> (บังคับ), tick-<ms>, btn1-held, btn1-tap-<press>-<release>, wrap-<ms>
+schemaVersion: "1.0.0"
+id: iot-stage-02-operators-and-bitwise
+languageId: c-cpp
+trackId: iot
+moduleId: stage-02-operators-and-bitwise
+stageNumber: 2
+titleTh: "Stage 2: ตัวดำเนินการ ตรรกะ และบิตบนไฟวิ่ง 4 ดวงกับปุ่ม Active-Low"
+titleEn: "Stage 2: Operators, Logic & Bitwise on a 4-LED Chaser with an Active-Low Button"
+createdAt: "2026-12-10T17:56:38+07:00"
+updatedAt: "2026-12-10T22:51:32+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      แยก = กับ == และ & กับ && ได้ ทำนายค่า digitalRead(4) ของปุ่ม INPUT_PULLUP ทั้งตอนปล่อยและตอนกด และคำนวณ 1 << i
+      เพื่อเลือก LED ทีละดวงได้
+    passCriteriaTh: >-
+      ทาย Predict ได้ถูกทั้งสองกรณีพร้อมค่า 1 << 3 = 8 และเรียง Parsons ลูปเลื่อนบิตสั่ง LED 4 ดวงได้
+  tier2:
+    objectiveTh: >-
+      เขียนไฟวิ่ง 4 ดวงบน GPIO 26, 27, 25, 33 ด้วย 1 << step และมาสก์ทีละบิต อ่านปุ่ม BTN1 แบบ Active-Low ด้วย
+      !digitalRead(4) และกลับทุกบิตด้วย XOR เมื่อกดปุ่มค้าง
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเชิงกำหนดครบ 3 เคส (E3) ด้วย Diagnostics เป็น 0 และ Virtual Bench วัดกระแส LED ทุกดวงได้ 3.94 mA
+      แล้วปลดล็อก CARD-OP-BITSHIFT, CARD-OP-NOT และ CARD-OP-BITMASK
+  tier3:
+    objectiveTh: >-
+      อธิบายเหตุผลทางไฟฟ้าของวงจร Pull-up และ Active-Low ลำดับความสำคัญของ & กับ == และ Undefined Behavior ของการเลื่อนบิต
+      เกินความกว้าง พร้อมเทียบตัวดำเนินการบิตกับ Python, Java, Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      void setup() {
+        Serial.begin(115200);
+        pinMode(4, INPUT_PULLUP);
+      }
+
+      void loop() {
+        Serial.println(digitalRead(4));
+        Serial.println(1 << 3);
+        delay(500);
+      }
+    questionTh: >-
+      ทายสองบรรทัดแรกที่ Serial Monitor แสดง ในกรณีที่ 1 ยังไม่แตะปุ่ม BTN1 เลย และกรณีที่ 2 กดปุ่มค้างไว้ตั้งแต่บอร์ดเริ่มทำงาน
+    expectedAnswer: |-
+      ไม่กด: 1 แล้ว 8
+      กดค้าง: 0 แล้ว 8
+    explanationTh: >-
+      INPUT_PULLUP เปิดตัวต้านทาน Pull-up ในชิปราว 45 kΩ ดึงขา GPIO 4 ขึ้นไปที่ 3.3 V ตอนไม่กดจึงอ่านได้ HIGH (1)
+      พอกดปุ่มที่ต่อลง GND ขาถูกลัดลงกราวด์ แรงดันเหลือราว 0 V จึงอ่านได้ LOW (0) ส่วน 1 << 3 เลื่อนบิต 1 ไปซ้าย 3 ตำแหน่ง
+      ได้ 0b1000 เท่ากับ 8 ซึ่งไม่ขึ้นกับปุ่มเลย
+  parsons:
+    promptTh: >-
+      อ่านตารางถอดสัญลักษณ์ใหม่ 4 ตัว (for, i++, LED_PINS[i] และ ? :) กับแถวตัวอย่างรอบ i = 0 ที่วางไว้ข้างปริศนาก่อน
+      แล้วเรียง 6 บรรทัดนี้ให้สั่ง LED 4 ดวงตามบิต 0 ถึง 3 ของตัวแปร bits ด้วยลูปเลื่อนบิต (ตัวแปร bits ประกาศไว้แล้ว)
+    solutionLines:
+      - "const int LED_PINS[4] = {26, 27, 25, 33};"
+      - "for (int i = 0; i < 4; i++) {"
+      - "  uint8_t mask = 1 << i;"
+      - "  digitalWrite(LED_PINS[i], (bits & mask) ? HIGH : LOW);"
+      - "}"
+      - "delay(250);"
+misconceptions:
+  - id: MC-S2-01
+    wrongBeliefTh: >-
+      `if (score = 50)` คือการเช็กว่าคะแนนเท่ากับ 50
+    detectionSignal: >-
+      ใช้ `=` แทน `==` ในเงื่อนไข `if`
+    socraticCounterQuestionTh: >-
+      ลองดูตัวดำเนินการในวงเล็บ `if` ดี ๆ สิ เครื่องหมาย `=` ตัวเดียวในภาษา C มันกำลัง 'ถามเทียบ'
+      หรือกำลัง 'จับยัดค่าลงกล่อง' อยู่กันแน่?
+  - id: MC-S2-04
+    wrongBeliefTh: >-
+      `INPUT_PULLUP` กดปุ่มแล้วต้องอ่านได้ `HIGH` (`1`)
+    detectionSignal: >-
+      เขียน `if (digitalRead(4) == HIGH)` เพื่อเช็กการกดปุ่ม
+    socraticCounterQuestionTh: >-
+      ดูผังวงจรปุ่ม `GPIO 4` สิ ตอนยังไม่กด ตัวต้านทาน Pull-up ดึงขาขึ้นไป `3.3 V` แล้วพอเธอกดปุ่มเชื่อมลง `GND`
+      แรงดันที่ขานั้นจะเหลือเท่าไหร่?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "Unbounded int bitwise; MicroPython Pin(4, Pin.IN, Pin.PULL_UP)"
+    contrastTh: >-
+      ตัวดำเนินการบิตของ Python ทำงานบน int ที่ไม่จำกัดจำนวนหลัก ~0b1111 จึงได้ -16 ไม่ใช่ 0b11110000 ต้องมาสก์เองด้วย
+      & 0xFF เมื่อจำลองค่า 8 บิต ส่วนบน MicroPython ปุ่มแบบ Pull-up สร้างด้วย Pin(4, Pin.IN, Pin.PULL_UP) และ .value()
+      ก็อ่านได้ 0 ตอนกดเหมือนกัน
+  - languageId: java
+    idiom: "boolean-only conditions, signed byte, >>>"
+    contrastTh: >-
+      Java เขียน if (digitalRead) ไม่ได้ถ้าค่านั้นไม่ใช่ boolean ต้องเปรียบเทียบให้ชัดทุกครั้ง byte ของ Java มีเครื่องหมาย
+      (-128 ถึง 127) จึงต้องมาสก์ด้วย & 0xFF ก่อนใช้เป็นบิตแฟล็ก และมี >>> สำหรับเลื่อนขวาแบบเติมศูนย์เพราะไม่มีชนิด unsigned
+  - languageId: rust
+    idiom: "! as bitwise NOT on integers; esp-hal Input::is_low()"
+    contrastTh: >-
+      Rust ใช้ ! เป็นทั้ง NOT ตรรกะของ bool และ NOT ระดับบิตของจำนวนเต็มโดยแยกตามชนิด จึงไม่มี ~ การเลื่อนบิตเกินความกว้าง
+      ทำให้ panic ใน debug build และ esp-hal อ่านปุ่มด้วย is_low() ซึ่งสื่อความหมาย Active-Low ตรง ๆ แทนการกลับค่าเอง
+layers:
+  history:
+    eraLabel: "1854–1980 · จากพีชคณิตบูลีนถึงไฟวิ่งเลื่อนบิตบน 8051"
+    mdxSectionId: history-boolean-8051
+    sourceRefs:
+      - "Boole, G. (1854). An Investigation of the Laws of Thought. London: Walton and Maberly."
+      - "Shannon, C. E. (1938). A Symbolic Analysis of Relay and Switching Circuits. Transactions of the AIEE 57(12)."
+      - "Intel Corporation. MCS-51 Microcontroller Family User's Manual (8051 ports, RL/RR rotate instructions)."
+      - "docs/integration/sensor-network-hardware-map.md: LAB 3 four LEDs + 330 Ω (≈ 3.9 mA each) and LAB 6 GPIO 4 INPUT_PULLUP button; NU 305342 Lab 1 on 8051 shift LEDs."
+  lexicon:
+    - operator
+    - precedence
+    - bitwise
+    - bitmask
+    - pull-up
+    - active-low
+    - binary
+  mentalModel:
+    visualizerKind: bitwise-leds
+    mdxSectionId: mental-model-bitwise-leds
+  guidedLab:
+    starterCodePath: starter.ino
+    unlockCardIds:
+      - CARD-OP-BITSHIFT
+      - CARD-OP-NOT
+      - CARD-OP-BITMASK
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        ปุ่มแบบ INPUT_PULLUP เหมือนประตูสปริงที่ถูกดึงให้เปิดค้างไว้เสมอ (HIGH) ประตูจะปิดก็ต่อเมื่อมีคนกดมันลงไปแนบพื้น (GND)
+        สถานะ "มีคนกด" จึงตรงกับ "ประตูปิด" หรือ LOW ไม่ใช่ HIGH
+      tier2PinpointTh: >-
+        ดูบรรทัดที่กำหนดค่า pressed แล้วเทียบกับตารางวงจร Pull-up ในหัวข้อ 1 ตอนไม่มีใครแตะปุ่ม digitalRead คืนระดับไหน
+        และนิพจน์ในบรรทัดนั้นจึงได้ค่าอะไร? พอแก้บรรทัดนั้นได้แล้ว TODO 1 ถามหาตัวดำเนินการในหัวข้อ 5 ที่สลับเฉพาะบิตที่มาสก์
+        เป็น 1 ส่วน TODO 2 ให้ย้อนดูตารางหัวข้อ 3 ว่าบิตแต่ละตัวผูกกับ LED ดวงไหน
+      tier3MinimalSnippetTh: |-
+        bool pressed = !digitalRead(BUTTON_PIN);
+        if (pressed) bits = bits ^ ALL_FOUR;
+        digitalWrite(LED2_PIN, (bits & 0b0001) ? HIGH : LOW);
+        digitalWrite(LED5_PIN, (bits & 0b1000) ? HIGH : LOW);
+    benchTier: 1
+    diagramPath: ../../circuits/tier1-4led-shift.diagram.json
+    requiredPins:
+      - 26
+      - 27
+      - 25
+      - 33
+      - 4
+    deterministicChecks:
+      - id: idle-running-light-loops-4
+        descriptionTh: >-
+          ไม่แตะปุ่มเลย 4 รอบ ไฟต้องวิ่ง 0001 → 0010 → 0100 → 1000 (Serial แสดงฐานสองแบบไม่เติมศูนย์นำหน้า) pressed เป็น 0
+          ทุกรอบ และจบที่ LED5 (GPIO 33) ติดดวงเดียว
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "step=0 bits=1 pressed=0"
+          - "step=1 bits=10 pressed=0"
+          - "step=2 bits=100 pressed=0"
+          - "step=3 bits=1000 pressed=0"
+        expectedPinStates:
+          "26": LOW
+          "27": LOW
+          "25": LOW
+          "33": HIGH
+          "4": INPUT_PULLUP
+      - id: held-button-xor-inverts-btn1-held-loops-2
+        descriptionTh: >-
+          กด BTN1 ค้างตั้งแต่รีเซ็ต ทุกบิตต้องถูกกลับด้วย XOR: 0001 กลายเป็น 1110 และ 0010 กลายเป็น 1101 โดย pressed เป็น 1
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "step=0 bits=1110 pressed=1"
+          - "step=1 bits=1101 pressed=1"
+        expectedPinStates:
+          "26": HIGH
+          "27": LOW
+          "25": HIGH
+          "33": HIGH
+          "4": INPUT_PULLUP
+      - id: tap-during-run-btn1-tap-200-600-loops-4
+        descriptionTh: >-
+          กด BTN1 ที่ 200 ms แล้วปล่อยที่ 600 ms รอบที่ 2 และ 3 (เวลาเสมือน 251 และ 502 ms) ต้องเห็นบิตกลับ ส่วนรอบที่ 1 และ 4
+          ต้องเป็นไฟวิ่งปกติ
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "step=0 bits=1 pressed=0"
+          - "step=1 bits=1101 pressed=1"
+          - "step=2 bits=1011 pressed=1"
+          - "step=3 bits=1000 pressed=0"
+        expectedPinStates:
+          "26": LOW
+          "27": LOW
+          "25": LOW
+          "33": HIGH
+          "4": INPUT_PULLUP
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่าตอนกดปุ่มค้างในรอบที่ step = 1 ทำไม LED2, LED4, LED5 ติดแต่ LED3 ดับ โดยไล่บิตของ 1 << 1,
+      XOR กับ 0b1111 และมาสก์ทีละดวง พร้อมบอกระดับแรงดันที่ขา GPIO 4 ในขณะนั้น
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมวงจรปุ่มในระบบฝังตัวส่วนใหญ่ออกแบบเป็น Pull-up กับ Active-Low แทนการต่อปุ่มเข้าไฟ 3.3 V ตรง ๆ? คิดถึงสถานะลอย
+        และสิ่งที่เกิดกับไฟเลี้ยงถ้าสายฝั่งปุ่มเผลอแตะกราวด์
+      edgeCaseProbeTh: >-
+        ถ้าเขียน if (digitalRead(4) & 1 == 0) เพื่อตรวจการกด โปรแกรมจะทำงานถูกไหม? และถ้าเปลี่ยน step = (step + 1) & 0b11
+        เป็น step = step + 1 เฉย ๆ เมื่อ step เกิน 3, เกิน 7 และถึง 32 จะเกิดอะไรกับ 1 << step และไฟ 4 ดวง
+      memoryTraceProbeTh: >-
+        เขียนตารางบิตของตัวแปร bits ทุกรอบในเคสกดปุ่มช่วง 200 ถึง 600 ms พร้อมระดับแรงดันของ GPIO 26, 27, 25, 33
+        และกระแสรวมที่ไหลออกจากบอร์ดในรอบที่ LED ติด 3 ดวง
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8

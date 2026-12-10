@@ -1,0 +1,392 @@
+# คลังศัพท์แกนภาษา C (Phase 1 · Stage 0–3) · LexiconFileSchema
+# id ทุกตัวห้ามซ้ำกับ lexicon/embedded-iot.yaml (ตรวจโดย pnpm verify:schema)
+# คำอ่านไทยเขียนแบบแยกพยางค์ด้วยขีด เพื่อแสดงด้วยฟอนต์ Noto Sans Thai Looped ในป๊อปโอเวอร์ศัพท์
+schemaVersion: "1.0.0"
+languageId: c-cpp
+entries:
+  - id: binary
+    termEn: binary
+    partOfSpeech: noun
+    stageNumber: 0
+    ipa: /ˈbaɪ.nə.ri/
+    thaiPhonetic: ไบ-นะ-รี
+    literalRootTh: >-
+      มาจากละติน binarius แปลว่า "ทีละสอง" (bini = เป็นคู่ สองอันด้วยกัน)
+    csMeaningTh: >-
+      ระบบเลขฐานสองที่มีเลขโดดแค่ 0 กับ 1 แต่ละหลักมีค่าเป็นกำลังของ 2 นับจากขวาไปซ้าย
+      (2⁰ = 1, 2¹ = 2, 2² = 4, 2³ = 8, 2⁴ = 16) เช่น 23 ในฐานสิบเท่ากับ 16 + 4 + 2 + 1
+      จึงเขียนเป็น 10111 ในฐานสอง คอมพิวเตอร์ใช้ฐานสองเพราะทรานซิสเตอร์ทุกตัวทำงานเป็นสวิตช์
+      ที่แยกสองสถานะ "นำไฟ" กับ "ไม่นำไฟ" ได้มั่นคงที่สุดแม้แรงดันจะแกว่งเล็กน้อย
+    historyNoteTh: >-
+      Gottfried Wilhelm Leibniz ตีพิมพ์ "Explication de l'Arithmétique Binaire" ในปี 1703
+      อธิบายเลขฐานสองอย่างเป็นระบบ ต่อมา Claude Shannon แสดงในวิทยานิพนธ์ปริญญาโทที่ MIT
+      "A Symbolic Analysis of Relay and Switching Circuits" (1937) ว่าพีชคณิตบูลีนใช้ออกแบบวงจรรีเลย์ได้
+      งานนี้จึงกลายเป็นรากฐานของวงจรดิจิทัลทุกชนิด
+  - id: bit
+    termEn: bit
+    partOfSpeech: noun
+    stageNumber: 0
+    ipa: /bɪt/
+    thaiPhonetic: บิต
+    literalRootTh: >-
+      ย่อจาก binary digit (เลขโดดฐานสอง) และพ้องกับคำว่า bit ในภาษาอังกฤษที่แปลว่า "ชิ้นเล็ก ๆ"
+    csMeaningTh: >-
+      หน่วยข้อมูลที่เล็กที่สุด มีได้แค่ 2 ค่าคือ 0 หรือ 1 บนบอร์ด ESP32 บิต 1 ที่ขา GPIO
+      หมายถึงแรงดันราว 3.3 V และบิต 0 หมายถึงราว 0 V ข้อมูลยาว n บิตแทนค่าที่ต่างกันได้ 2ⁿ แบบ
+      เช่น 4 บิตแทนได้ 16 แบบ คือ 0000 ถึง 1111
+    historyNoteTh: >-
+      Claude Shannon ใช้คำนี้ในบทความ "A Mathematical Theory of Communication" (1948)
+      และให้เครดิตว่า John W. Tukey เป็นผู้เสนอคำนี้ บิตจึงเป็นทั้งหน่วยวัดข้อมูลในทฤษฎีสารสนเทศ
+      และหน่วยเก็บข้อมูลในฮาร์ดแวร์
+  - id: byte
+    termEn: byte
+    partOfSpeech: noun
+    stageNumber: 0
+    ipa: /baɪt/
+    thaiPhonetic: ไบต์
+    literalRootTh: >-
+      Werner Buchholz ที่ IBM ตั้งคำนี้ในปี 1956 จงใจสะกดด้วยตัว y เพื่อไม่ให้สับสนกับคำว่า bit
+      (พ้องเสียงกับ bite ที่แปลว่า "หนึ่งคำ" หรือหนึ่งคำเคี้ยว)
+    csMeaningTh: >-
+      หน่วยข้อมูลที่เล็กที่สุดที่ CPU อ้างที่อยู่ได้ ในภาษา C หนึ่งไบต์คือขนาดของ char
+      ดังนั้น sizeof(char) == 1 เสมอ บน ESP32 และเครื่องทั่วไป 1 ไบต์ = 8 บิต
+      จึงแทนจำนวนไม่มีเครื่องหมายได้ 2⁸ = 256 ค่า คือ 0 ถึง 255 (0x00 ถึง 0xFF)
+    historyNoteTh: >-
+      Buchholz ใช้คำนี้ระหว่างออกแบบเครื่อง IBM 7030 Stretch ซึ่งขนาดไบต์ยังปรับได้หลายแบบ
+      จนเครื่อง IBM System/360 (1964) ตรึงไบต์ไว้ที่ 8 บิตและกลายเป็นมาตรฐานโลก
+      ส่วนมาตรฐานภาษา C เก็บจำนวนบิตต่อไบต์ไว้ในค่า CHAR_BIT ซึ่งต้องไม่น้อยกว่า 8
+      (ISO/IEC 9899 §5.2.4.2.1)
+  - id: hexadecimal
+    termEn: hexadecimal
+    partOfSpeech: adjective
+    stageNumber: 0
+    ipa: /ˌhek.səˈdes.ɪ.məl/
+    thaiPhonetic: เฮก-ซะ-เด-ซิ-มอล
+    literalRootTh: >-
+      hexa- จากภาษากรีกแปลว่า หก + decimal จากละติน decem แปลว่า สิบ รวมกันเป็น "สิบหก"
+    csMeaningTh: >-
+      เลขฐานสิบหกใช้เลขโดด 0–9 และ A–F (A = 10 ไปจนถึง F = 15) หนึ่งหลักแทนได้พอดี 4 บิต
+      สองหลักจึงแทนหนึ่งไบต์ได้พอดี (0x00 ถึง 0xFF) ในภาษา C เขียนนำหน้าด้วย 0x เช่น 0x17 = 23
+      และพิมพ์ด้วย %X หรือ %x ระวังเลขที่ขึ้นต้นด้วย 0 เฉย ๆ อย่าง 017 ภาษา C ถือว่าเป็นฐานแปด
+      (มีค่า 15) ไม่ใช่สิบเจ็ด
+    historyNoteTh: >-
+      เครื่องยุคแรกที่มีคำยาว 36 บิตนิยมเลขฐานแปดเพราะ 36 หาร 3 ลงตัว พอ IBM System/360 (1964)
+      ใช้ไบต์ 8 บิต ฐานสิบหกที่จับคู่ 4 บิตต่อหลักก็ลงตัวกว่าจนแพร่หลายไปทั้งวงการ
+      ภาษา C ยังเก็บเลขฐานแปดไว้เป็นมรดกจากยุคนั้น
+  - id: ascii
+    termEn: ASCII
+    partOfSpeech: acronym
+    stageNumber: 0
+    ipa: /ˈæs.ki/
+    thaiPhonetic: แอส-กี
+    literalRootTh: >-
+      ย่อจาก American Standard Code for Information Interchange
+      (รหัสมาตรฐานอเมริกันสำหรับการแลกเปลี่ยนข้อมูล)
+    csMeaningTh: >-
+      ตารางรหัส 7 บิต 128 รหัส (0–127) ที่จับคู่ตัวอักษรกับตัวเลข เช่น 'A' = 65, 'a' = 97,
+      '0' = 48 และอักขระควบคุมอย่าง '\n' = 10 ตัวแปร char ในภาษา C เก็บเพียงตัวเลข
+      การพิมพ์ด้วย %c หรือ %d จึงเป็นแค่การเลือก "มุมมอง" ต่อเลขจำนวนเดียวกัน
+      และ 'a' - 'A' = 32 เสมอ
+    historyNoteTh: >-
+      คณะกรรมการ X3.2 ของ American Standards Association ประกาศฉบับแรกในปี 1963 (ASA X3.4-1963)
+      ซึ่งยังไม่มีอักษรตัวเล็ก แล้วปรับปรุงเป็นฉบับปี 1967 ภาษาไทยเคยใช้รหัส TIS-620
+      และปัจจุบันใช้ Unicode ที่เก็บแบบ UTF-8 โดย 128 รหัสแรกของ UTF-8 ตรงกับ ASCII ทุกตัว
+      ส่วนอักษรไทยหนึ่งตัวกินพื้นที่ 3 ไบต์
+  - id: preprocessor
+    termEn: preprocessor
+    partOfSpeech: noun
+    stageNumber: 0
+    ipa: /ˌpriːˈprəʊ.ses.ər/
+    thaiPhonetic: พรี-โพร-เซส-เซอะ
+    literalRootTh: >-
+      pre- (ก่อน) + process (ดำเนินการ) + -or (ผู้ทำ) แปลตรงตัวว่า "ผู้จัดการล่วงหน้า"
+    csMeaningTh: >-
+      ขั้นแรกของการแปลภาษา C ที่ทำงานกับ "ข้อความ" ก่อนคอมไพเลอร์ตัวจริงจะเห็นโค้ด
+      จัดการเฉพาะบรรทัดที่ขึ้นต้นด้วย # เช่น #include <stdio.h> ที่นำเนื้อหาไฟล์ส่วนหัวมาวางแทน
+      และ #define MAX_SCORE 40 ที่แทนข้อความ MAX_SCORE ด้วย 40 ทุกจุด preprocessor ไม่รู้จัก
+      ชนิดข้อมูลและไม่ตรวจไวยากรณ์ภาษา C ให้เรา
+    historyNoteTh: >-
+      Dennis Ritchie เล่าใน "The Development of the C Language" (HOPL-II, 1993) ว่า preprocessor
+      ถูกเพิ่มเข้าภาษา C ราวปี 1972–1973 ส่วนหนึ่งตามคำแนะนำของ Alan Snyder และอีกส่วนเพราะเห็นประโยชน์
+      ของกลไกรวมไฟล์ในภาษา BCPL และ PL/I
+  - id: stdout
+    termEn: stdout
+    partOfSpeech: noun
+    stageNumber: 0
+    ipa: /ˌstæn.dəd ˈaʊt/
+    thaiPhonetic: สแตน-ดาร์ด-เอาต์
+    literalRootTh: >-
+      ย่อจาก standard output แปลว่า ช่องทางส่งออกมาตรฐาน
+    csMeaningTh: >-
+      สตรีมข้อความขาออกที่ระบบปฏิบัติการเตรียมให้ทุกโปรแกรมตั้งแต่เริ่มรัน printf เขียนลง stdout
+      ซึ่งปกติต่อกับหน้าจอ Console แต่เปลี่ยนทางไปไฟล์หรือโปรแกรมอื่นได้ (เช่น ./a.out > out.txt)
+      ระบบตรวจงานจึงเทียบผลจาก stdout แบบตรงทุกไบต์ ตัวอักษรที่ผู้ใช้พิมพ์ทาง stdin
+      ไม่ได้ไหลมาอยู่ใน stdout ด้วย
+    historyNoteTh: >-
+      Unix ของ Ken Thompson และ Dennis Ritchie ที่ Bell Labs เปิดไฟล์มาตรฐานให้ทุกโปรเซส
+      (หมายเลข 0 = stdin, 1 = stdout และ 2 = stderr ที่เพิ่มเข้ามาภายหลัง) บทความ
+      "The UNIX Time-Sharing System" (Communications of the ACM, 1974) อธิบายการเปลี่ยนทางด้วย > และ <
+      ส่วนไลบรารี stdio ที่มากับ Unix Version 7 (1979) พัฒนาต่อจากชุด I/O แบบพกพาของ Mike Lesk
+  - id: compiler
+    termEn: compiler
+    partOfSpeech: noun
+    stageNumber: 0
+    ipa: /kəmˈpaɪ.lər/
+    thaiPhonetic: คอม-ไพ-เลอะ
+    literalRootTh: >-
+      มาจากละติน compilare แปลว่า รวบรวม (เดิมหมายถึงการรวบรวมข้อเขียนเป็นเล่ม)
+    csMeaningTh: >-
+      โปรแกรมแปลซอร์สโค้ดภาษาระดับสูงทั้งไฟล์ให้เป็นภาษาเครื่องของ CPU เป้าหมายก่อนรัน
+      เช่น GCC หรือ Clang แปลภาษา C เป็นคำสั่งของ x86-64 หรือ ARM64 ส่วน Arduino-ESP32
+      ใช้ xtensa-esp-elf-gcc แปลเป็นคำสั่งของ Xtensa LX6 ถ้าโค้ดผิดไวยากรณ์ เช่น ขาด ;
+      คอมไพเลอร์จะหยุดและรายงานบรรทัดที่ผิดก่อนโปรแกรมจะได้รันเลย
+    historyNoteTh: >-
+      Grace Hopper เรียกโปรแกรม A-0 (1952) ของเธอว่า compiler และทีมของ John Backus ที่ IBM
+      ส่งมอบคอมไพเลอร์ FORTRAN ตัวแรกในปี 1957 ซึ่งพิสูจน์ว่าโค้ดที่คอมไพเลอร์แปลให้
+      ทำงานได้เร็วใกล้เคียงกับภาษาแอสเซมบลีที่มนุษย์เขียนเอง
+  - id: variable
+    termEn: variable
+    partOfSpeech: noun
+    stageNumber: 1
+    ipa: /ˈveə.ri.ə.bəl/
+    thaiPhonetic: แว-ริ-อะ-เบิล
+    literalRootTh: >-
+      มาจากละติน variabilis แปลว่า เปลี่ยนแปลงได้
+    csMeaningTh: >-
+      ชื่อที่ผูกกับพื้นที่หน่วยความจำขนาดตามชนิดข้อมูล เช่น int score; จองกล่อง 4 ไบต์บน ESP32
+      ค่าข้างในเปลี่ยนได้ แต่ชนิดและขนาดของกล่องตายตัวตั้งแต่คอมไพล์ ตัวแปรภายในฟังก์ชัน
+      ที่ยังไม่กำหนดค่ามีค่าไม่แน่นอน (indeterminate) จึงห้ามอ่านก่อนเขียน
+    historyNoteTh: >-
+      คำนี้ยืมจากคณิตศาสตร์ ที่ René Descartes ใช้ x, y, z แทนค่าไม่ทราบใน La Géométrie (1637)
+      แต่ในภาษา C ตัวแปรไม่ใช่สัญลักษณ์แทนค่าในสมการ มันคือที่อยู่จริงใน RAM ที่เขียนทับได้
+      ประโยค x = x + 1 จึงสมเหตุสมผลในโปรแกรม แม้จะเป็นไปไม่ได้ในพีชคณิต
+  - id: integer
+    termEn: integer
+    partOfSpeech: noun
+    stageNumber: 1
+    ipa: /ˈɪn.tɪ.dʒər/
+    thaiPhonetic: อิน-ทิ-เจอะ
+    literalRootTh: >-
+      มาจากละติน integer แปลว่า ครบถ้วน ไม่ถูกแตะต้อง (in- ไม่ + tangere แตะ)
+    csMeaningTh: >-
+      จำนวนเต็มที่ไม่มีเศษ ภาษา C มีหลายขนาด int บน ESP32 (Xtensa แบบ ILP32) กว้าง 32 บิต
+      เก็บได้ −2,147,483,648 ถึง 2,147,483,647 แต่สเปก C รับประกันขั้นต่ำเพียง 16 บิต
+      เมื่อต้องการขนาดแน่นอนจึงใช้ชนิดจาก stdint.h เช่น int32_t หรือ uint8_t
+    historyNoteTh: >-
+      บน Arduino Uno (ATmega328P) int กว้างแค่ 16 บิต (−32,768 ถึง 32,767) โค้ดเดียวกัน
+      จึงล้นบนบอร์ดหนึ่งแต่ไม่ล้นบนอีกบอร์ด มาตรฐาน C99 จึงเพิ่มไฟล์ stdint.h
+      ที่มีชนิดกำหนดความกว้างแน่นอนอย่าง int32_t และ uint8_t
+  - id: unsigned
+    termEn: unsigned
+    partOfSpeech: keyword
+    stageNumber: 1
+    ipa: /ʌnˈsaɪnd/
+    thaiPhonetic: อัน-ไซนด์
+    literalRootTh: >-
+      un- (ไม่) + signed (มีเครื่องหมาย) แปลตรงตัวว่า "ไม่มีเครื่องหมายบวกลบ"
+    csMeaningTh: >-
+      คำสงวนของภาษา C ที่ให้ใช้ทุกบิตเก็บขนาดของจำนวน จึงเก็บได้เฉพาะ 0 และจำนวนบวก
+      uint8_t เก็บ 0–255 และ uint32_t เก็บ 0–4,294,967,295 เมื่อผลคำนวณเกินช่วง สเปกกำหนดให้
+      ลดค่าแบบโมดูโล 2ⁿ ซึ่งนิยามไว้ชัดเจน (ISO/IEC 9899 §6.2.5) จึงไม่ใช่ Undefined Behavior
+    historyNoteTh: >-
+      ภาษา C รุ่นแรกบน PDP-11 (1972) ยังไม่มีชนิด unsigned คำนี้เพิ่มเข้ามาระหว่างที่ทีม Bell Labs
+      ทำให้ C พกพาข้ามเครื่องได้ในช่วงกลางทศวรรษ 1970 และหนังสือ K&R ฉบับแรก (1978)
+      ระบุว่าจำนวน unsigned ทำตามกฎเลขคณิตโมดูโล 2ⁿ
+  - id: overflow
+    termEn: overflow
+    partOfSpeech: noun
+    stageNumber: 1
+    ipa: /ˈəʊ.və.fləʊ/
+    thaiPhonetic: โอ-เวอะ-โฟลว
+    literalRootTh: >-
+      over (เกิน) + flow (ไหล) แปลตรงตัวว่า "ล้นทะลัก" เมื่อใช้เป็นคำกริยาจะลงเสียงหนักที่พยางค์ท้าย
+      /ˌəʊ.vəˈfləʊ/
+    csMeaningTh: >-
+      ผลคำนวณที่เกินช่วงซึ่งจำนวนบิตของชนิดข้อมูลเก็บได้ ถ้าเป็น unsigned สเปก C กำหนดให้ลดแบบ
+      โมดูโล 2ⁿ (255 + 1 ที่เก็บลง uint8_t ได้ 0) แต่ signed overflow เช่น ค่าสูงสุดของ int + 1
+      เป็น Undefined Behavior (ISO/IEC 9899 §6.5) คอมไพเลอร์มีสิทธิ์สมมติว่ามันไม่มีวันเกิด
+      และตัดโค้ดตรวจของเราทิ้งได้
+    historyNoteTh: >-
+      จรวด Ariane 5 เที่ยวบิน 501 (4 มิถุนายน 1996) ระเบิดหลังขึ้นบินราว 37 วินาที เพราะซอฟต์แวร์นำทาง
+      แปลงค่าทศนิยม 64 บิตเป็นจำนวนเต็มมีเครื่องหมาย 16 บิตแล้วค่าล้น ตามรายงานคณะกรรมการสอบสวน
+      ของ ESA และ CNES (กรกฎาคม 1996)
+  - id: alignment
+    termEn: alignment
+    partOfSpeech: noun
+    stageNumber: 1
+    ipa: /əˈlaɪn.mənt/
+    thaiPhonetic: อะ-ไลน์-เมินต์
+    literalRootTh: >-
+      a- (ไปสู่) + line (เส้น) + -ment (การกระทำ) แปลตรงตัวว่า "การจัดให้ตรงแนว"
+    csMeaningTh: >-
+      กฎที่ให้ข้อมูลแต่ละชนิดเริ่มที่ที่อยู่ซึ่งหารด้วยค่า alignment ของมันลงตัว บน Xtensa LX6 (ESP32)
+      int และ float ต้องอยู่ที่ที่อยู่หาร 4 ลงตัว คอมไพเลอร์จึงแทรกไบต์ว่าง (padding) ใน struct
+      struct_message ของ LAB 5 มีฟิลด์รวม 41 ไบต์ แต่ sizeof ได้ 44 ไบต์ เพราะเติมท้ายอีก 3 ไบต์
+      ให้ขนาดทั้งก้อนหาร 4 ลงตัว อาร์เรย์ของ struct จะได้ไม่มีตัวไหนคร่อมแนว
+    historyNoteTh: >-
+      ซีพียูส่วนใหญ่อ่านหน่วยความจำทีละ "คำ" ขนาดคงที่ ข้อมูลที่คร่อมสองคำต้องอ่านสองรอบ
+      หรือทำให้เกิด exception ในบางสถาปัตยกรรม มาตรฐาน C11 จึงเพิ่ม _Alignof และ _Alignas
+      (ใช้ชื่อ alignof และ alignas ผ่าน stdalign.h) ให้ตรวจและกำหนด alignment ได้เอง
+  - id: sizeof
+    termEn: sizeof
+    partOfSpeech: operator
+    stageNumber: 1
+    ipa: /ˈsaɪz ɒv/
+    thaiPhonetic: ไซซ์-ออฟ
+    literalRootTh: >-
+      size (ขนาด) + of (ของ) แปลตรงตัวว่า "ขนาดของ"
+    csMeaningTh: >-
+      ตัวดำเนินการ (ไม่ใช่ฟังก์ชัน) ที่คอมไพเลอร์คำนวณให้ตั้งแต่ตอนคอมไพล์ คืนขนาดเป็นจำนวนไบต์
+      ชนิด size_t ซึ่งพิมพ์ด้วย %zu เช่น sizeof(char) == 1 เสมอ, sizeof(int) == 4 บน ESP32
+      และ sizeof(struct_message) == 44 ตัวถูกดำเนินการไม่ถูกประเมินค่าจริง sizeof(x++)
+      จึงไม่ได้เพิ่มค่า x
+    historyNoteTh: >-
+      sizeof อยู่ในภาษา C ตั้งแต่หนังสือ K&R ฉบับแรก (1978) ข้อยกเว้นเดียวของกฎ "คำนวณตอนคอมไพล์"
+      คือ Variable Length Array ที่ C99 เพิ่มเข้ามา ซึ่ง sizeof ต้องคำนวณตอนรัน
+      (ISO/IEC 9899 §6.5.3.4)
+  - id: stdin
+    termEn: stdin
+    partOfSpeech: noun
+    stageNumber: 1
+    ipa: /ˌstæn.dəd ˈɪn/
+    thaiPhonetic: สแตน-ดาร์ด-อิน
+    literalRootTh: >-
+      ย่อจาก standard input แปลว่า ช่องทางรับเข้ามาตรฐาน
+    csMeaningTh: >-
+      สตรีมข้อความขาเข้ามาตรฐาน ทุกตัวอักษรที่ผู้ใช้พิมพ์ รวมปุ่ม Enter ที่กลายเป็น '\n' (รหัส 10)
+      ไปต่อคิวในบัฟเฟอร์ แล้ว scanf ค่อยหยิบออกทีละตัวตามรูปแบบ %d อ่านตัวเลขเสร็จแล้ว
+      ทิ้ง '\n' ไว้ในคิวจนกว่าคำสั่งถัดไปจะกินมันออก ตรงนี้แหละคือที่มาของกับดัก scanf("%c")
+    historyNoteTh: >-
+      แนวคิดเดียวกับ stdout จาก Unix ยุคแรก โปรแกรมไม่ต้องรู้ว่าอินพุตมาจากคีย์บอร์ด จากไฟล์
+      (./a.out < input.txt) หรือจากโปรแกรมอื่นผ่าน pipe ( | ) ที่ Douglas McIlroy ผลักดัน
+      จนเข้า Unix ในปี 1973
+  - id: buffer
+    termEn: buffer
+    partOfSpeech: noun
+    stageNumber: 1
+    ipa: /ˈbʌf.ər/
+    thaiPhonetic: บัฟ-เฟอะ
+    literalRootTh: >-
+      มาจาก buff (กระแทกเบา ๆ) เดิมหมายถึงกันชนที่รับแรงกระแทก เช่น กันชนหัวท้ายรถไฟ
+    csMeaningTh: >-
+      พื้นที่หน่วยความจำพักข้อมูลชั่วคราวระหว่างผู้ผลิตกับผู้ใช้ข้อมูลที่ทำงานเร็วไม่เท่ากัน
+      เช่น บัฟเฟอร์ของ stdin เก็บทุกตัวอักษรที่พิมพ์รวม '\n' ไว้รอ scanf ถ้าเขียนข้อมูลเกินขนาด
+      บัฟเฟอร์ (Buffer Overflow) ข้อมูลจะทับหน่วยความจำข้างเคียงและเป็น Undefined Behavior
+    historyNoteTh: >-
+      หนอนอินเทอร์เน็ต Morris Worm (2 พฤศจิกายน 1988) แพร่ผ่าน Buffer Overflow ในโปรแกรม fingerd
+      ที่ใช้ gets() ซึ่งไม่ตรวจความยาว มาตรฐาน C11 จึงลบ gets() ออกจากภาษา และเราใส่ความกว้าง
+      อย่าง %31s ใน scanf เพื่อกันปัญหาเดียวกัน
+  - id: format-specifier
+    termEn: format specifier
+    partOfSpeech: noun
+    stageNumber: 1
+    ipa: /ˈfɔː.mæt ˈspes.ɪ.faɪ.ər/
+    thaiPhonetic: ฟอร์-แมต สเป-ซิ-ไฟ-เออะ
+    literalRootTh: >-
+      format (รูปแบบ) + specifier (ผู้ระบุ มาจาก specify) แปลตรงตัวว่า "ตัวระบุรูปแบบ"
+    csMeaningTh: >-
+      รหัสที่ขึ้นต้นด้วย % ในสตริงของ printf และ scanf บอกชนิดและรูปแบบของค่า เช่น %d (int),
+      %u (unsigned int), %f (double และ float ที่ถูกเลื่อนเป็น double ตอนส่งเข้า printf), %.2f
+      (ทศนิยม 2 ตำแหน่ง), %c (อักขระ), %s (สตริง), %x หรือ %X (ฐานสิบหก), %zu (size_t)
+      และ %% (เครื่องหมายเปอร์เซ็นต์ตัวจริง) ถ้ารหัสไม่ตรงชนิดอาร์กิวเมนต์ เช่น ส่ง float เข้า %d
+      เป็น Undefined Behavior ส่วน scanf ต้องตรงยิ่งกว่า float ใช้ %f แต่ double ต้องใช้ %lf
+    historyNoteTh: >-
+      ภาษา C รับแนวคิดสตริงรูปแบบต่อมาจากฟังก์ชัน writef ของภาษา BCPL และคำสั่ง FORMAT
+      ของ FORTRAN (1957) รายการรหัสทั้งหมดและกฎ Undefined Behavior เขียนไว้ใน ISO/IEC 9899 §7.21.6
+  - id: operator
+    termEn: operator
+    partOfSpeech: noun
+    stageNumber: 2
+    ipa: /ˈɒp.ə.reɪ.tər/
+    thaiPhonetic: ออป-เปอะ-เร-เทอะ
+    literalRootTh: >-
+      มาจากละติน operari แปลว่า ลงมือทำงาน
+    csMeaningTh: >-
+      สัญลักษณ์สั่งให้ทำงานกับค่า (operand) แบ่งเป็นคณิตศาสตร์ (+ - * / %), เปรียบเทียบ
+      (== != < <= > >=), ตรรกะ (&& || !), ระดับบิต (& | ^ ~ << >>) และกำหนดค่า (= += -=)
+      กับดักคลาสสิกคือ = แปลว่า "ยัดค่าลงกล่อง" ส่วน == แปลว่า "ถามว่าเท่ากันไหม"
+    historyNoteTh: >-
+      ภาษา B ของ Ken Thompson (1969) เขียนตัวดำเนินการกำหนดค่าแบบ =+ ทำให้ x=-1 กำกวมระหว่าง
+      "x = -1" กับ "x =- 1" ภาษา C จึงเปลี่ยนมาเป็น += ในช่วงกลางทศวรรษ 1970 ตามที่ Ritchie
+      เล่าไว้ใน "The Development of the C Language" (1993)
+  - id: precedence
+    termEn: precedence
+    partOfSpeech: noun
+    stageNumber: 2
+    ipa: /ˈpres.ɪ.dəns/
+    thaiPhonetic: เพรส-ซิ-เดินซ์
+    literalRootTh: >-
+      มาจากละติน praecedere (prae ก่อน + cedere ไป) แปลว่า เดินนำหน้า
+    csMeaningTh: >-
+      ลำดับความสำคัญที่บอกว่าตัวดำเนินการตัวไหนจับตัวถูกดำเนินการก่อนเมื่อไม่มีวงเล็บ
+      เช่น * / % มาก่อน + - และ + - มาก่อน < > ซึ่งมาก่อน == != กับดักใหญ่คือ & | ^
+      อยู่ต่ำกว่า == ทำให้ flags & MASK == 0 ถูกอ่านเป็น flags & (MASK == 0)
+      จึงต้องใส่วงเล็บให้ชัดเสมอ
+    historyNoteTh: >-
+      Ritchie ยอมรับใน "The Development of the C Language" (1993) ว่าลำดับของ & และ | เป็นอุบัติเหตุ
+      ทางประวัติศาสตร์ ภาษา C รุ่นแรกยังไม่มี && และ || จึงใช้ & กับ | ทั้งแบบบิตและแบบตรรกะ
+      พอแยกตัวดำเนินการตรรกะออกมาแล้ว ก็ไม่กล้าขยับลำดับของ & และ | เพราะกลัวโค้ดเดิมพัง
+  - id: bitwise
+    termEn: bitwise
+    partOfSpeech: adjective
+    stageNumber: 2
+    ipa: /ˈbɪt.waɪz/
+    thaiPhonetic: บิต-ไวซ์
+    literalRootTh: >-
+      bit + -wise (ตามแนว, ทีละ) แปลตรงตัวว่า "ทีละบิต"
+    csMeaningTh: >-
+      การดำเนินการที่จับคู่บิตตำแหน่งเดียวกันของสองค่าแล้วคำนวณทีละคู่อย่างอิสระ
+      & (AND ได้ 1 เมื่อทั้งคู่เป็น 1), | (OR ได้ 1 เมื่อตัวใดเป็น 1), ^ (XOR ได้ 1 เมื่อต่างกัน),
+      ~ (NOT กลับทุกบิต), << และ >> (เลื่อนบิต) การเลื่อนด้วยจำนวนติดลบ หรือเลื่อนเท่ากับ
+      หรือเกินความกว้างของชนิดข้อมูล เป็น Undefined Behavior
+    historyNoteTh: >-
+      เครื่อง IBM 704 (1954) มีคำสั่งตรรกะระดับคำอย่าง ANA (AND) และ ORA (OR) อยู่แล้ว
+      ภาษา C เปิดคำสั่งระดับฮาร์ดแวร์เหล่านี้ให้โปรแกรมเมอร์ใช้ได้ตรง ๆ จนกลายเป็นภาษาหลัก
+      ของงาน Embedded ที่ต้องคุมรีจิสเตอร์ทีละบิต
+  - id: bitmask
+    termEn: bitmask
+    partOfSpeech: noun
+    stageNumber: 2
+    ipa: /ˈbɪt.mɑːsk/
+    thaiPhonetic: บิต-มาสก์
+    literalRootTh: >-
+      bit + mask (หน้ากาก หรือแผ่นบังพ่นสี) แปลตรงตัวว่า "แผ่นบังที่เปิดเฉพาะบิตที่ต้องการ"
+    csMeaningTh: >-
+      ค่าคงที่ที่จัดรูปบิตไว้ล่วงหน้าเพื่อเลือกบิตเป้าหมาย ตรวจบิตด้วย x & MASK,
+      เปิดบิตด้วย x | MASK, ปิดบิตด้วย x & ~MASK และสลับบิตด้วย x ^ MASK
+      เช่น PERM_WITHDRAW = 1 << 1 (0b0010) หรือ 0b1111 ที่คุม LED 4 ดวงพร้อมกัน
+    historyNoteTh: >-
+      แนวคิดเดียวกับหน้ากากพ่นสีในงานพิมพ์ที่บังส่วนที่ไม่ต้องการ ใน Unix สิทธิ์ไฟล์ rwxr-xr-x
+      ก็คือบิตมาสก์ 9 บิต (เลขฐานแปด 0755) และคำสั่ง umask ใช้มาสก์ปิดบิตสิทธิ์ของไฟล์ใหม่
+  - id: control-flow
+    termEn: control flow
+    partOfSpeech: noun
+    stageNumber: 3
+    ipa: /kənˈtrəʊl fləʊ/
+    thaiPhonetic: คอน-โทรล โฟลว
+    literalRootTh: >-
+      control (ควบคุม) + flow (การไหล) แปลตรงตัวว่า "เส้นทางการไหลที่ถูกควบคุม"
+    csMeaningTh: >-
+      ลำดับที่ CPU เดินผ่านคำสั่ง ปกติเรียงจากบนลงล่าง (sequence) แต่เปลี่ยนเส้นทางได้ด้วยการเลือก
+      (if, else, switch) การวนซ้ำ (for, while, do-while) และคำสั่งกระโดดแบบมีโครงสร้าง
+      อย่าง break, continue และ return
+    historyNoteTh: >-
+      Corrado Böhm และ Giuseppe Jacopini พิสูจน์ในปี 1966 ว่าโปรแกรมใด ๆ เขียนได้ด้วยโครงสร้าง 3 แบบ
+      คือ ลำดับ เลือก และวนซ้ำ ต่อมา Edsger Dijkstra เขียนจดหมาย "Go To Statement Considered
+      Harmful" (Communications of the ACM, 1968) จนเกิดกระแส Structured Programming ที่ภาษา C รับมาเต็มตัว
+  - id: iteration
+    termEn: iteration
+    partOfSpeech: noun
+    stageNumber: 3
+    ipa: /ˌɪt.əˈreɪ.ʃən/
+    thaiPhonetic: อิท-เทอะ-เร-ชัน
+    literalRootTh: >-
+      มาจากละติน iterare แปลว่า ทำซ้ำ (iterum = อีกครั้ง)
+    csMeaningTh: >-
+      การทำงานหนึ่งรอบของลูป for (int i = 0; i < 10; i++) มี 10 iteration (i = 0 ถึง 9)
+      ถ้าเขียน i <= 10 จะได้ 11 iteration ซึ่งเป็นบั๊ก Off-by-One ที่พบบ่อยที่สุด
+      เหมือนรั้วยาว 100 เมตรที่ปักเสาทุก 10 เมตรต้องใช้เสา 11 ต้น ไม่ใช่ 10 ต้น
+    historyNoteTh: >-
+      Edsger Dijkstra เขียนบันทึก EWD831 "Why numbering should start at zero" (1982) อธิบายว่า
+      ช่วงแบบครึ่งเปิด 0 ≤ i < N ทำให้จำนวนรอบเท่ากับ N - 0 พอดีและต่อช่วงกันได้โดยไม่ซ้ำ
+      ภาษา C ที่นับดัชนีอาร์เรย์จาก 0 จึงเข้ากับรูป i < N อย่างลงตัว

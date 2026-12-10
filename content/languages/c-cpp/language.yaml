@@ -1,0 +1,11 @@
+# Language manifest (packages/curriculum-schema/src/language.ts · LanguageManifestSchema)
+# runnerAdapterId ต้องตรงกับ LanguageRunnerPort.id ใน packages/code-runner (inlineCppRunner.id = "cpp-tracer")
+# trackIds แต่ละตัวต้องมีโฟลเดอร์ tracks/<id>/track.yaml จริง (ตรวจโดย pnpm verify:schema)
+schemaVersion: "1.0.0"
+id: c-cpp
+nameEn: C / C++
+nameTh: ภาษา C / C++
+runnerAdapterId: cpp-tracer
+trackIds:
+  - university-c
+  - iot

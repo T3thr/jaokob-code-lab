@@ -1,0 +1,206 @@
+# Lesson manifest · LessonManifestSchema (code-and-memory) · หลักสูตร SSOT §3.1 Stage 1 + §4.1–4.4
+schemaVersion: "1.0.0"
+id: university-c-stage-01-types-memory-buffer
+languageId: c-cpp
+trackId: university-c
+moduleId: stage-01-types-memory-buffer
+stageNumber: 1
+titleTh: "Stage 1: ชนิดข้อมูล หน่วยความจำ ค่าคงที่ และกับดักบัฟเฟอร์ stdin"
+titleEn: "Stage 1: Variables, Data Types, Memory & the stdin Buffer"
+createdAt: "2026-12-10T17:44:34+07:00"
+updatedAt: "2026-12-10T22:51:32+07:00"
+workbenchMode: code-and-memory
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      เลือกชนิดข้อมูล int, float, double, char และ bool ให้เหมาะกับช่วงค่า ใช้ #define และ const ได้ แปลงชนิดด้วย
+      (float) และแก้กับดัก scanf(" %c", &ch) ที่ '\n' ค้างอยู่ในบัฟเฟอร์ได้
+    passCriteriaTh: >-
+      ทาย Predict ได้ "2 2.50" พร้อมเหตุผล เรียง Parsons 6 บรรทัดได้ถูก และแก้บรรทัดอ่านเลขโต๊ะในโค้ดตั้งต้นให้ได้ตัวอักษร
+      ที่ผู้ใช้พิมพ์จริง
+  tier2:
+    objectiveTh: >-
+      เขียนโปรแกรมแผนที่หน่วยความจำที่พิสูจน์ sizeof(struct_message) == 44 ด้วยตัวเลขจาก sizeof ทั้งหมด และใบเสร็จ VAT 7%
+      ที่อ่าน stdin หลายบรรทัดได้ไม่เพี้ยน พร้อมแปลงยอดรวมเป็นสตางค์ด้วย Type Casting
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเชิงกำหนดครบ 5 เคส (E3) ด้วย Diagnostics เป็น 0 แล้วปลดล็อก CARD-OP-SIZEOF, CARD-C-SCANF-BUFFER
+      และ CARD-MEM-ALIGNMENT-44B
+  tier3:
+    objectiveTh: >-
+      อธิบายความต่างระหว่าง unsigned wrap-around (นิยามชัดในสเปก) กับ signed overflow (Undefined Behavior), อธิบาย padding
+      ของ struct ด้วยกฎ alignment, อธิบายว่าทำไมระบบเงินไม่ควรเก็บยอดเป็น float และเทียบกับ Python, Java, Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      #include <stdio.h>
+
+      int main(void) {
+          int a = 5, b = 2;
+          printf("%d %.2f", a / b, (float)a / b);
+          return 0;
+      }
+    questionTh: >-
+      ทายผลที่ printf พิมพ์ออกมาให้ครบทุกตัวอักษร และอธิบายว่าทำไมสองค่าที่มาจาก a กับ b ชุดเดียวกันจึงต่างกัน
+    expectedAnswer: "2 2.50"
+    explanationTh: >-
+      a / b เป็น int หาร int ภาษา C จึงหารแบบจำนวนเต็มและตัดเศษทิ้งเข้าหาศูนย์ ได้ 2 ส่วน (float)a / b ตัวดำเนินการ cast
+      ผูกแน่นกว่าเครื่องหมายหาร จึงแปลง a เป็น 5.0f ก่อน แล้ว b ถูกแปลงเป็น float ตามกฎ usual arithmetic conversion
+      ได้ 2.5 ซึ่ง %.2f พิมพ์เป็น 2.50 สังเกตว่าไม่มี \n ท้ายสตริงด้วย
+  parsons:
+    promptTh: >-
+      เรียง 6 บรรทัดนี้ (อยู่ในร่างของ main) ให้รับอายุเป็นตัวเลขแล้วรับเกรดเป็นตัวอักษรได้ถูกต้อง โดยไม่โดนกับดัก '\n'
+      ที่ค้างอยู่ใน stdin
+    solutionLines:
+      - "int age;"
+      - "char grade;"
+      - 'printf("Age and grade: ");'
+      - 'scanf("%d", &age);'
+      - 'scanf(" %c", &grade);'
+      - 'printf("age=%d grade=%c\n", age, grade);'
+misconceptions:
+  - id: MC-S1-01
+    wrongBeliefTh: >-
+      เรียก `scanf("%c", &ch)` หลัง `scanf("%d", &n)` แล้วทำไมข้ามไม่รอรับค่า?
+    detectionSignal: >-
+      `ch` ได้ค่า `'\n'` (`ASCII 10`) จากการกด Enter ครั้งก่อน
+    socraticCounterQuestionTh: >-
+      ตอนเธอกด Enter หลังพิมพ์ตัวเลข มีตัวอักษรล่องหนอะไรหลงค้างอยู่ในท่อ `stdin` Buffer? ลองดูคิว `stdin`
+      ใน Memory Visualizer สิ
+  - id: MC-S1-02
+    wrongBeliefTh: >-
+      ลืมใส่ `&` หน้าตัวแปรใน `scanf("%d", x)` ก็แค่ส่งค่าตัวแปรไปเก็บ
+    detectionSignal: >-
+      ขาด address-of `&` ใน `scanf`
+    socraticCounterQuestionTh: >-
+      `scanf` ต้องรู้ 'เลขที่บ้านใน RAM' เพื่อเอาของไปวาง ถ้าเราส่งแค่ค่าข้างในกล่อง `x` ไปแทนที่อยู่ `&x`
+      มันจะเดินไปวางถูกบ้านได้ยังไง?
+  - id: MC-S1-03
+    wrongBeliefTh: >-
+      `int` มีขนาด 4 ไบต์เสมอและบวกเกินค่าสูงสุดแล้วจะวนกลับมาเป็นลบอย่างปลอดภัย
+    detectionSignal: >-
+      อ้างว่า signed overflow วนกลับเสมอ หรือไม่รู้เรื่อง Struct Padding `44 B`
+    socraticCounterQuestionTh: >-
+      บน C มาตรฐาน การล้นของ `unsigned` กับ `signed` ต่างกันมากนะ อันไหนที่สเปกอนุญาตให้วนกลับ
+      และอันไหนที่ถือเป็น Undefined Behavior?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "Dynamic object binding + arbitrary-precision int"
+    contrastTh: >-
+      ตัวแปร Python เป็นป้ายชื่อที่ผูกกับวัตถุ ไม่ใช่กล่องขนาดตายตัว และ int ของ Python ขยายจำนวนหลักได้เรื่อย ๆ จึงไม่มีวันล้น
+      255 + 1 ได้ 256 เสมอ ส่วนภาษา C ต้องเลือกขนาดกล่องเองตั้งแต่คอมไพล์ uint8_t จึงวนกลับเป็น 0 และ signed int ที่ล้น
+      เป็น Undefined Behavior
+  - languageId: java
+    idiom: "Primitive int: 32-bit signed, wraps in two's complement"
+    contrastTh: >-
+      Java กำหนดให้ int กว้าง 32 บิตเท่ากันทุกเครื่อง และการบวกที่ล้นวนแบบ two's complement อย่างนิยามชัดตาม JLS §15.18.2
+      Integer.MAX_VALUE + 1 จึงได้ Integer.MIN_VALUE เสมอ ไม่ใช่ Undefined Behavior แบบภาษา C ถ้าอยากให้ล้นแล้วหยุด
+      ใช้ Math.addExact ซึ่งโยน ArithmeticException และ Java ไม่มีชนิดจำนวนเต็มแบบ unsigned ให้ใช้โดยตรง
+  - languageId: rust
+    idiom: "Explicit u8 / i32, panic on debug overflow, wrapping_add"
+    contrastTh: >-
+      Rust บังคับเขียนชนิดชัดเจนอย่าง u8 หรือ i32 การล้นใน debug build ทำให้โปรแกรม panic ทันที ส่วน release build
+      วนแบบ two's complement ซึ่งยังเป็นพฤติกรรมที่นิยามไว้ ไม่ใช่ Undefined Behavior ถ้าต้องการวนจริงให้เรียก wrapping_add
+      และถ้าต้องการตรวจให้ใช้ checked_add ที่คืนค่า Option
+layers:
+  history:
+    eraLabel: "1978–1999 · จาก unsigned ใน K&R ถึง stdint.h ใน C99"
+    mdxSectionId: history-types
+    sourceRefs:
+      - "Kernighan, B. W. & Ritchie, D. M. (1978). The C Programming Language, §2.2 Data Types and Sizes."
+      - "ISO/IEC 9899:2018 §6.2.5 Types, §6.5 Expressions (signed overflow), §7.20 stdint.h, §7.21.6.2 fscanf."
+      - "IEEE 754-2019 Standard for Floating-Point Arithmetic (binary32 / binary64)."
+      - "docs/integration/sensor-network-hardware-map.md: LAB 5 ESP-NOW struct_message = 44 B (xtensa-esp-elf-gcc, E2)."
+  lexicon:
+    - variable
+    - integer
+    - unsigned
+    - overflow
+    - alignment
+    - sizeof
+    - stdin
+    - buffer
+    - format-specifier
+  mentalModel:
+    visualizerKind: stdin-buffer
+    mdxSectionId: mental-model-memory-buffer
+  guidedLab:
+    starterCodePath: starter.c
+    unlockCardIds:
+      - CARD-OP-SIZEOF
+      - CARD-C-SCANF-BUFFER
+      - CARD-MEM-ALIGNMENT-44B
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        stdin เหมือนสายพานส่งจานในร้านซูชิ ทุกครั้งที่กด Enter จะมีจานเปล่า '\n' วางตามมาบนสายพานด้วย %d กับ %f
+        หยิบเฉพาะจานที่เป็นตัวเลข และเดินข้ามจานเปล่าที่อยู่ข้างหน้าได้ แต่ %c หยิบจานถัดไปทันทีไม่ว่าจะเป็นจานอะไร
+        ลองนึกดูว่าตอนอ่านเลขโต๊ะ จานแรกบนสายพานคือจานอะไร
+      tier2PinpointTh: >-
+        หยุดรันไว้ที่บรรทัดอ่านเลขโต๊ะในส่วน B แล้วเปิด stdin Buffer Visualizer ดูว่ากล่องแรกของคิวคือรหัสอะไร
+        %d กับ %f ข้ามกล่องชนิดนั้นให้เอง แต่ %c ไม่ข้าม ในรหัสรูปแบบของ scanf มีอักขระตัวไหนที่สั่งให้ข้าม whitespace ได้?
+        พอเลขโต๊ะถูกแล้ว ค่อยไล่ TODO ที่เหลือทีละข้อ
+      tier3MinimalSnippetTh: |-
+        /* บรรทัดอ่านเลขโต๊ะ: เปลี่ยน "%c" เป็น " %c" */
+        float vat = subtotal * VAT_RATE;
+        float total = subtotal + vat;
+        int totalSatang = (int)(total * 100.0f + 0.5f);
+    deterministicChecks:
+      - id: receipt-four-plates-table-b
+        descriptionTh: >-
+          4 จาน จานละ 125 บาท โต๊ะ B ต้องได้ยอดก่อนภาษี 500.00, VAT 35.00, รวม 535.00 และ 53500 สตางค์ พร้อมแผนที่หน่วยความจำ
+          ที่บอกว่า struct_message มีฟิลด์ 41 ไบต์ padding 3 ไบต์ รวม 44 ไบต์
+        allowedEvidenceTiers:
+          - E3
+        stdin: "4\n125\nB\n"
+        expectedStdout: "== Memory map ==\nchar  : 1 byte\nint   : 4 bytes\nfloat : 4 bytes\ndouble: 8 bytes\nstruct_message: fields 41 + padding 3 = 44 bytes\nQuantity: Unit price: Table: \n== Receipt: table B ==\nSubtotal : 500.00\nVAT 7%   : 35.00\nTotal    : 535.00\nSatang   : 53500\n"
+      - id: receipt-cents-price-table-a
+        descriptionTh: >-
+          ราคามีสตางค์ 99.99 บาท 1 จาน ต้องได้ VAT 7.00 และรวม 106.99 (10699 สตางค์) ตรวจการแปลง float เป็น int ด้วย cast
+          หลังบวก 0.5 เพื่อปัดเป็นสตางค์
+        allowedEvidenceTiers:
+          - E3
+        stdin: "1\n99.99\nA\n"
+        expectedStdout: "== Memory map ==\nchar  : 1 byte\nint   : 4 bytes\nfloat : 4 bytes\ndouble: 8 bytes\nstruct_message: fields 41 + padding 3 = 44 bytes\nQuantity: Unit price: Table: \n== Receipt: table A ==\nSubtotal : 99.99\nVAT 7%   : 7.00\nTotal    : 106.99\nSatang   : 10699\n"
+      - id: receipt-table-after-extra-spaces
+        descriptionTh: >-
+          บรรทัดเลขโต๊ะมีช่องว่างนำหน้า 3 ตัว (   C) โปรแกรมต้องยังได้โต๊ะ C เพราะช่องว่างหน้า %c ข้าม whitespace ทุกชนิด
+          ทั้ง '\n' และช่องว่าง
+        allowedEvidenceTiers:
+          - E3
+        stdin: "2\n10\n   C\n"
+        expectedStdout: "== Memory map ==\nchar  : 1 byte\nint   : 4 bytes\nfloat : 4 bytes\ndouble: 8 bytes\nstruct_message: fields 41 + padding 3 = 44 bytes\nQuantity: Unit price: Table: \n== Receipt: table C ==\nSubtotal : 20.00\nVAT 7%   : 1.40\nTotal    : 21.40\nSatang   : 2140\n"
+      - id: quantity-out-of-range-rejected
+        descriptionTh: >-
+          จำนวนจาน 0 อยู่นอกช่วง 1 ถึง MAX_QUANTITY (100) โปรแกรมต้องปฏิเสธทันทีหลังอ่าน ไม่ถามราคา และไม่คำนวณยอดเลย
+        allowedEvidenceTiers:
+          - E3
+        stdin: "0\n125\nB\n"
+        expectedStdout: "== Memory map ==\nchar  : 1 byte\nint   : 4 bytes\nfloat : 4 bytes\ndouble: 8 bytes\nstruct_message: fields 41 + padding 3 = 44 bytes\nQuantity: \nQuantity must be 1-100\n"
+      - id: unit-price-over-limit-rejected
+        descriptionTh: >-
+          ราคาจานละ 20000 บาทเกินเพดาน MAX_UNIT_PRICE (10000.00) ต้องถูกปฏิเสธก่อนคำนวณ ขอบบนนี้คือสิ่งที่รับประกันว่า
+          total * 100.0f ไม่มีวันเกินช่วงของ int ตอน cast เป็น totalSatang
+        allowedEvidenceTiers:
+          - E3
+        stdin: "2\n20000\nB\n"
+        expectedStdout: "== Memory map ==\nchar  : 1 byte\nint   : 4 bytes\nfloat : 4 bytes\ndouble: 8 bytes\nstruct_message: fields 41 + padding 3 = 44 bytes\nQuantity: Unit price: \nUnit price must be above 0 and at most 10000.00\n"
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่าทำไมฟิลด์ของ struct_message รวมกันได้ 41 ไบต์แต่ sizeof ได้ 44 และทำไมโค้ดตั้งต้นที่ใช้
+      scanf("%c", &table) ถึงพิมพ์โต๊ะเป็นบรรทัดว่าง โดยวาดคิว stdin ทีละไบต์ประกอบคำอธิบาย
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมมาตรฐานภาษา C ยอมให้ unsigned วนรอบแบบโมดูโล 2ⁿ ได้อย่างปลอดภัย แต่ปล่อยให้ signed overflow เป็น
+        Undefined Behavior? ข้อตกลงนี้เปิดโอกาสให้คอมไพเลอร์ทำอะไรได้บ้าง
+      edgeCaseProbeTh: >-
+        ถ้าป้อน 3 จาน จานละ 45.50 บาท โปรแกรมเฉลยพิมพ์ VAT 9.56 แต่พิมพ์ยอดรวม 146.05 ทั้งที่ 136.50 + 9.56 = 146.06
+        อธิบายว่าเกิดอะไรขึ้นในระดับบิตของ float และระบบเงินจริงควรเก็บจำนวนเงินอย่างไร
+      memoryTraceProbeTh: >-
+        วาดหน่วยความจำของ struct_message ทีละไบต์ ระบุ offset ของ a, b, c, d และตำแหน่ง padding แล้วบอกว่าถ้าย้าย
+        bool d ไปไว้หน้าสุด offset และขนาดรวมจะเปลี่ยนอย่างไร
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8

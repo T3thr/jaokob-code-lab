@@ -1,0 +1,21 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 2 (ทั้งสอง Track)
+schemaVersion: "1.0.0"
+id: CARD-OP-NOT
+titleEn: Logical NOT vs Bitwise NOT
+titleTh: นิเสธตรรกะ ! กับนิเสธระดับบิต ~
+stageNumber: 2
+trackIds:
+  - university-c
+  - iot
+evidenceTier: E3
+visualKind: truth-table
+summaryTh: >-
+  !x ให้ผลเป็น int แค่ 0 หรือ 1: !0 = 1 และ !(ค่าใด ๆ ที่ไม่ใช่ 0) = 0 · ~x กลับทุกบิต ~0x0F ที่เก็บลง uint8_t
+  ได้ 0xF0 แต่ถ้าเป็น int จะได้ −16 · ปุ่ม Active-Low: pressed = !digitalRead(4) (HIGH 1 → 0, LOW 0 → 1)
+  · ล้างบิตต้องใช้ x & ~MASK ไม่ใช่ x & !MASK เพราะ !MASK = 0 จะล้างทุกบิตทิ้ง
+review:
+  questionTh: >-
+    ถ้า MASK = 0b0100 ค่า !MASK กับ ~MASK (เป็น int) ต่างกันอย่างไร?
+  answerTh: >-
+    !MASK = 0 เพราะ MASK ไม่ใช่ศูนย์ ส่วน ~MASK กลับทุกบิตได้ ...11111011 (int −5) จึงใช้ x & ~MASK
+    ปิดเฉพาะบิต 2 ได้ แต่ x & !MASK จะได้ 0 ทั้งก้อน

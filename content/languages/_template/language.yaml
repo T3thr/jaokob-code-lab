@@ -1,0 +1,10 @@
+# แม่แบบ language.yaml: คัดลอกโฟลเดอร์ _template/ ไปเป็น content/languages/<language-id>/ แล้วแก้ทุกค่า
+# id ต้องตรงกับชื่อโฟลเดอร์ภาษา และ runnerAdapterId ต้องตรงกับ LanguageRunnerPort.id ใน packages/code-runner
+# (pnpm verify:schema ตรวจรูปทรงของไฟล์นี้เสมอ แต่ข้ามการตรวจข้ามไฟล์เฉพาะโฟลเดอร์ _template)
+schemaVersion: "1.0.0"
+id: template-lang
+nameEn: Template Language
+nameTh: ภาษาแม่แบบ
+runnerAdapterId: template-runner
+trackIds:
+  - template-track

@@ -1,0 +1,21 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 3 Track university-c
+schemaVersion: "1.0.0"
+id: CARD-C-MODULAR-FUNC
+titleEn: Modular Functions & Pass-by-Value
+titleTh: ฟังก์ชันโมดูลและการส่งค่าแบบสำเนา
+stageNumber: 3
+trackIds:
+  - university-c
+evidenceTier: E3
+visualKind: code-snippet
+summaryTh: >-
+  ประกาศ Prototype ก่อนเรียก เช่น int deposit(int balance, int amount); · เรียกฟังก์ชัน = push Stack Frame ใหม่
+  และพารามิเตอร์เป็นสำเนาของอาร์กิวเมนต์ (pass-by-value) · แก้พารามิเตอร์ไม่กระทบตัวแปรของผู้เรียก
+  ต้อง return ค่าใหม่แล้วให้ผู้เรียกเก็บเอง balance = deposit(balance, amount); · return แล้ว frame ถูก pop
+  ตัวแปรภายในหายไปทั้งหมด · ฟังก์ชันที่ควรคืนค่าแต่หลุดจบโดยไม่มี return แล้วผู้เรียกใช้ค่านั้น = UB
+review:
+  questionTh: >-
+    ใน main มี balance = 1000 แล้วเรียก deposit(balance, 500); โดยไม่เก็บผลลัพธ์ ยอดใน main เป็นเท่าไร?
+  answerTh: >-
+    ยังเป็น 1000 เพราะ deposit แก้เพียงสำเนาของ balance ใน Stack Frame ของตัวเอง ค่าที่ return กลับมา
+    ถูกทิ้งไป ต้องเขียน balance = deposit(balance, 500);

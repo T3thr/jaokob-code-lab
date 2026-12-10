@@ -1,0 +1,284 @@
+# Lesson manifest · LessonManifestSchema (code-and-memory) · หลักสูตร SSOT §3.1 Stage 2 + §4.1–4.4
+schemaVersion: "1.0.0"
+id: university-c-stage-02-operators-branching
+languageId: c-cpp
+trackId: university-c
+moduleId: stage-02-operators-branching
+stageNumber: 2
+titleTh: "Stage 2: ตัวดำเนินการ ตรรกะ การตัดสินใจ และบิตแฟล็กสิทธิ์ผู้ใช้"
+titleEn: "Stage 2: Operators, Logic, Branching & Bitwise Permission Flags"
+createdAt: "2026-12-10T17:48:53+07:00"
+updatedAt: "2026-12-10T22:51:32+07:00"
+workbenchMode: code-and-memory
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      แยก = กับ ==, < กับ <=, && กับ & และการหารจำนวนเต็ม (5 / 2 == 2) ได้ทุกครั้ง ออกแบบบันได if / else if / else
+      ตัดเกรดแบบมหาวิทยาลัยไทย (A, B+, B, C+, C, D+, D, F) และตรวจปีอธิกสุรทินได้ถูก
+    passCriteriaTh: >-
+      ทาย Predict ได้ถูกทั้งกับดัก if (x = 0), switch ที่ลืม break และปีอธิกสุรทินของปี 2100 พร้อมเหตุผล
+      เรียง Parsons บันไดแต้มเกรด 7 บรรทัดจากเกณฑ์สูงลงต่ำได้
+  tier2:
+    objectiveTh: >-
+      เขียนโปรแกรมตู้ ATM ธุรกรรมเดียวที่ใช้ switch-case พร้อม break และ default ตรวจช่วงอินพุตที่ไม่ถูกต้อง และคุมสิทธิ์ผู้ใช้
+      ด้วยบิตแฟล็ก 4 บิต (&, |, ~, <<) รวมถึงคิดค่าธรรมเนียมโอนด้วยการหารจำนวนเต็ม
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเชิงกำหนดครบ 14 เคส (E3) ซึ่งเดินผ่านทุกกิ่งของ if / else if และทุก case ของ switch ในเฉลยอย่างน้อยหนึ่งครั้ง
+      (กิ่งดักอินพุตเสียมีเคสตัวแทน 1 เคส) ด้วย Diagnostics เป็น 0 แล้วปลดล็อก
+      CARD-C-BRANCH-SWITCH, CARD-OP-BITSHIFT, CARD-OP-NOT และ CARD-OP-BITMASK
+  tier3:
+    objectiveTh: >-
+      อธิบายว่าทำไม flags & MASK == 0 ผิดเพราะลำดับตัวดำเนินการ อธิบายการหารปัดเข้าหาศูนย์ของ C99 เทียบกับ // ของ Python
+      และวิเคราะห์ความเป็นธรรมของค่าธรรมเนียมที่ปัดทิ้ง พร้อมเทียบการตัดสินใจกับ Python, Java, Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      #include <stdio.h>
+
+      int main(void) {
+          int x = 5;
+          if (x = 0) {
+              printf("zero\n");
+          } else {
+              printf("not zero, x = %d\n", x);
+          }
+          int grade = 2;
+          switch (grade) {
+              case 1: printf("one\n");
+              case 2: printf("two\n");
+              case 3: printf("three\n"); break;
+              default: printf("other\n");
+          }
+          int year = 2100;
+          int isLeap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+          printf("%d leap = %d\n", year, isLeap);
+          return 0;
+      }
+    questionTh: >-
+      ทายผลทุกบรรทัดที่พิมพ์ออกมา โดยเฉพาะว่า if (x = 0) เข้าเส้นทางไหน ค่า x ตอนพิมพ์เป็นเท่าไร switch พิมพ์กี่คำ
+      และปี 2100 เป็นปีอธิกสุรทินไหม (บรรทัดสุดท้ายพิมพ์ 0 หรือ 1)
+    expectedAnswer: |-
+      not zero, x = 0
+      two
+      three
+      2100 leap = 0
+    explanationTh: >-
+      x = 0 คือการกำหนดค่า ไม่ใช่การเปรียบเทียบ มันยัดค่า 0 ลง x แล้วทั้งนิพจน์มีค่าเท่ากับ 0 ซึ่งภาษา C ถือว่าเป็นเท็จ
+      จึงเข้า else และพิมพ์ทั้งที่ x กลายเป็น 0 ไปแล้ว ส่วน switch กระโดดไปที่ case 2 แล้วไหลต่อลง case 3 เพราะไม่มี break
+      คั่น จนเจอ break หลัง three จึงออก ไม่ถึง default ส่วนปี 2100 หาร 4 ลงตัวแต่หาร 100 ก็ลงตัว วงเล็บฝั่งซ้ายจึงเท็จ
+      และ 2100 หาร 400 ไม่ลงตัว ฝั่งขวาก็เท็จ isLeap จึงได้ 0 กับดักคือการหยุดคิดตั้งแต่ "หาร 4 ลงตัว"
+  parsons:
+    promptTh: >-
+      ตัวแปร float gpa = 0.0f; ถูกประกาศไว้แล้วแทนเกรด F เรียง 7 บรรทัดนี้ให้แปลงคะแนน score (0 ถึง 100) เป็นแต้มเกรด
+      ตามเกณฑ์ A 80, B+ 75, B 70, C+ 65, C 60, D+ 55, D 50 โดยไม่ให้เงื่อนไขซ้อนทับกัน
+    solutionLines:
+      - "if (score >= 80) gpa = 4.0f;"
+      - "else if (score >= 75) gpa = 3.5f;"
+      - "else if (score >= 70) gpa = 3.0f;"
+      - "else if (score >= 65) gpa = 2.5f;"
+      - "else if (score >= 60) gpa = 2.0f;"
+      - "else if (score >= 55) gpa = 1.5f;"
+      - "else if (score >= 50) gpa = 1.0f;"
+misconceptions:
+  - id: MC-S2-01
+    wrongBeliefTh: >-
+      `if (score = 50)` คือการเช็กว่าคะแนนเท่ากับ 50
+    detectionSignal: >-
+      ใช้ `=` แทน `==` ในเงื่อนไข `if`
+    socraticCounterQuestionTh: >-
+      ลองดูตัวดำเนินการในวงเล็บ `if` ดี ๆ สิ เครื่องหมาย `=` ตัวเดียวในภาษา C มันกำลัง 'ถามเทียบ'
+      หรือกำลัง 'จับยัดค่าลงกล่อง' อยู่กันแน่?
+  - id: MC-S2-02
+    wrongBeliefTh: >-
+      `5 / 2` ในภาษา C ได้ `2.5` เสมอ แม้ทั้งคู่จะเป็น `int`
+    detectionSignal: >-
+      นำ `int / int` ไปเก็บใน `float` แล้วได้ `2.00`
+    socraticCounterQuestionTh: >-
+      ตอนเครื่องคำนวณ `5 / 2` มันดูชนิดของตัวเลขสองตัวฝั่งขวาก่อน หรือหลังจะเอาผลไปใส่กล่อง `float`?
+  - id: MC-S2-03
+    wrongBeliefTh: >-
+      เขียน `if (score >= 50)` ไว้ก่อน `if (score >= 80)` ในบันได `else if` ก็ตัดเกรดได้เหมือนกัน
+    detectionSignal: >-
+      นักเรียนได้ 90 แต่โดนตัดเป็นเกรด `D`
+    socraticCounterQuestionTh: >-
+      ถ้าคะแนนคือ 90 แล้วเดินเข้าประตูแรก `score >= 50` ประตูนี้จะเปิดรับทันทีไหม? แล้วมันจะมีโอกาสเดินไปถึงประตู
+      `>= 80` ข้างล่างหรือเปล่า?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "bool + truthiness, match/case without fall-through, / vs //"
+    contrastTh: >-
+      Python มีชนิด bool จริง ค่าว่างอย่าง 0, "" หรือ [] ถือเป็นเท็จ และ if x = 0: เป็น SyntaxError (ถ้าตั้งใจกำหนดค่าใน
+      เงื่อนไขต้องใช้ := ) match/case ของ Python 3.10 ไม่มี fall-through ส่วนการหาร 5 / 2 ได้ 2.5 เสมอ และ // คือหารปัดลง
+      -5 // 2 จึงได้ -3 ขณะที่ภาษา C ตัดเศษเข้าหาศูนย์ -5 / 2 ได้ -2
+  - languageId: java
+    idiom: "if accepts boolean only, switch expression with ->"
+    contrastTh: >-
+      Java ยอมให้เงื่อนไขของ if เป็น boolean เท่านั้น if (x = 0) จึงคอมไพล์ไม่ผ่านเพราะ int ไม่ใช่ boolean ส่วน switch
+      แบบลูกศร case 1 -> ... (มาตรฐานตั้งแต่ Java 14) ไม่มี fall-through เลย การหารจำนวนเต็มตัดเศษเข้าหาศูนย์เหมือนภาษา C
+      และ Java มี >>> สำหรับเลื่อนขวาแบบเติมศูนย์เพราะไม่มีชนิด unsigned
+  - languageId: rust
+    idiom: "Conditions take bool, exhaustive match, ! as bitwise NOT on integers"
+    contrastTh: >-
+      Rust ไม่แปลงตัวเลขเป็นค่าความจริงให้เอง if x = 0 คอมไพล์ไม่ผ่านเพราะชนิดไม่ใช่ bool ส่วน match ต้องครอบคลุมทุกกรณี
+      (exhaustive) และไม่มี fall-through ตัวดำเนินการบิตใช้ & | ^ << >> เหมือนภาษา C แต่ NOT ระดับบิตของจำนวนเต็มเขียนด้วย !
+      แทน ~
+layers:
+  history:
+    eraLabel: "1966–1973 · โครงสร้างควบคุมและอุบัติเหตุลำดับตัวดำเนินการ & กับ |"
+    mdxSectionId: history-operators
+    sourceRefs:
+      - "Böhm, C. & Jacopini, G. (1966). Flow Diagrams, Turing Machines and Languages with Only Two Formation Rules. Communications of the ACM 9(5)."
+      - "Dijkstra, E. W. (1968). Go To Statement Considered Harmful. Communications of the ACM 11(3)."
+      - "Ritchie, D. M. (1993). The Development of the C Language. ACM HOPL-II (precedence of & and |)."
+      - "ISO/IEC 9899:2018 §6.5.5 Multiplicative operators, §6.5.10–6.5.12 Bitwise operators, §6.8.4.2 The switch statement."
+  lexicon:
+    - operator
+    - precedence
+    - bitwise
+    - bitmask
+    - binary
+    - control-flow
+  mentalModel:
+    visualizerKind: branch-path
+    mdxSectionId: mental-model-branch-path
+  guidedLab:
+    starterCodePath: starter.c
+    unlockCardIds:
+      - CARD-C-BRANCH-SWITCH
+      - CARD-OP-BITSHIFT
+      - CARD-OP-NOT
+      - CARD-OP-BITMASK
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        switch เหมือนลิฟต์ที่พาเราไปโผล่ชั้นตามเลขที่กด แต่ถ้าไม่มีพื้นกั้น (break) ระหว่างชั้น เราจะร่วงต่อลงไปชั้นถัดไปด้วย
+        ส่วนบิตแฟล็กเหมือนแผงสวิตช์ไฟ 4 ตัวหน้าห้อง สวิตช์แต่ละตัวคือสิทธิ์หนึ่งอย่างที่เปิดหรือปิดแยกกันได้
+      tier2PinpointTh: >-
+        ดูท้าย case 1 ในโค้ดตั้งต้น: ยังขาดคำสั่งที่หยุดไม่ให้โปรแกรมไหลต่อลง case 2 ก่อนใช้ flags ให้ตรวจก่อนว่าค่าอยู่ในช่วงที่ 4 บิตแทนได้
+        จากนั้นใช้ตัวดำเนินการ AND กับมาสก์ของบิตล็อกเพื่อดูว่าบัญชีถูกล็อกหรือไม่ และถ้าล็อกให้ล้างบิตสิทธิ์ถอนกับโอนด้วย AND คู่กับ NOT
+        ของมาสก์สองบิตนั้นรวมกัน ส่วนเมนูถอนให้เรียงลำดับการตรวจ: สิทธิ์ถอน → จำนวนเงินเป็นทวีคูณของ 100 → ยอดเงินพอ
+        ลองถามตัวเองว่าลำดับนี้สำคัญอย่างไรถ้าผู้ใช้ไม่มีสิทธิ์ตั้งแต่แรก
+      tier3MinimalSnippetTh: |-
+        if (flags & FLAG_LOCKED) {
+            effective = flags & ~(PERM_WITHDRAW | PERM_TRANSFER);
+        }
+        printf("Effective flags: 0x%X\n", effective);
+    deterministicChecks:
+      - id: withdraw-ok-with-flags-3
+        descriptionTh: >-
+          flags 3 (0b0011 ฝากและถอนได้) ถอน 1500 จากยอด 5000 ต้องเหลือ 3500 และแสดง Effective flags: 0x3
+        allowedEvidenceTiers:
+          - E3
+        stdin: "3\n2\n1500\n"
+        expectedStdout: "Flags (0-15): Menu (1 Deposit, 2 Withdraw, 3 Transfer, 4 Balance): Amount: \nEffective flags: 0x3\nWithdrew 1500. Balance: 3500\n"
+      - id: withdraw-not-multiple-of-100
+        descriptionTh: >-
+          ถอน 1550 บาท ตู้จ่ายได้เฉพาะธนบัตร จึงต้องปฏิเสธด้วยเงื่อนไข amount % 100 != 0
+        allowedEvidenceTiers:
+          - E3
+        stdin: "3\n2\n1550\n"
+        expectedStdout: "Flags (0-15): Menu (1 Deposit, 2 Withdraw, 3 Transfer, 4 Balance): Amount: \nEffective flags: 0x3\nWithdraw must be a multiple of 100\n"
+      - id: locked-account-blocks-withdraw
+        descriptionTh: >-
+          flags 11 (0b1011) มีบิตล็อก โปรแกรมต้องล้างบิตถอนและโอนจนเหลือ 0x9 แล้วปฏิเสธการถอน
+        allowedEvidenceTiers:
+          - E3
+        stdin: "11\n2\n500\n"
+        expectedStdout: "Flags (0-15): Menu (1 Deposit, 2 Withdraw, 3 Transfer, 4 Balance): Amount: \nEffective flags: 0x9\nDenied: no withdraw permission\n"
+      - id: transfer-fee-truncates
+        descriptionTh: >-
+          โอน 1550 บาท ค่าธรรมเนียม 1% คิดด้วย int / int ได้ 15 (เศษ 0.50 ถูกตัดทิ้ง) ยอดคงเหลือต้องเป็น 3435
+        allowedEvidenceTiers:
+          - E3
+        stdin: "7\n3\n1550\n"
+        expectedStdout: "Flags (0-15): Menu (1 Deposit, 2 Withdraw, 3 Transfer, 4 Balance): Amount: \nEffective flags: 0x7\nTransferred 1550 (fee 15). Balance: 3435\n"
+      - id: deposit-only-account-deposits
+        descriptionTh: >-
+          flags 1 มีสิทธิ์ฝากอย่างเดียว ฝาก 700 บาท ต้องได้ยอด 5700
+        allowedEvidenceTiers:
+          - E3
+        stdin: "1\n1\n700\n"
+        expectedStdout: "Flags (0-15): Menu (1 Deposit, 2 Withdraw, 3 Transfer, 4 Balance): Amount: \nEffective flags: 0x1\nDeposited 700. Balance: 5700\n"
+      - id: unknown-menu-hits-default
+        descriptionTh: >-
+          เมนู 9 ไม่มีในระบบ โปรแกรมต้องไม่อ่านจำนวนเงิน และต้องตกไปที่ default ของ switch
+        allowedEvidenceTiers:
+          - E3
+        stdin: "7\n9\n"
+        expectedStdout: "Flags (0-15): Menu (1 Deposit, 2 Withdraw, 3 Transfer, 4 Balance): \nEffective flags: 0x7\nInvalid menu: 9\n"
+      - id: amount-above-limit-rejected
+        descriptionTh: >-
+          ฝาก 25000 บาท เกินเพดาน MAX_AMOUNT (20000) ต้องถูกปฏิเสธก่อนเข้า switch
+        allowedEvidenceTiers:
+          - E3
+        stdin: "1\n1\n25000\n"
+        expectedStdout: "Flags (0-15): Menu (1 Deposit, 2 Withdraw, 3 Transfer, 4 Balance): Amount: \nAmount must be 1-20000\n"
+      - id: flags-out-of-range-rejected
+        descriptionTh: >-
+          flags 16 เกิน 4 บิต (0 ถึง 15) ต้องพิมพ์ Invalid flags แล้วไม่ทำธุรกรรมใดเลย
+        allowedEvidenceTiers:
+          - E3
+        stdin: "16\n4\n"
+        expectedStdout: "Flags (0-15): Menu (1 Deposit, 2 Withdraw, 3 Transfer, 4 Balance): \nInvalid flags: 16\n"
+      - id: balance-menu-shows-start-balance
+        descriptionTh: >-
+          เมนู 4 ไม่อ่านจำนวนเงิน และต้องแสดงยอดเริ่มต้น 5000 หลังพิมพ์ Effective flags
+        allowedEvidenceTiers:
+          - E3
+        stdin: "1\n4\n"
+        expectedStdout: "Flags (0-15): Menu (1 Deposit, 2 Withdraw, 3 Transfer, 4 Balance): \nEffective flags: 0x1\nBalance: 5000\n"
+      - id: withdraw-insufficient-funds
+        descriptionTh: >-
+          ถอน 6000 เป็นทวีคูณของ 100 และไม่เกินเพดาน 20000 แต่มากกว่ายอด 5000 จึงต้องตกกิ่ง Insufficient funds
+        allowedEvidenceTiers:
+          - E3
+        stdin: "3\n2\n6000\n"
+        expectedStdout: "Flags (0-15): Menu (1 Deposit, 2 Withdraw, 3 Transfer, 4 Balance): Amount: \nEffective flags: 0x3\nInsufficient funds\n"
+      - id: transfer-amount-plus-fee-exceeds-balance
+        descriptionTh: >-
+          โอน 4960 บาท ตัวเงินเองไม่เกินยอด 5000 แต่รวมค่าธรรมเนียม 49 บาทเป็น 5009 จึงต้องปฏิเสธด้วย Insufficient funds
+        allowedEvidenceTiers:
+          - E3
+        stdin: "7\n3\n4960\n"
+        expectedStdout: "Flags (0-15): Menu (1 Deposit, 2 Withdraw, 3 Transfer, 4 Balance): Amount: \nEffective flags: 0x7\nInsufficient funds\n"
+      - id: deposit-denied-without-permission
+        descriptionTh: >-
+          flags 2 (0b0010) มีสิทธิ์ถอนอย่างเดียว การฝากต้องเข้ากิ่ง Denied: no deposit permission
+        allowedEvidenceTiers:
+          - E3
+        stdin: "2\n1\n700\n"
+        expectedStdout: "Flags (0-15): Menu (1 Deposit, 2 Withdraw, 3 Transfer, 4 Balance): Amount: \nEffective flags: 0x2\nDenied: no deposit permission\n"
+      - id: transfer-denied-without-permission
+        descriptionTh: >-
+          flags 3 (0b0011) ไม่มีบิตโอน การโอนต้องเข้ากิ่ง Denied: no transfer permission
+        allowedEvidenceTiers:
+          - E3
+        stdin: "3\n3\n100\n"
+        expectedStdout: "Flags (0-15): Menu (1 Deposit, 2 Withdraw, 3 Transfer, 4 Balance): Amount: \nEffective flags: 0x3\nDenied: no transfer permission\n"
+      - id: malformed-flags-input-error
+        descriptionTh: >-
+          อินพุต abc ไม่ใช่ตัวเลข scanf จึงคืน 0 โปรแกรมต้องแจ้ง Input error แล้วจบทันที โดยไม่อ่านเมนูและไม่ใช้ค่าใน flags
+        allowedEvidenceTiers:
+          - E3
+        stdin: "abc\n"
+        expectedStdout: "Flags (0-15): \nInput error: flags must be a whole number\n"
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่า บัญชีที่มี flags = 11 แล้วสั่งถอนเงิน ทำไมโปรแกรมพิมพ์ Effective flags: 0x9 และปฏิเสธการถอน
+      โดยไล่บิตทีละตำแหน่งผ่าน |, ~ และ & พร้อมระบุว่าเส้นทางใดของ if และ switch ถูกเลือก
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมเงื่อนไข if (flags & PERM_WITHDRAW == 0) ที่ไม่มีวงเล็บจึงไม่มีวันเป็นจริง ทั้งที่อ่านด้วยตาแล้วดูถูกต้อง?
+        เชื่อมคำตอบกับลำดับความสำคัญของตัวดำเนินการและประวัติของ & ในภาษา C
+      edgeCaseProbeTh: >-
+        ค่าธรรมเนียม 1% ของ 1550 บาทคิดได้ 15 บาท เงิน 0.50 บาทหายไปไหน ถ้าโอน 50 บาทค่าธรรมเนียมเป็นเท่าไร
+        ยุติธรรมกับธนาคารไหม และควรปัดแบบไหนจึงจะไม่เสียเปรียบทั้งสองฝ่าย
+      memoryTraceProbeTh: >-
+        เขียน flags = 11 เป็นเลขฐานสอง 4 บิต แล้วไล่ทีละขั้นว่า PERM_WITHDRAW | PERM_TRANSFER, ~ ของผลนั้น
+        และ flags & ผลลัพธ์ ได้บิตอะไร พร้อมบอกว่าทำไม effective จึงเป็น 9
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8

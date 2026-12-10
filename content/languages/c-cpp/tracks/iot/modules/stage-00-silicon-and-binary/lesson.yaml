@@ -1,0 +1,200 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · หลักสูตร SSOT §3.1 Stage 0 + §4.1–4.5
+# id ของเคสวงจรเข้ารหัสฉากทดลอง: loops-<n> (บังคับ), tick-<ms>, btn1-held, btn1-tap-<press>-<release>, wrap-<ms>
+schemaVersion: "1.0.0"
+id: iot-stage-00-silicon-and-binary
+languageId: c-cpp
+trackId: iot
+moduleId: stage-00-silicon-and-binary
+stageNumber: 0
+titleTh: "Stage 0: ซิลิคอน เลขฐานสอง และ LED ดวงแรกบน GPIO 23"
+titleEn: "Stage 0: Silicon, Binary & the First LED on GPIO 23"
+createdAt: "2026-12-10T17:56:38+07:00"
+updatedAt: "2026-12-10T22:51:32+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      อธิบายว่าบิต 1 และ 0 คือแรงดัน 3.3 V และ 0 V บนขา GPIO แปลงเลขขา 23 เป็นฐาน 2 และ 16 ได้ และอธิบายหน้าที่ของ
+      setup(), loop(), pinMode, digitalWrite, delay และ Serial.println ได้ทีละบรรทัด
+    passCriteriaTh: >-
+      ทาย Predict กรณีไม่มี pinMode ได้ถูกพร้อมเหตุผล เรียง Parsons 5 บรรทัดได้ และแก้โค้ดตั้งต้นจน LED1 กะพริบได้
+  tier2:
+    objectiveTh: >-
+      เขียนสเก็ตช์ที่รายงานเลข 23 สามฐาน คำนวณกระแส LED ด้วยกฎของโอห์มได้ 5.91 mA และกะพริบ LED1 ตามจังหวะ 500 ms
+      พร้อมรายงานสถานะทาง Serial
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเชิงกำหนดครบ 3 เคส (E3) ด้วย Diagnostics เป็น 0 และ Virtual Bench วัดกระแส LED1 ได้ 5.91 mA
+      แล้วปลดล็อก CARD-TYPE-BIT-BYTE และ CARD-HW-RESISTOR-220
+  tier3:
+    objectiveTh: >-
+      อธิบายว่าทำไม LED ต้องมีตัวต้านทานอนุกรม (V_F, งบออกแบบ 20 mA ต่อขา เทียบกับ 40 mA ซึ่งเป็นค่า typical ของ I_OH ในดาต้าชีต ไม่ใช่พิกัดสูงสุดที่รับประกัน) ทำไมขาไม่จ่ายไฟก่อน pinMode
+      และแยกความน่าเชื่อถือของผลจากเครื่องจำลอง (E3) กับบอร์ดจริง (E1) ได้
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      const int LED_PIN = 23;
+
+      void setup() {
+        // pinMode(LED_PIN, OUTPUT);   <- บรรทัดนี้ถูกปิดไว้
+      }
+
+      void loop() {
+        digitalWrite(LED_PIN, HIGH);
+        delay(1000);
+      }
+    questionTh: >-
+      วงจรต่อ GPIO 23 ผ่าน 220 Ω ไปยัง LED1 ถูกต้องทุกเส้น แต่บรรทัด pinMode ถูกปิดไว้ ทายว่า LED1 จะติดหรือไม่ เพราะอะไร
+    expectedAnswer: "ไม่ติด LED1 ดับตลอด"
+    explanationTh: >-
+      หลังรีเซ็ต ขา GPIO ของ ESP32 ยังไม่ได้เปิดวงจรขับเอาต์พุต (Output Driver) และ Arduino-ESP32 Core 3.x ตรวจผ่าน
+      ตัวจัดการขา (Peripheral Manager) ว่าขานี้ถูกตั้งเป็น GPIO แล้วหรือยัง ถ้ายัง digitalWrite จะไม่เขียนค่าลงขาเลย
+      จึงไม่มีแรงดัน 3.3 V ส่งไปที่ LED ตัวจำลองจะเตือน pin-not-output ที่บรรทัด digitalWrite ให้เห็นทันที
+  parsons:
+    promptTh: >-
+      เรียง 5 บรรทัดนี้เป็นสเก็ตช์ที่สั่ง LED1 บน GPIO 23 ให้ติดค้าง (บรรทัดที่ลงท้ายด้วย } คือการปิดฟังก์ชันในบรรทัดเดียวกัน)
+    solutionLines:
+      - "const int LED_PIN = 23;"
+      - "void setup() {"
+      - "  pinMode(LED_PIN, OUTPUT); }"
+      - "void loop() {"
+      - "  digitalWrite(LED_PIN, HIGH); }"
+misconceptions:
+  - id: MC-S0-03
+    wrongBeliefTh: >-
+      ต่อ LED เข้าขา `GPIO 23` ตรง ๆ ไม่ต้องใส่ตัวต้านทานก็ได้เพราะไฟแค่ `3.3 V`
+    detectionSignal: >-
+      วงจรไม่มีตัวต้านทานอนุกรม (`I > 20 mA`) → Hardware Safety Override (`circuit-alert`)
+    socraticCounterQuestionTh: >-
+      หยุดก่อน! ขา GPIO ควรจ่ายกระแสใช้งานไม่เกิน `20 mA` ถ้าไม่มีตัวต้านทาน `220 Ω` กระแสจะพุ่งจนขาพัง
+      ลองคำนวณ `I = (3.3 - 2.0) ÷ 220` ดูว่าปลอดภัยขึ้นแค่ไหน
+    hardwareSafetyOverride: true
+crossLanguageLinks:
+  - languageId: python
+    idiom: "MicroPython: machine.Pin(23, Pin.OUT) + while True loop"
+    contrastTh: >-
+      บน MicroPython เราสร้างขาด้วย Pin(23, Pin.OUT) แล้วเขียนลูป while True: เองทั้งหมด ไม่มีการแยก setup กับ loop
+      ให้ ส่วน Python บนคอมพิวเตอร์คุมขาไฟฟ้าโดยตรงไม่ได้ ต้องผ่านไลบรารีของระบบปฏิบัติการ Arduino แยกส่วนตั้งค่าครั้งเดียว
+      (setup) ออกจากส่วนทำซ้ำ (loop) ให้ตั้งแต่โครงของภาษา
+  - languageId: java
+    idiom: "public static void main(String[] args) that returns"
+    contrastTh: >-
+      โปรแกรม Java มี main ที่ทำงานจบแล้วโปรแกรมก็ออก แต่สเก็ตช์ Arduino ไม่มีวันจบ main() ตัวจริงของ Arduino-ESP32
+      ซ่อนอยู่ในคอร์ มันสร้างงาน loopTask ที่เรียก setup() ครั้งเดียวแล้วเรียก loop() ซ้ำตลอดอายุการทำงานของบอร์ด
+      และ Java ไม่เข้าถึงขาไฟฟ้าตรง ๆ เพราะทำงานบน JVM
+  - languageId: rust
+    idiom: "#[entry] fn main() -> ! with esp-hal typestate pins"
+    contrastTh: >-
+      Rust บนไมโครคอนโทรลเลอร์เขียน fn main() -> ! ซึ่งชนิด ! บอกว่าฟังก์ชันไม่มีวันคืนค่า แล้ววน loop { } เอง ตรงกับโครง
+      setup และ loop แต่ชัดเจนในระบบชนิด ไลบรารี esp-hal ยังใช้ typestate ทำให้สั่ง HIGH กับขาที่ยังไม่ได้ตั้งเป็นเอาต์พุต
+      ไม่ผ่านการคอมไพล์ตั้งแต่แรก
+layers:
+  history:
+    eraLabel: "1827–2016 · จากกฎของโอห์มถึงขา GPIO ของ ESP32"
+    mdxSectionId: history-silicon
+    sourceRefs:
+      - "Ohm, G. S. (1827). Die galvanische Kette, mathematisch bearbeitet. Berlin: T. H. Riemann."
+      - "Bardeen, J. & Brattain, W. H. (1948). The Transistor, A Semi-Conductor Triode. Physical Review 74(2)."
+      - "Espressif Systems. ESP32 Series Datasheet (GPIO electrical characteristics) and ESP32 Technical Reference Manual (IO_MUX and GPIO Matrix)."
+      - "docs/integration/sensor-network-hardware-map.md: LAB 1 GPIO 23 + 220 Ω red LED, I ≈ 5.91 mA."
+  lexicon:
+    - binary
+    - bit
+    - byte
+    - hexadecimal
+    - ascii
+    - resistor
+    - compiler
+  mentalModel:
+    visualizerKind: bits-and-ohms
+    mdxSectionId: mental-model-bits-ohms
+  guidedLab:
+    starterCodePath: starter.ino
+    unlockCardIds:
+      - CARD-TYPE-BIT-BYTE
+      - CARD-HW-RESISTOR-220
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        ขา GPIO เหมือนก๊อกน้ำที่วาล์วหลักปิดไว้ตั้งแต่ออกจากโรงงาน จะหมุนก๊อก (digitalWrite HIGH) กี่ครั้งน้ำก็ไม่ไหล
+        จนกว่าจะเปิดวาล์วหลัก (pinMode OUTPUT) ก่อน ส่วนตัวต้านทานก็เหมือนหัวฉีดที่บีบให้น้ำไหลพอดี ไม่พุ่งจนท่อแตก
+      tier2PinpointTh: >-
+        setup() ของโค้ดตั้งต้นยังไม่มี pinMode(LED_PIN, OUTPUT); ตัวจำลองจึงเตือน pin-not-output ที่บรรทัด digitalWrite
+        เลขฐานสองและฐานสิบหกพิมพ์ด้วย Serial.print(LED_PIN, BIN) และ Serial.println(LED_PIN, HEX) ส่วน loop() ยังขาด
+        ครึ่งหลังของจังหวะ คือ LOW, พิมพ์ 0 LOW 0V และ delay(BLINK_MS)
+      tier3MinimalSnippetTh: |-
+        pinMode(LED_PIN, OUTPUT);
+        Serial.print(LED_PIN, BIN);
+        float currentMa = (3.3 - 2.0) / 220.0 * 1000.0;
+        digitalWrite(LED_PIN, LOW);
+    benchTier: 1
+    diagramPath: ../../circuits/tier1-led-btn.diagram.json
+    requiredPins:
+      - 23
+    deterministicChecks:
+      - id: boot-report-and-one-blink-loops-1
+        descriptionTh: >-
+          รัน loop() 1 รอบ ต้องเห็นรายงานเลข 23 สามฐาน (0b10111, 0x17) กระแส 5.91 mA และจังหวะติดหนึ่งครั้งดับหนึ่งครั้ง
+          โดย GPIO 23 จบที่ LOW
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "GPIO 23 = 0b10111 = 0x17"
+          - "I = (3.3 - 2.0) / 220 = 5.91 mA"
+          - "1 HIGH 3.3V"
+          - "0 LOW 0V"
+        expectedPinStates:
+          "23": LOW
+      - id: boot-report-and-two-blinks-loops-2
+        descriptionTh: >-
+          รัน loop() 2 รอบ จังหวะ 1 HIGH 3.3V และ 0 LOW 0V ต้องสลับกันครบสองชุดตามลำดับ
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "GPIO 23 = 0b10111 = 0x17"
+          - "I = (3.3 - 2.0) / 220 = 5.91 mA"
+          - "1 HIGH 3.3V"
+          - "0 LOW 0V"
+          - "1 HIGH 3.3V"
+          - "0 LOW 0V"
+        expectedPinStates:
+          "23": LOW
+      - id: steady-rhythm-five-blinks-loops-5
+        descriptionTh: >-
+          รัน loop() 5 รอบ (5 วินาทีเสมือน) จังหวะต้องคงที่ทุกรอบ ไม่มีบรรทัดตกหล่นหรือซ้ำ
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "GPIO 23 = 0b10111 = 0x17"
+          - "I = (3.3 - 2.0) / 220 = 5.91 mA"
+          - "1 HIGH 3.3V"
+          - "0 LOW 0V"
+          - "1 HIGH 3.3V"
+          - "0 LOW 0V"
+          - "1 HIGH 3.3V"
+          - "0 LOW 0V"
+          - "1 HIGH 3.3V"
+          - "0 LOW 0V"
+          - "1 HIGH 3.3V"
+          - "0 LOW 0V"
+        expectedPinStates:
+          "23": LOW
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังตั้งแต่บรรทัด digitalWrite(LED_PIN, HIGH); จนถึงแสงจาก LED1 ว่าเกิดอะไรขึ้นที่ขา GPIO 23
+      ที่ตัวต้านทาน 220 Ω และที่ LED พร้อมคำนวณกระแส 5.91 mA ให้ดูทีละขั้น
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมต้องมีตัวต้านทาน 220 Ω อนุกรมกับ LED ทั้งที่แรงดันแค่ 3.3 V? อธิบายด้วยแรงดันตกคร่อม V_F และลักษณะ
+        กระแสของไดโอดที่เพิ่มขึ้นเร็วมากเมื่อแรงดันเกิน V_F
+      edgeCaseProbeTh: >-
+        ถ้าเปลี่ยนเป็น LED สีน้ำเงินที่มี V_F ราว 3.0 V หรือเปลี่ยนตัวต้านทานเป็น 22 Ω (แดง-แดง-ดำ) กระแสจะเป็นเท่าไร
+        ปลอดภัยไหม และตัวจำลองซึ่งสมมติ V_F คงที่ 2.0 V ยังเชื่อถือได้แค่ไหนเมื่อเทียบกับบอร์ดจริง (E3 เทียบ E1)
+      memoryTraceProbeTh: >-
+        ค่า 23 อยู่ในตัวแปร const int LED_PIN ขนาด 4 ไบต์ เขียนไบต์ทั้ง 4 ตามลำดับ little-endian เป็นฐานสิบหก
+        แล้วบอกว่าบิตตำแหน่งไหนบ้างที่เป็น 1
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8

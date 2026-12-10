@@ -1,0 +1,21 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 0 Track iot
+schemaVersion: "1.0.0"
+id: CARD-HW-RESISTOR-220
+titleEn: 220 Ω LED Resistor
+titleTh: ตัวต้านทาน 220 Ω จำกัดกระแส LED
+stageNumber: 0
+trackIds:
+  - iot
+evidenceTier: E3
+visualKind: resistor-band
+summaryTh: >-
+  แถบสี แดง-แดง-น้ำตาล-ทอง = 22 × 10 Ω ±5% · วงจร GPIO 23 (3.3 V) → 220 Ω → LED1 สีแดง (V_F ≈ 2.0 V)
+  → GND · I = (3.3 − 2.0) ÷ 220 ≈ 5.91 mA (บอร์ดจริงอยู่ในช่วงราว 5.0–6.8 mA ตาม V_F ของ LED แต่ละดวง)
+  · งบออกแบบที่ปลอดภัยของแล็บ ≤ 20 mA ต่อขา (ส่วน 40 mA ในดาต้าชีต ESP32 Series ของ Espressif คือค่า typical
+  ของกระแสจ่ายออก I_OH ที่ VDD = 3.3 V, แรงดันขา ≥ 2.64 V และความแรงขับสูงสุด ไม่ใช่พิกัดสูงสุดที่รับประกัน)
+  · ตัวเลขบนการ์ดนี้มาจากเครื่องจำลอง (E3)
+review:
+  questionTh: >-
+    ถ้าเปลี่ยนตัวต้านทาน 220 Ω เป็น 330 Ω กระแสผ่าน LED สีแดงจะเหลือเท่าไร?
+  answerTh: >-
+    I = (3.3 − 2.0) ÷ 330 ≈ 3.94 mA ความต้านทานมากขึ้นกระแสจึงลดลง LED หรี่ลงเล็กน้อยแต่ยังปลอดภัย

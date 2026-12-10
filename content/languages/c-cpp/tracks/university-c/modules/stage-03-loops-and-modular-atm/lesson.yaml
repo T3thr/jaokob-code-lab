@@ -1,0 +1,235 @@
+# Lesson manifest · LessonManifestSchema (code-and-memory) · หลักสูตร SSOT §3.1 Stage 3 + §4.1–4.4
+schemaVersion: "1.0.0"
+id: university-c-stage-03-loops-and-modular-atm
+languageId: c-cpp
+trackId: university-c
+moduleId: stage-03-loops-and-modular-atm
+stageNumber: 3
+titleTh: "Stage 3: ลูป ฟังก์ชันโมดูล และตู้ ATM ครบวงจร"
+titleEn: "Stage 3: Loops, Modular Functions & a Full ATM Simulator"
+createdAt: "2026-12-10T17:48:53+07:00"
+updatedAt: "2026-12-10T22:51:32+07:00"
+workbenchMode: code-and-memory
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      เลือกใช้ for, while และ do-while ให้เหมาะกับงาน นับจำนวนรอบได้แม่นจนไม่เกิด Off-by-One พิมพ์ตาราง ASCII A ถึง Z
+      (65 ถึง 90) สูตรคูณ และลูปรวมค่าจนเจอ Sentinel -1 ได้
+    passCriteriaTh: >-
+      ทาย Predict ได้ "6, 5, ABCDE, 4 1" พร้อมเหตุผล รวมถึงไล่รอบของลูป while และบอกได้ว่าทำไมงานนั้นเลือก while
+      แทน for และเรียง Parsons โครงเมนู do-while ของตู้ ATM 7 บรรทัดได้ถูก
+  tier2:
+    objectiveTh: >-
+      เขียนตู้ ATM แบบวนเมนูด้วย do-while แยกงานเป็นฟังก์ชัน deposit, withdraw, checkBalance และ printMenu พร้อม
+      Prototype กันยอดติดลบและยอดเกินเพดาน MAX_BALANCE ตรวจจำนวนเงินที่ผิด และออกจากลูปอย่างปลอดภัยเมื่อ stdin หมด
+      ไม่ว่าจะหมดตอนรอเลขเมนูหรือตอนรอจำนวนเงิน
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเชิงกำหนดครบ 8 เคส (E3) ด้วย Diagnostics เป็น 0 แล้วปลดล็อก CARD-C-MODULAR-FUNC
+  tier3:
+    objectiveTh: >-
+      อธิบาย Stack Frame, Pass-by-Value และขอบเขตของตัวแปร (Scope) ด้วยภาพ Call Stack อธิบายว่าเมนู do-while คือ
+      State Machine ที่ถูกบล็อกโดย scanf และเทียบการส่งอาร์กิวเมนต์กับ Python, Java, Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      #include <stdio.h>
+
+      int main(void) {
+          int count = 0;
+          for (int i = 0; i <= 5; i++) {
+              count++;
+          }
+          printf("%d\n", count);
+          count = 0;
+          for (int i = 0; i < 5; i++) {
+              count++;
+          }
+          printf("%d\n", count);
+          for (char c = 'A'; c <= 'E'; c++) {
+              printf("%c", c);
+          }
+          printf("\n");
+          int n = 20;
+          int halvings = 0;
+          while (n > 1) {
+              n = n / 2;
+              halvings++;
+          }
+          printf("%d %d\n", halvings, n);
+          return 0;
+      }
+    questionTh: >-
+      ลูปแรกกับลูปที่สองต่างกันแค่ <= กับ < ทายว่าแต่ละลูปนับได้กี่รอบ ลูปตัวอักษรพิมพ์อะไรออกมา ลูป while หาร n
+      ครึ่งหนึ่งกี่รอบและ n จบที่ค่าใด แล้วบอกว่าทำไมงานหารครึ่งนี้จึงเลือก while แทน for
+    expectedAnswer: |-
+      6
+      5
+      ABCDE
+      4 1
+    explanationTh: >-
+      ลูปแรกวิ่ง i = 0, 1, 2, 3, 4, 5 รวม 6 รอบเพราะเงื่อนไข <= ยอมให้ i เท่ากับ 5 ด้วย ลูปที่สองหยุดเมื่อ i ถึง 5 จึงได้
+      i = 0 ถึง 4 รวม 5 รอบพอดี ลูปตัวอักษรใช้ความจริงที่ว่า char คือตัวเลข 'A' = 65 บวกทีละ 1 ไปจนถึง 'E' = 69
+      ส่วน while ตรวจ n > 1 ก่อนเข้าทุกรอบ ไล่ได้ 20 → 10 → 5 → 2 → 1 (5 / 2 ตัดเศษเหลือ 2) ครบ 4 รอบ พอ n เป็น 1
+      เงื่อนไขก็เท็จจึงออก จำนวนรอบขึ้นกับค่าเริ่มต้นของ n ซึ่งไม่รู้ล่วงหน้า while จึงเหมาะกว่า for และถ้า n เริ่มที่ 1
+      ลูปนี้จะไม่ทำเลยสักรอบ ต่างจาก do-while ที่ทำอย่างน้อยหนึ่งรอบเสมอ
+  parsons:
+    promptTh: >-
+      เรียง 7 บรรทัดนี้เป็นโครงเมนูตู้ ATM ที่แสดงเมนูอย่างน้อยหนึ่งครั้ง วนรับเลขเมนูจนกว่าผู้ใช้จะเลือก 4 แล้วกล่าวลา
+    solutionLines:
+      - "int choice = 0;"
+      - "do {"
+      - "    printMenu();"
+      - '    if (scanf("%d", &choice) != 1) choice = 4;'
+      - "    if (choice == 3) checkBalance(balance);"
+      - "} while (choice != 4);"
+      - 'printf("Goodbye\n");'
+misconceptions:
+  - id: MC-S3-01
+    wrongBeliefTh: >-
+      ลูป `for (int i = 0; i <= 10; i++)` วนทำงาน 10 รอบพอดี
+    detectionSignal: >-
+      Off-by-one error (วนจริง 11 รอบ: `0..10`)
+    socraticCounterQuestionTh: >-
+      ลองนับนิ้วตามจริงตั้งแต่ `0` ไปจนถึง `10` ดูสิ ได้กี่รอบกันแน่? ถ้าอยากให้ครบ `10` รอบพอดีควรแก้เงื่อนไขตรงไหน?
+  - id: MC-S3-02
+    wrongBeliefTh: >-
+      เปลี่ยนค่าพารามิเตอร์ `x` ในฟังก์ชันย่อยแล้วตัวแปร `x` ใน `main()` จะเปลี่ยนตามด้วย
+    detectionSignal: >-
+      สับสน Pass-by-Value กับ Pass-by-Pointer
+    socraticCounterQuestionTh: >-
+      ใน Stack Visualizer เธอเห็นกล่อง `x` ของ `main()` กับกล่อง `x` ของฟังก์ชันอยู่คนละบ้านเลขที่กันไหม?
+      การแก้ค่าในสำเนาจะส่งผลถึงต้นฉบับหรือเปล่า?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "Pass-by-object-reference, for over range(), no do-while"
+    contrastTh: >-
+      Python ส่งการอ้างถึงวัตถุ (call by sharing) ตัวเลขเป็นวัตถุที่แก้ค่าไม่ได้ การเขียน balance += amount ในฟังก์ชัน
+      จึงสร้างวัตถุใหม่ผูกกับชื่อท้องถิ่น ผลที่เห็นคล้าย pass-by-value แต่ list ที่ถูก append ในฟังก์ชันจะเห็นผลที่ผู้เรียก
+      ส่วน for i in range(10) วนตามช่วงครึ่งเปิด 0 ถึง 9 จึงหลบ Off-by-One ได้ง่าย และ Python ไม่มี do-while
+      ต้องเขียน while True: ... break แทน
+  - languageId: java
+    idiom: "Pass-by-value (including the value of a reference), do-while"
+    contrastTh: >-
+      Java ส่งค่าเสมอ แม้กับวัตถุก็ส่ง "ค่าของการอ้างอิง" การกำหนดพารามิเตอร์ใหม่จึงไม่กระทบผู้เรียก แต่การแก้สถานะภายใน
+      วัตถุเดียวกันกระทบ Java มี do-while เหมือนภาษา C และไม่ต้องเขียน Prototype เพราะคอมไพเลอร์อ่านทั้งคลาสก่อน
+  - languageId: rust
+    idiom: "Move vs borrow (&T / &mut T), loop + break"
+    contrastTh: >-
+      Rust บังคับให้ระบุวิธีส่งในลายเซ็นฟังก์ชัน ส่งค่า (move หรือ copy สำหรับ i32) ยืมอ่าน &i32 หรือยืมแก้ &mut i32
+      แบบหลังทำให้ฟังก์ชันแก้ตัวแปรของผู้เรียกได้อย่างปลอดภัย และคอมไพเลอร์ตรวจว่าไม่มีการยืมซ้อนที่อันตราย ส่วนโครง
+      do-while เขียนด้วย loop ที่จบด้วย if เงื่อนไข break
+layers:
+  history:
+    eraLabel: "1966–1982 · Structured Programming และการนับจากศูนย์"
+    mdxSectionId: history-structured
+    sourceRefs:
+      - "Böhm, C. & Jacopini, G. (1966). Flow Diagrams, Turing Machines and Languages with Only Two Formation Rules. Communications of the ACM 9(5)."
+      - "Dijkstra, E. W. (1968). Go To Statement Considered Harmful. Communications of the ACM 11(3)."
+      - "Dijkstra, E. W. (1982). Why numbering should start at zero (EWD831)."
+      - "Kernighan, B. W. & Ritchie, D. M. (1988). The C Programming Language, 2nd ed., Chapter 3 and Chapter 4."
+      - "ISO/IEC 9899:2018 §6.8.5 Iteration statements, §6.9.1 Function definitions, §6.2.1 Scopes of identifiers."
+  lexicon:
+    - control-flow
+    - iteration
+    - state-machine
+    - blocking
+    - stdin
+  mentalModel:
+    visualizerKind: call-stack
+    mdxSectionId: mental-model-call-stack
+  guidedLab:
+    starterCodePath: starter.c
+    unlockCardIds:
+      - CARD-C-MODULAR-FUNC
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        การเรียกฟังก์ชันเหมือนการส่งสำเนาเอกสารไปให้อีกแผนกแก้ แผนกนั้นขีดเขียนบนสำเนาได้ตามใจ แต่ต้นฉบับบนโต๊ะเรายังเหมือนเดิม
+        จนกว่าเราจะรับสำเนาที่แก้แล้วกลับมาวางแทนต้นฉบับเอง
+      tier2PinpointTh: >-
+        ดู case 1 ในโค้ดตั้งต้น: deposit ได้รับสำเนาของ balance (Pass-by-Value) และคืนยอดใหม่กลับมา แต่ค่าที่คืนมาถูกทิ้งไป
+        ยอดในตัวแปรของ main จึงไม่เปลี่ยน ลองคิดว่าต้องเก็บค่าที่คืนกลับไว้ที่ตัวแปรไหน แล้วทำแบบเดียวกันกับ withdraw ใน case 2
+        ส่วนตอนที่ stdin หมด scanf จะอ่านค่าไม่ได้ ให้ตรวจจำนวนค่าที่ scanf คืนมา ถ้าไม่ครบให้พิมพ์ No more input
+        แล้วทำให้เงื่อนไขของ do-while เป็นเท็จเพื่อจบลูป
+      tier3MinimalSnippetTh: |-
+        if (scanf("%d", &choice) != 1) {
+            printf("\nNo more input\n");
+            choice = 4;
+        }
+    deterministicChecks:
+      - id: deposit-withdraw-then-balance
+        descriptionTh: >-
+          ฝาก 500 ถอน 300 แล้วดูยอด ต้องได้ Balance: 1200 baht แสดงว่าทุกฟังก์ชันคืนค่าใหม่และ main เก็บค่าที่คืนมาจริง
+        allowedEvidenceTiers:
+          - E3
+        stdin: "1\n500\n2\n300\n3\n4\n"
+        expectedStdout: "\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Deposited 500\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Withdrew 300\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Balance: 1200 baht\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Goodbye\n"
+      - id: reject-overdraft-and-odd-amount
+        descriptionTh: >-
+          ถอน 5000 จากยอด 1000 ต้องได้ Insufficient funds และถอน 250 ต้องถูกปฏิเสธเพราะไม่ใช่ทวีคูณของ 100 ยอดคงเดิม 1000
+        allowedEvidenceTiers:
+          - E3
+        stdin: "2\n5000\n2\n250\n3\n4\n"
+        expectedStdout: "\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Insufficient funds\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Withdraw must be a positive multiple of 100\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Balance: 1000 baht\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Goodbye\n"
+      - id: invalid-choice-then-exit
+        descriptionTh: >-
+          เลือกเมนู 7 ต้องตกไปที่ default แล้ววนกลับมาแสดงเมนูใหม่ จากนั้นเลือก 4 เพื่อออก
+        allowedEvidenceTiers:
+          - E3
+        stdin: "7\n4\n"
+        expectedStdout: "\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Invalid choice: 7\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Goodbye\n"
+      - id: stdin-ends-before-exit
+        descriptionTh: >-
+          stdin หมดหลังฝาก 200 โดยไม่มีเมนู 4 scanf คืน EOF (-1) โปรแกรมต้องพิมพ์ No more input แล้วจบ ไม่วนลูปไม่รู้จบ
+        allowedEvidenceTiers:
+          - E3
+        stdin: "1\n200\n"
+        expectedStdout: "\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Deposited 200\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: \nNo more input\n"
+      - id: negative-deposit-rejected
+        descriptionTh: >-
+          ฝาก -50 ต้องถูกปฏิเสธด้วยข้อความ Deposit must be positive และยอดเงินต้องยังเป็น 1000
+        allowedEvidenceTiers:
+          - E3
+        stdin: "1\n-50\n3\n4\n"
+        expectedStdout: "\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Deposit must be positive\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Balance: 1000 baht\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Goodbye\n"
+      - id: over-limit-withdraw-rejected
+        descriptionTh: >-
+          ถอน 30000 เกินเพดานต่อครั้ง (20000) ต้องถูกปฏิเสธก่อนตรวจยอดเงิน
+        allowedEvidenceTiers:
+          - E3
+        stdin: "2\n30000\n4\n"
+        expectedStdout: "\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Over the limit of 20000 per transaction\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Goodbye\n"
+      - id: stdin-ends-at-amount-prompt
+        descriptionTh: >-
+          ฝาก 500 สำเร็จ แล้วเลือกถอนแต่ stdin หมดตอนรอจำนวนเงิน scanf คืน EOF โปรแกรมต้องพิมพ์ No more input แล้วจบ ห้ามนำ amount 500 ของรอบก่อนมาถอนซ้ำ
+        allowedEvidenceTiers:
+          - E3
+        stdin: "1\n500\n2\n"
+        expectedStdout: "\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Deposited 500\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: \nNo more input\n"
+      - id: deposit-over-balance-limit-rejected
+        descriptionTh: >-
+          ฝาก 999001 จากยอด 1000 จะเกินเพดาน MAX_BALANCE (1000000) ต้องถูกปฏิเสธโดยไม่บวกก่อน ส่วน 999000 พอดีเพดานต้องผ่าน ยอดสุดท้าย 1000000
+        allowedEvidenceTiers:
+          - E3
+        stdin: "1\n999001\n1\n999000\n3\n4\n"
+        expectedStdout: "\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Over the balance limit of 1000000\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Deposited 999000\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Balance: 1000000 baht\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Goodbye\n"
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่า เมื่อเลือกเมนู 1 แล้วฝาก 500 บาท Stack Frame ของ main และของ deposit มีกล่องอะไรบ้าง
+      ค่าเปลี่ยนตามลำดับอย่างไร และทำไมโค้ดตั้งต้นที่เรียก deposit(balance, amount); เฉย ๆ ยอดเงินจึงไม่ขยับเลย
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมภาษา C ใช้การส่งแบบสำเนา (pass-by-value) เป็นค่าเริ่มต้น ข้อดีด้านความปลอดภัยและการไล่บั๊กของการที่ฟังก์ชัน
+        แก้ตัวแปรของผู้เรียกโดยตรงไม่ได้คืออะไร
+      edgeCaseProbeTh: >-
+        ถ้า stdin หมดก่อนผู้ใช้กด 4 และเราไม่ได้ตรวจค่าที่ scanf คืน ลูป do-while จะเป็นอย่างไร และถ้าผู้ใช้พิมพ์ abc
+        แทนตัวเลข ผลเหมือนหรือต่างกันอย่างไร ข้อความ No more input ยังเหมาะกับกรณีหลังไหม
+      memoryTraceProbeTh: >-
+        เขียนตารางไล่ลูป (Loop Trace Table) สำหรับ stdin 1, 500, 2, 300, 3, 4 ทีละรอบ ระบุ choice, amount, balance
+        ก่อนและหลังเรียกฟังก์ชัน และจำนวน Stack Frame ที่ซ้อนกันสูงสุดระหว่างรัน
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8

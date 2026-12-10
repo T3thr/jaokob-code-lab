@@ -1,0 +1,2 @@
+# Byte-exact assets keep their SHA-256 on every OS (DR-W3-001).
+assets/*.svg binary

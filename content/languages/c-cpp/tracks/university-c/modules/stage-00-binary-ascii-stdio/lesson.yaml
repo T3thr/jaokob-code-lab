@@ -1,0 +1,192 @@
+# Lesson manifest · LessonManifestSchema (code-and-memory) · หลักสูตร SSOT §3.1 Stage 0 + §4.1–4.4
+schemaVersion: "1.0.0"
+id: university-c-stage-00-binary-ascii-stdio
+languageId: c-cpp
+trackId: university-c
+moduleId: stage-00-binary-ascii-stdio
+stageNumber: 0
+titleTh: "Stage 0: บิต ตาราง ASCII และโครงโปรแกรมภาษา C แรก"
+titleEn: "Stage 0: Silicon, Binary, ASCII & Program Skeleton"
+createdAt: "2026-12-10T17:40:02+07:00"
+updatedAt: "2026-12-10T22:51:32+07:00"
+workbenchMode: code-and-memory
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      แปลงเลขฐาน 10 ↔ 2 ↔ 16 และเทียบรหัส ASCII ('A' = 65, '0' = 48) ได้ อธิบายหน้าที่ของ #include, #define,
+      int main(void), วงเล็บปีกกา, เครื่องหมาย ; และ return 0; ได้ทีละบรรทัด และใช้ printf กับ %d, %.2f, \n ได้ถูก
+    passCriteriaTh: >-
+      ทาย Predict ได้ตรงทั้งสองบรรทัด เรียง Parsons 5 บรรทัดได้ถูกลำดับ และแก้โค้ดตั้งต้นจนหัวรายงานขึ้นบรรทัดใหม่ได้เอง
+  tier2:
+    objectiveTh: >-
+      เขียนโปรแกรมใบสรุปคะแนนทั้งไฟล์เอง รับชื่อ รหัสนิสิต และคะแนนผ่าน scanf แล้วพิมพ์รายงานตรงรูปแบบทุกไบต์
+      รวมร้อยละทศนิยม 2 ตำแหน่ง และอักษรตัวแรกในรูป %c, %d, 0x%X
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเชิงกำหนดครบ 4 เคส (E3) ด้วย Diagnostics เป็น 0 แล้วปลดล็อกการ์ด CARD-TYPE-BIT-BYTE
+      และ CARD-C-STDIO-PRINTF
+  tier3:
+    objectiveTh: >-
+      อธิบายได้ว่าทำไมส่ง float เข้า %d เป็น Undefined Behavior (อาร์กิวเมนต์ถูกเลื่อนเป็น double ซึ่งไม่ใช่ int
+      ที่ %d ต้องการ และมาตรฐานไม่กำหนดผลใดไว้), ทำไม 43.125 พิมพ์เป็น 43.12, ทำไมต้องตรวจค่าที่ scanf คืน
+      และ %31s ป้องกัน Buffer Overflow อย่างไร พร้อมเทียบกับ Python, Java และ Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      #include <stdio.h>
+
+      int main(void) {
+          printf("%d + %d = %d\n", 5, 2, 5 + 2);
+          printf("%d + %d = %d", 5, 2, 5 + 2);
+          printf("END\n");
+          return 0;
+      }
+    questionTh: >-
+      ก่อนกดรัน ทายว่าหน้าจอ Console จะแสดงกี่บรรทัด และแต่ละบรรทัดหน้าตาเป็นอย่างไร?
+    expectedAnswer: |-
+      5 + 2 = 7
+      5 + 2 = 7END
+    explanationTh: >-
+      printf ตัวแรกแทน %d ทั้งสามตัวด้วย 5, 2 และผลบวก 7 ตามลำดับ แล้วเจอ \n จึงเลื่อนลงบรรทัดใหม่
+      printf ตัวที่สองพิมพ์ข้อความเดิมแต่ไม่มี \n เคอร์เซอร์จึงค้างท้ายบรรทัด printf ตัวที่สามเลยพิมพ์ END
+      ต่อติดกันทันที ภาษา C ไม่เคยเติมการขึ้นบรรทัดใหม่ให้เอง ต่างจาก print() ของ Python
+  parsons:
+    promptTh: >-
+      เรียง 5 บรรทัดนี้ให้เป็นโปรแกรมภาษา C ที่คอมไพล์ผ่านและพิมพ์ Hello, NU! แล้วขึ้นบรรทัดใหม่
+    solutionLines:
+      - "#include <stdio.h>"
+      - "int main(void) {"
+      - '    printf("Hello, NU!\n");'
+      - "    return 0;"
+      - "}"
+misconceptions:
+  - id: MC-S0-01
+    wrongBeliefTh: >-
+      ลืม `\n` ใน `printf` แล้วโปรแกรมจะขึ้นบรรทัดใหม่ให้อัตโนมัติเหมือน `print()` ใน Python
+    detectionSignal: >-
+      เอาต์พุตติดกันเป็นบรรทัดเดียวและ fail test line split
+    socraticCounterQuestionTh: >-
+      สังเกตหน้าจอ Console สิ ทำไมข้อความสองบรรทัดถึงมาต่อกันเป็นพืด? ในภาษา C ตัวอักษรพิเศษอะไร
+      ที่บอกเครื่องพิมพ์ให้เลื่อนลงบรรทัดใหม่?
+  - id: MC-S0-02
+    wrongBeliefTh: >-
+      ใส่ `%d` พิมพ์ตัวแปร `float` หรือ `double` ได้แค่ปัดเศษลง
+    detectionSignal: >-
+      ใช้ `%d` กับ `float` ใน `printf` (Undefined Behavior)
+    socraticCounterQuestionTh: >-
+      กบเห็นเธอส่งเลขทศนิยมเข้าช่อง `%d` นะ การตีความบิตแบบ IEEE-754 กับจำนวนเต็มมันคนละภาษาเลย
+      ลองเช็กตาราง Format Specifier สิว่าเลขทศนิยมต้องใช้ตัวไหน?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "Top-level script + print() / input()"
+    contrastTh: >-
+      Python รันคำสั่งระดับบนสุดของไฟล์ได้ทันทีโดยไม่ต้องมี main และ print() เติมการขึ้นบรรทัดใหม่ให้เอง
+      (ค่าเริ่มต้น end="\n") ส่วน input() คืนข้อความทั้งบรรทัดเป็น str แล้วเราค่อยแปลงด้วย int() หรือ float()
+      ภาษา C ต้องเริ่มที่ int main(void) ต้องเขียน \n เอง และ scanf แปลงชนิดตามรหัสรูปแบบทันทีโดยทิ้ง '\n'
+      ไว้ในบัฟเฟอร์
+  - languageId: java
+    idiom: "public static void main(String[] args) + System.out.printf"
+    contrastTh: >-
+      Java บังคับให้ main อยู่ในคลาสและรันบน JVM ส่วน System.out.printf ใช้รหัสรูปแบบคล้ายภาษา C แต่ตรวจชนิด
+      ตอนรัน ถ้าส่ง double เข้า %d จะโยน IllegalFormatConversionException ทันที แทนที่จะเป็น Undefined Behavior
+      แบบภาษา C
+  - languageId: rust
+    idiom: "fn main() + println! macro"
+    contrastTh: >-
+      Rust ตรวจสตริงรูปแบบของมาโคร println! ตั้งแต่ตอนคอมไพล์ ถ้าจำนวนอาร์กิวเมนต์ไม่ตรงหรือชนิดไม่รองรับ
+      การจัดรูปแบบ โปรแกรมจะคอมไพล์ไม่ผ่านเลย ความผิดพลาดแบบส่ง float เข้า %d ของภาษา C จึงเกิดใน Rust ไม่ได้
+layers:
+  history:
+    eraLabel: "1972–1978 · Bell Labs: ภาษา C, Unix และไลบรารี stdio"
+    mdxSectionId: history-stdio
+    sourceRefs:
+      - "Ritchie, D. M. (1993). The Development of the C Language. ACM HOPL-II, SIGPLAN Notices 28(3)."
+      - "Kernighan, B. W. & Ritchie, D. M. (1988). The C Programming Language, 2nd ed., Chapter 1 and Chapter 7."
+      - "ISO/IEC 9899:2018 §5.1.2.2 (Hosted environment) and §7.21.6 (Formatted input/output functions)."
+      - "ASA X3.4-1963 and USAS X3.4-1967: American Standard Code for Information Interchange."
+  lexicon:
+    - binary
+    - bit
+    - byte
+    - hexadecimal
+    - ascii
+    - preprocessor
+    - compiler
+    - stdout
+    - stdin
+    - format-specifier
+  mentalModel:
+    visualizerKind: bits-and-ascii
+    mdxSectionId: mental-model-bits-ascii
+  guidedLab:
+    starterCodePath: starter.c
+    unlockCardIds:
+      - CARD-TYPE-BIT-BYTE
+      - CARD-C-STDIO-PRINTF
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        printf เหมือนเครื่องพิมพ์ดีดที่ไม่มีวันปัดแคร่กลับเอง ถ้าเราไม่สั่งขึ้นบรรทัดใหม่ ตัวอักษรถัดไปก็พิมพ์ต่อท้าย
+        บรรทัดเดิมเสมอ ลองไล่ดูทีละบรรทัดของรายงานว่าบรรทัดไหนยังไม่ได้สั่งขึ้นบรรทัดใหม่ และบรรทัดไหนยังไม่ได้พิมพ์เลย
+      tier2PinpointTh: >-
+        ดูขั้น 2 บรรทัด printf("===== Score Report ====="); ท้ายสตริงยังขาดอักขระตัวไหน? จากนั้นขั้น 3 ถึง 6
+        ต้องมี printf อีก 6 บรรทัด คะแนนเป็น float จึงต้องพิมพ์ด้วย %.2f ไม่ใช่ %d และเครื่องหมายเปอร์เซ็นต์
+        ต้องเขียนเป็น %% สองตัว
+      tier3MinimalSnippetTh: |-
+        printf("===== Score Report =====\n");
+        printf("Score   : %.2f / %d\n", score, MAX_SCORE);
+        printf("Percent : %.2f%%\n", score * 100 / MAX_SCORE);
+        printf("Initial : %c = %d = 0x%X\n", name[0], name[0], name[0]);
+    deterministicChecks:
+      - id: report-somchai
+        descriptionTh: >-
+          ป้อนชื่อ Somchai รหัส 66312345 คะแนน 35.5 รายงานต้องตรงทุกไบต์ ร้อยละต้องเป็น 88.75% และอักษรตัวแรก
+          S ต้องแสดงเป็น 83 และ 0x53
+        allowedEvidenceTiers:
+          - E3
+        stdin: "Somchai\n66312345\n35.5\n"
+        expectedStdout: "Name: Student ID: Score (0-40): \n===== Score Report =====\nName    : Somchai\nID      : 66312345\nScore   : 35.50 / 40\nPercent : 88.75%\nInitial : S = 83 = 0x53\n========================\n"
+      - id: report-full-score-malee
+        descriptionTh: >-
+          คะแนนเต็ม 40 ต้องพิมพ์เป็น 40.00 และร้อยละ 100.00% ส่วนอักษร M ต้องเป็น 77 และ 0x4D (ฐานสิบหกตัวพิมพ์ใหญ่)
+        allowedEvidenceTiers:
+          - E3
+        stdin: "Malee\n66300001\n40\n"
+        expectedStdout: "Name: Student ID: Score (0-40): \n===== Score Report =====\nName    : Malee\nID      : 66300001\nScore   : 40.00 / 40\nPercent : 100.00%\nInitial : M = 77 = 0x4D\n========================\n"
+      - id: report-exact-tie-rounds-to-even
+        descriptionTh: >-
+          คะแนน 17.25 ทำให้ร้อยละเท่ากับ 43.125 พอดีในเลขฐานสอง printf จึงปัดแบบ round-half-to-even เป็น 43.12
+          (ไม่ใช่ 43.13) เคสนี้ตรวจว่าเราให้ printf ปัดเอง ไม่ได้ปัดด้วยมือ
+        allowedEvidenceTiers:
+          - E3
+        stdin: "Anan\n66399999\n17.25\n"
+        expectedStdout: "Name: Student ID: Score (0-40): \n===== Score Report =====\nName    : Anan\nID      : 66399999\nScore   : 17.25 / 40\nPercent : 43.12%\nInitial : A = 65 = 0x41\n========================\n"
+      - id: two-word-name-stops-with-input-error
+        descriptionTh: >-
+          ชื่อสองคำ Somchai Jaidee ทำให้ %31s ได้แค่ Somchai แล้วคำว่า Jaidee ค้างใน stdin scanf("%d") ตัวถัดไปจึงคืน 0
+          โปรแกรมต้องแจ้ง Input error แล้วจบทันที โดยไม่พิมพ์รายงานจาก studentId และ score ที่ยังไม่เคยอ่านได้
+        allowedEvidenceTiers:
+          - E3
+        stdin: "Somchai Jaidee\n66312345\n35.5\n"
+        expectedStdout: "Name: Student ID: \nInput error: Student ID must be a whole number\n"
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่า บรรทัด printf("Initial : %c = %d = 0x%X\n", name[0], name[0], name[0]); เมื่อชื่อคือ
+      Somchai ทำไมค่าเดียวกันจึงออกมาเป็น S, 83 และ 53 ได้พร้อมกัน และถ้าเปลี่ยน %d ตัวกลางเป็น %f จะเกิดอะไรขึ้น
+      ในระดับบิต
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไม printf ต้องการรหัสรูปแบบอย่าง %d หรือ %c ทั้งที่คอมไพเลอร์ก็รู้ชนิดของตัวแปรอยู่แล้ว?
+        (คิดถึงฟังก์ชันที่รับอาร์กิวเมนต์จำนวนแปรผัน ซึ่งมองเห็นเพียงไบต์ที่ถูกส่งมา)
+      edgeCaseProbeTh: >-
+        ถ้าผู้ใช้พิมพ์ชื่อยาว 40 ตัวอักษร หรือพิมพ์ชื่อที่มีช่องว่างอย่าง Somchai Jaidee โปรแกรมเฉลยหยุดที่บรรทัดไหน
+        scanf ตัวนั้นคืนค่าอะไร และถ้าลบการตรวจค่าที่คืนออก studentId จะมีค่าอะไรตอนพิมพ์รายงาน? ถ้าพิมพ์ชื่อภาษาไทย
+        บรรทัด Initial จะแสดงอะไรออกมา?
+      memoryTraceProbeTh: >-
+        วาดกล่องหน่วยความจำของ name[32] หลังอ่าน Somchai ไบต์ที่ 0 ถึง 7 มีเลข ASCII อะไรบ้าง ไบต์ไหนคือ '\0'
+        และไบต์ที่ 8 ถึง 31 มีค่าอะไร แล้วอธิบายว่า %31s ป้องกันอะไรให้กล่องนี้
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8

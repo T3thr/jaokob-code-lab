@@ -1,0 +1,122 @@
+# คลังศัพท์ฮาร์ดแวร์และระบบฝังตัว (Phase 1 · Stage 0–3) · LexiconFileSchema
+# id ทุกตัวห้ามซ้ำกับ lexicon/core-cpp.yaml (ตรวจโดย pnpm verify:schema)
+# ตัวเลขทางไฟฟ้าอ้างอิง docs/integration/sensor-network-hardware-map.md และหลักสูตร SSOT §4.5
+schemaVersion: "1.0.0"
+languageId: c-cpp
+entries:
+  - id: resistor
+    termEn: resistor
+    partOfSpeech: noun
+    stageNumber: 0
+    ipa: /rɪˈzɪs.tər/
+    thaiPhonetic: รี-ซิส-เทอะ
+    literalRootTh: >-
+      มาจากละติน resistere แปลว่า ยืนต้าน (re- กลับ + sistere ยืน) + -or (ผู้ทำ)
+    csMeaningTh: >-
+      อุปกรณ์จำกัดกระแสไฟฟ้าตามกฎของโอห์ม I = V ÷ R มีหน่วยเป็นโอห์ม (Ω) วงจร LED ต้องมีตัวต้านทาน
+      อนุกรมเสมอ GPIO 23 ที่ 3.3 V ผ่าน 220 Ω ไปยัง LED สีแดง (V_F ≈ 2.0 V) ได้กระแส
+      I = (3.3 − 2.0) ÷ 220 ≈ 5.91 mA ส่วน 330 Ω ได้ ≈ 3.94 mA แถบสีของ 220 Ω คือ แดง-แดง-น้ำตาล-ทอง
+      (2, 2, คูณ 10, คลาดเคลื่อน ±5%)
+    historyNoteTh: >-
+      Georg Simon Ohm ตีพิมพ์ "Die galvanische Kette, mathematisch bearbeitet" ในปี 1827 แสดงว่ากระแส
+      แปรผันตามแรงดันและแปรผกผันกับความต้านทาน ช่วงแรกงานนี้ถูกต่อต้านในเยอรมนี
+      จน Royal Society ของอังกฤษมอบเหรียญ Copley ให้เขาในปี 1841
+  - id: pull-up
+    termEn: pull-up
+    partOfSpeech: noun
+    stageNumber: 2
+    ipa: /ˈpʊl ʌp/
+    thaiPhonetic: พูล-อัป
+    literalRootTh: >-
+      pull (ดึง) + up (ขึ้น) แปลตรงตัวว่า "ดึงขึ้นไปหาไฟเลี้ยง"
+    csMeaningTh: >-
+      ตัวต้านทานค่าสูงที่ต่อจากขาอินพุตไปยังไฟเลี้ยง 3.3 V ให้ขาอ่านได้ HIGH แน่นอนเมื่อไม่มีใครขับ
+      (กันสถานะลอยหรือ Floating ที่อ่านค่าสุ่ม) ESP32 มี Pull-up ในชิปราว 45 kΩ เปิดด้วย
+      pinMode(4, INPUT_PULLUP) พอกดปุ่มที่ต่อลง GND ขาจะถูกลัดเหลือ 0 V (LOW) และมีกระแสไหล
+      ผ่าน Pull-up เพียงราว 3.3 V ÷ 45 kΩ ≈ 0.07 mA
+    historyNoteTh: >-
+      อินพุตของวงจรตรรกะ TTL ยุคทศวรรษ 1960 ที่ปล่อยลอยมักอ่านได้ HIGH แต่ไม่น่าเชื่อถือ วิศวกรจึงใส่
+      Pull-up ให้ชัดเจนเสมอ ESP32 รวม Pull-up และ Pull-down ไว้ในชิปสำหรับขาส่วนใหญ่ ยกเว้น
+      GPIO 34–39 ที่เป็นขาอินพุตอย่างเดียวและไม่มีตัวต้านทานภายในเลย
+  - id: active-low
+    termEn: active-low
+    partOfSpeech: adjective
+    stageNumber: 2
+    ipa: /ˌæk.tɪv ˈləʊ/
+    thaiPhonetic: แอก-ทิฟ-โลว์
+    literalRootTh: >-
+      active (ทำงาน) + low (ระดับต่ำ) แปลตรงตัวว่า "ทำงานเมื่อสัญญาณเป็นระดับต่ำ"
+    csMeaningTh: >-
+      สัญญาณที่ความหมายจริงเกิดขึ้นตอนแรงดันเป็น LOW (0 V) ปุ่ม BTN1 ที่ GPIO 4 แบบ INPUT_PULLUP
+      อ่านได้ HIGH (1) ตอนปล่อย และ LOW (0) ตอนกด โค้ดจึงเขียน bool pressed = !digitalRead(4);
+      เพื่อกลับตรรกะให้ตรงความหมายว่า "กดอยู่"
+    historyNoteTh: >-
+      ผังวงจรนิยมเขียนชื่อสัญญาณ Active-Low ด้วยขีดเหนือชื่อ หรือเติม # หรือ _N ท้ายชื่อ ตัวอย่างใกล้มือ
+      คือขา EN ของบอร์ด ESP32-DevKitC ซึ่งเป็น Active-Low ดึงลง GND เมื่อไรชิปจะหยุดทำงานและรีเซ็ต
+      ปุ่ม EN บนบอร์ดจึงต่อขานี้ลงกราวด์
+  - id: blocking
+    termEn: blocking
+    partOfSpeech: adjective
+    stageNumber: 3
+    ipa: /ˈblɒk.ɪŋ/
+    thaiPhonetic: บล็อก-กิง
+    literalRootTh: >-
+      block (กั้น, ขวาง) + -ing แปลตรงตัวว่า "ที่ขวางทางไว้"
+    csMeaningTh: >-
+      คำสั่งที่ทำให้โค้ดของเราหยุดรอจนครบเงื่อนไขก่อนจะไปบรรทัดถัดไป บน ESP32 คำสั่ง delay(2000)
+      เรียก vTaskDelay ของ FreeRTOS ซึ่งพักงาน loopTask ไว้ 2 วินาที แกนประมวลผลยังไปทำงานเบื้องหลัง
+      อย่าง Wi-Fi ได้ แต่โค้ดใน loop() ของเราไม่ขยับเลยตลอดช่วงนั้น จึงพลาดการกดปุ่มสั้น ๆ ได้
+      ฝั่งภาษา C มาตรฐาน scanf ก็บล็อกรอจนกว่าจะมีข้อมูลเข้ามาใน stdin
+    historyNoteTh: >-
+      ระบบปฏิบัติการแยก I/O แบบบล็อกกับไม่บล็อกมานาน Unix มีแฟล็ก O_NONBLOCK สำหรับ open()
+      และ fcntl() ซึ่งเข้ามาตรฐาน POSIX.1 (1988) ให้ read() คืนค่าทันทีแทนการยืนรอข้อมูล
+  - id: non-blocking
+    termEn: non-blocking
+    partOfSpeech: adjective
+    stageNumber: 3
+    ipa: /ˌnɒn ˈblɒk.ɪŋ/
+    thaiPhonetic: นอน-บล็อก-กิง
+    literalRootTh: >-
+      non- (ไม่) + blocking (ที่ขวางทาง) แปลตรงตัวว่า "ไม่ขวางทาง"
+    csMeaningTh: >-
+      รูปแบบที่แต่ละรอบของ loop() แค่ชำเลืองดูนาฬิกาด้วย millis() แล้วทำงานเฉพาะเมื่อถึงเวลานัด
+      ถ้ายังไม่ถึงก็ข้ามไปงานอื่นทันที งานหลายอย่างจึงสลับกันใช้ CPU ได้ เงื่อนไขที่ปลอดภัยแม้ millis()
+      วนรอบที่ 2³² ms (ราว 49.7 วัน) มีสองรูป คือเทียบกับเวลานัด (long)(millis() - เวลานัด) >= 0
+      หรือเทียบระยะที่ผ่านไปแบบ unsigned millis() - เวลาเริ่ม >= ช่วงเวลา
+    historyNoteTh: >-
+      ตัวอย่าง BlinkWithoutDelay มากับ Arduino IDE เพื่อสอนแนวคิดนี้ และเคอร์เนล Linux ใช้มาโคร
+      time_after() ที่เทียบตัวนับ jiffies ด้วยสูตร (long)(b - a) < 0 แบบเดียวกันเพื่อกันการวนรอบ
+      ของตัวนับเวลา
+  - id: state-machine
+    termEn: state machine
+    partOfSpeech: noun
+    stageNumber: 3
+    ipa: /steɪt məˈʃiːn/
+    thaiPhonetic: สเตต มะ-ชีน
+    literalRootTh: >-
+      state (สถานะ) + machine (เครื่องจักร) แปลตรงตัวว่า "เครื่องที่จำสถานะ"
+    csMeaningTh: >-
+      แบบจำลองที่ระบบอยู่ในสถานะหนึ่งจากจำนวนจำกัด (Finite State Machine หรือ FSM) แล้วเปลี่ยนสถานะ
+      เมื่อเงื่อนไขเป็นจริง ไฟ SOS คือ FSM 18 สถานะ ตัวแปร stepIndex เก็บสถานะปัจจุบัน และเงื่อนไขเวลา
+      เป็นตัวสั่งเปลี่ยนไปสถานะถัดไป เมนู ATM ใน do-while ก็เป็น FSM ที่เปลี่ยนสถานะตามเลขเมนู
+    historyNoteTh: >-
+      George H. Mealy (1955) และ Edward F. Moore (1956) วางทฤษฎีเครื่องสถานะจำกัดสองแบบที่ยังใช้ออกแบบ
+      วงจรดิจิทัลจนทุกวันนี้ แบบ Mealy ให้เอาต์พุตขึ้นกับสถานะและอินพุต ส่วนแบบ Moore ให้เอาต์พุต
+      ขึ้นกับสถานะอย่างเดียว
+  - id: watchdog
+    termEn: watchdog
+    partOfSpeech: noun
+    stageNumber: 3
+    ipa: /ˈwɒtʃ.dɒɡ/
+    thaiPhonetic: วอตช์-ด็อก
+    literalRootTh: >-
+      watch (เฝ้า) + dog (สุนัข) แปลตรงตัวว่า "สุนัขเฝ้ายาม"
+    csMeaningTh: >-
+      ตัวจับเวลาที่ต้องถูก "ป้อน" (feed หรือ reset) เป็นระยะ ถ้าโค้ดค้างในลูปอนันต์จนไม่มีใครป้อน
+      ตัวจับเวลาจะหมดเวลาแล้วรายงานความผิดพลาดหรือรีเซ็ตชิป ESP-IDF มี Task Watchdog Timer
+      (ค่าเริ่มต้น 5 วินาที) คอยดูว่างานที่ลงทะเบียนไว้ยังได้รันตามรอบ ลูปที่วนรอเฉย ๆ
+      โดยไม่คืนเวลาให้ระบบจึงเสี่ยงโดน Watchdog
+    historyNoteTh: >-
+      คอมพิวเตอร์นำทางของยาน Apollo (Apollo Guidance Computer ทศวรรษ 1960) มีวงจร "Night Watchman"
+      ที่สั่งเริ่มระบบใหม่เมื่อซอฟต์แวร์เงียบหายไปนานเกินกำหนด Watchdog จึงกลายเป็นมาตรฐานของ
+      ระบบฝังตัวที่ไม่มีคนคอยกดปุ่มรีเซ็ตให้

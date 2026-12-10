@@ -1,19 +1,31 @@
 ---
 title: "CHANGELOG"
-timestamp: "2026-12-10T12:08:49+07:00"
+timestamp: "2026-12-11T00:52:06+07:00"
 created_at: "2026-12-04T03:40:27+07:00"
-updated_at: "2026-12-10T12:08:49+07:00"
-version: "0.5.0-wave2-engines"
+updated_at: "2026-12-11T00:52:06+07:00"
+version: "0.6.0-wave3-jaokob-curriculum"
 status: "active"
 owner: "main-director"
 assembly_source: "docs/changelog/YYYY-MM/"
 generator: "tools/docs/assemble-changelog.mjs"
-source_sha256: "86bea1714a71bd0da90e4caf817df6404728ea6c938f34051248fa4ddf498fc8"
+source_sha256: "441441f303aa0167670f38d675fa74edb6ee30fae7f38653014145bf465d6921"
 ---
 
 # Changelog
 
 บันทึกการเปลี่ยนแปลงระดับ Release / Milestone ของคลัง `computer-programming/` ประกอบอัตโนมัติด้วย `pnpm docs:sync` จาก Change Record ใน `docs/changelog/YYYY-MM/` (เรียงใหม่ → เก่าตาม `timestamp`, โซนเวลา `+07:00`) ห้ามแก้ไฟล์นี้ด้วยมือ ให้เพิ่ม Change Record ฉบับใหม่ตาม `docs/changelog/README.md` แทน (บันทึกฉบับเต็มเป็นเอกสารส่วนตัวใน `.gitignore` จึงแสดงเป็นพาธ ไม่ใช่ลิงก์)
+
+## [0.6.0-wave3-jaokob-curriculum] - 2026-12-11T00:52:06+07:00 (Wave 3: JaoKob Mascot, Dual-Brain AI Tutor Core & Dual-Track C/C++ Curriculum (Stage 0–3))
+
+- **Record ID:** `CR-20261211-0052`
+- **Phase:** Phase 1 / Wave 3 (Batch 1.5–1.6 · Parallel Track)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-11-0052-wave-3-jaokob-and-dual-track-curriculum.md`
+
+ปิด Wave 3 (Batch 1.5 และ 1.6 แบบ Parallel Track): ซิงก์สินทรัพย์เจ้ากบ Non-spoiler 9 ไฟล์แบบ Read-Only พร้อม atomic staging และตรวจ SHA-256/WebP header ใน verify:jaokob, สร้าง @cp/mascot-jaokob (8-state FSM + React 19 JaoKobTutorDock พร้อม modal focus-trap และ alertPins), สร้าง @cp/ai-tutor (client-safe entry + server-only @google/genai 3.9.0 Dual-Brain gemini-4-hydrogen/gemini-decision-1, TutorServerContext trust boundary, Hardware Safety short-circuit และ LocalDeterministicHintEngine ครบ 5 กลุ่ม), และเขียนเนื้อหาหลักสูตร Zero-Ponytail ครบ Stage 0–3 ทั้ง 2 Tracks (university-c และ iot), ศัพท์ IPA 30 คำ, การ์ด IC-Datasheet 13 ใบ, ผังวงจร 2 ชุด, cross-file verify:schema และ Vitest รวม 463/463 เคส ผ่านทั้ง local และ public-only clone (DR-W3-007)
+
+---
 
 ## [0.5.0-wave2-engines] - 2026-12-10T12:08:49+07:00 (Wave 2: Tier A C/C++ Code Runner (Web Worker) & Virtual ESP32 Bench Tier 1 (HAL, DC Solver, Safety Guards, Wokwi Export, React 19 Breadboard))
 

@@ -1,0 +1,15 @@
+# Track 1: Standard C (หลักสูตรวิชาเขียนโปรแกรมภาษา C ระดับมหาวิทยาลัยไทย)
+# workbenchMode code-and-memory: CodeMirror 6 + Stdin/Stdout Console + Stack/Memory & ASCII Visualizer (ไม่มีแผงวงจร)
+# moduleIds แต่ละตัวต้องมีโฟลเดอร์ modules/<id>/lesson.yaml จริง (ตรวจโดย pnpm verify:schema)
+schemaVersion: "1.0.0"
+id: university-c
+languageId: c-cpp
+titleEn: Standard C for University Programming
+titleTh: ภาษา C มาตรฐานสำหรับวิชาเขียนโปรแกรมระดับมหาวิทยาลัย
+workbenchMode: code-and-memory
+executionProfile: standard-c
+moduleIds:
+  - stage-00-binary-ascii-stdio
+  - stage-01-types-memory-buffer
+  - stage-02-operators-branching
+  - stage-03-loops-and-modular-atm

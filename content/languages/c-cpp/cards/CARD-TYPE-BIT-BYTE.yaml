@@ -1,0 +1,21 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 0 (ทั้งสอง Track)
+schemaVersion: "1.0.0"
+id: CARD-TYPE-BIT-BYTE
+titleEn: Bit & Byte
+titleTh: บิตและไบต์
+stageNumber: 0
+trackIds:
+  - university-c
+  - iot
+evidenceTier: E3
+visualKind: bit-diagram
+summaryTh: >-
+  1 บิต = 0 หรือ 1 · 1 ไบต์ = 8 บิต = 256 ค่า (0x00–0xFF) · บิตตำแหน่ง k มีน้ำหนัก 2ᵏ
+  · 23 = 0b10111 = 0x17 · หนึ่งหลักฐานสิบหก = 4 บิตพอดี · 'A' = 65 = 0x41 = 0b01000001
+  · '0' = 48 จึงได้ค่าตัวเลขด้วย ch - '0'
+review:
+  questionTh: >-
+    0x2F มีค่าเท่าไรในฐานสิบ และเขียนเป็นฐานสองได้อย่างไร?
+  answerTh: >-
+    0x2F = 2 × 16 + 15 = 47 ฐานสองคือ 0010 1111 เพราะแต่ละหลักฐานสิบหกแตกเป็น 4 บิตได้ทันที
+    (2 = 0010, F = 1111)

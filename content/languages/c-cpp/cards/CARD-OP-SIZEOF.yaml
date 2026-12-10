@@ -1,0 +1,21 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 1 (ทั้งสอง Track)
+schemaVersion: "1.0.0"
+id: CARD-OP-SIZEOF
+titleEn: sizeof Operator
+titleTh: ตัวดำเนินการ sizeof
+stageNumber: 1
+trackIds:
+  - university-c
+  - iot
+evidenceTier: E3
+visualKind: code-snippet
+summaryTh: >-
+  คำนวณตอนคอมไพล์ คืนจำนวนไบต์ชนิด size_t (พิมพ์ด้วย %zu) · ESP32 Xtensa แบบ ILP32: char, bool, uint8_t = 1
+  · int16_t = 2 · int, long, float, uint32_t, ตัวชี้ = 4 · double = 8 · sizeof(char) == 1 เสมอทุกเครื่อง
+  · ตัวถูกดำเนินการไม่ถูกประเมินค่า sizeof(x++) จึงไม่เพิ่ม x · long บน PC 64 บิตแบบ LP64 = 8 ไบต์
+review:
+  questionTh: >-
+    sizeof(long) บน ESP32 กับบน Linux หรือ macOS 64 บิตเท่ากันไหม?
+  answerTh: >-
+    ไม่เท่ากัน ESP32 ใช้แบบ ILP32 จึงได้ 4 ไบต์ ส่วน Linux และ macOS 64 บิตใช้แบบ LP64 ได้ 8 ไบต์
+    ขนาดของ long จึงขึ้นกับระบบ (implementation-defined) ถ้าต้องการขนาดแน่นอนให้ใช้ int32_t หรือ int64_t

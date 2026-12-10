@@ -1,0 +1,230 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · หลักสูตร SSOT §3.1 Stage 3 + §4.1–4.5
+# id ของเคสวงจรเข้ารหัสฉากทดลอง: loops-<n> (บังคับ), tick-<ms>, btn1-held, btn1-tap-<press>-<release>, wrap-<ms>
+schemaVersion: "1.0.0"
+id: iot-stage-03-control-flow-and-millis
+languageId: c-cpp
+trackId: iot
+moduleId: stage-03-control-flow-and-millis
+stageNumber: 3
+titleTh: "Stage 3: Control Flow, millis() และ SOS State Machine แบบไม่บล็อก"
+titleEn: "Stage 3: Control Flow, millis() & a Non-Blocking SOS State Machine"
+createdAt: "2026-12-10T17:56:38+07:00"
+updatedAt: "2026-12-10T22:51:32+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      อธิบายได้ว่า delay(2000) ทำให้โค้ดใน loop() หยุดอ่านปุ่มทั้ง 2 วินาที ใช้ if, for และ while คุมลำดับงานได้ และเขียนเงื่อนไข
+      เวลาแบบไม่บล็อก (long)(millis() - เวลานัด) >= 0 ได้
+    passCriteriaTh: >-
+      ทาย Predict ได้ว่าการกดปุ่ม 0.3 วินาทีระหว่าง delay(2000) หายไปทั้งครั้ง และเรียง Parsons โครงเช็กเวลา 6 บรรทัดได้ถูก
+  tier2:
+    objectiveTh: >-
+      แปลงสเก็ตช์แบบ delay() เป็น State Machine ที่เล่น SOS_PATTERN[] บน LED1 (GPIO 23) ด้วย millis() พร้อมอ่านปุ่ม BTN1
+      (GPIO 4) ทุกรอบเพื่อคุม LED สถานะบน GPIO 2 และทำงานถูกต้องข้ามจุดวนรอบของ millis()
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเชิงกำหนดครบ 3 เคส (E3) รวมเคสวนรอบ 2³² ด้วย Diagnostics เป็น 0 แล้วปลดล็อก CARD-FLOW-MILLIS-GUARD
+      และ CARD-FSM-SOS
+  tier3:
+    objectiveTh: >-
+      พิสูจน์ด้วยเลขคณิตโมดูโล 2³² ว่าทำไม (long)(now - nextAt) >= 0 ปลอดภัยแต่ now >= nextAt ไม่ปลอดภัย อธิบายการเลื่อนนัด
+      แบบไม่สะสมความคลาดเคลื่อน ข้อจำกัดที่นัดต้องห่างน้อยกว่า 2³¹ ms อย่างเคร่งครัด และคำเตือน Strapping Pin ของ GPIO 2
+      พร้อมเทียบกับ Python, Java, Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      const int LED_PIN = 23;
+      const int STATUS_PIN = 2;
+      const int BUTTON_PIN = 4;
+
+      void setup() {
+        pinMode(LED_PIN, OUTPUT);
+        pinMode(STATUS_PIN, OUTPUT);
+        pinMode(BUTTON_PIN, INPUT_PULLUP);
+      }
+
+      void loop() {
+        digitalWrite(LED_PIN, HIGH);
+        delay(2000);
+        digitalWrite(LED_PIN, LOW);
+        delay(2000);
+        bool pressed = !digitalRead(BUTTON_PIN);
+        digitalWrite(STATUS_PIN, pressed ? HIGH : LOW);
+      }
+    questionTh: >-
+      LED1 เพิ่งติดที่เวลา 0 ms แล้วเรากดปุ่ม BTN1 ที่ 1000 ms ค้างไว้ 0.3 วินาที (ปล่อยที่ 1300 ms) ทายว่า LED สถานะบน GPIO 2
+      จะติดตอนไหน
+    expectedAnswer: "ไม่ติดเลย บอร์ดอ่านปุ่มครั้งแรกที่ราว 4000 ms ซึ่งปุ่มถูกปล่อยไปนานแล้ว การกดครั้งนั้นหายไปทั้งครั้ง"
+    explanationTh: >-
+      ตลอดช่วง delay(2000) สองครั้ง โค้ดใน loop() ยืนรออยู่ที่บรรทัดนั้นและไม่มีบรรทัดไหนไปอ่าน digitalRead(4) เลย บรรทัดอ่านปุ่ม
+      ทำงานครั้งแรกหลังผ่านไปราว 4000 ms ตอนนั้นปุ่มถูกปล่อยกลับเป็น HIGH แล้ว pressed จึงเป็น false และ LED สถานะไม่ติด
+      ปัญหานี้คือ MC-S3-03 ที่ State Machine แบบ millis() แก้ได้
+  parsons:
+    promptTh: >-
+      เรียง 6 บรรทัดนี้ (อยู่ใน loop()) ให้เป็นโครงเช็กเวลาแบบไม่บล็อก ที่เล่น SOS_PATTERN ทีละช่องโดยไม่มี delay()
+    solutionLines:
+      - "unsigned long now = millis();"
+      - "if ((long)(now - nextAt) >= 0) {"
+      - "  digitalWrite(LED_PIN, (stepIndex % 2 == 0) ? HIGH : LOW);"
+      - "  nextAt += SOS_PATTERN[stepIndex++];"
+      - "  if (stepIndex == PATTERN_LENGTH) stepIndex = 0;"
+      - "}"
+misconceptions:
+  - id: MC-S3-03
+    wrongBeliefTh: >-
+      `delay(2000)` หยุดแค่ไฟ LED ไม่ได้หยุดการอ่านปุ่มกด
+    detectionSignal: >-
+      ใช้ `delay()` ใน `loop()` ทำให้พลาดเหตุการณ์กดปุ่ม
+    socraticCounterQuestionTh: >-
+      ตอน CPU ยืนนิ่งนับเวลาอยู่ใน `delay(2000)` มีใครเดินไปอ่านบรรทัด `digitalRead(4)` ไหม? แล้วถ้าเราแค่ชำเลืองดูนาฬิกา
+      `millis()` แทนจะเป็นยังไง?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "time.sleep vs asyncio; MicroPython time.ticks_diff()"
+    contrastTh: >-
+      time.sleep(2) ของ Python บล็อกเธรดเหมือน delay(2000) ทางออกแบบไม่บล็อกคือ asyncio ที่ await asyncio.sleep() คืนการควบคุม
+      ให้ event loop หรือเทียบเวลาเองด้วย time.monotonic() ส่วน MicroPython มี time.ticks_ms() คู่กับ time.ticks_diff()
+      ที่คำนวณผลต่างข้ามจุดวนรอบของตัวนับให้อัตโนมัติ
+  - languageId: java
+    idiom: "Thread.sleep vs ScheduledExecutorService; nanoTime differences"
+    contrastTh: >-
+      Thread.sleep() บล็อกเธรดปัจจุบันเหมือน delay() Java แก้ด้วยการแยกเธรดหรือใช้ ScheduledExecutorService และเอกสารของ
+      System.nanoTime() ก็กำชับให้เทียบเวลาด้วยผลลบ t1 - t0 แทนการเทียบตรง ๆ เพราะตัวเลขอาจล้นวนได้ ซึ่งเป็นหลักเดียวกับ
+      (long)(millis() - nextAt) >= 0
+  - languageId: rust
+    idiom: "Embassy async: Timer::after_millis(200).await"
+    contrastTh: >-
+      บน Embassy (Rust async สำหรับไมโครคอนโทรลเลอร์) เขียน Timer::after_millis(200).await แล้วคอมไพเลอร์แปลง async fn
+      เป็น State Machine ให้อัตโนมัติ งานหลายชิ้นจึงรอพร้อมกันได้โดยไม่บล็อก และ Instant ของ embassy-time ใช้ตัวนับ 64 บิต
+      จึงแทบไม่วนรอบตลอดอายุอุปกรณ์
+layers:
+  history:
+    eraLabel: "1955–2009 · เครื่องสถานะจำกัด รหัสมอร์ส และนาฬิกาที่วนรอบ"
+    mdxSectionId: history-fsm-time
+    sourceRefs:
+      - "Mealy, G. H. (1955). A Method for Synthesizing Sequential Circuits. Bell System Technical Journal 34(5)."
+      - "Moore, E. F. (1956). Gedanken-experiments on Sequential Machines. Automata Studies, Annals of Mathematics Studies 34."
+      - "ITU-R M.1677-1 (2009). International Morse code."
+      - "Espressif Systems. Arduino-ESP32 Core 3.x: millis() returns unsigned long, delay() calls FreeRTOS vTaskDelay."
+      - "docs/integration/sensor-network-hardware-map.md: LAB 6 lab6_delay vs lab6_timer vs lab6_sos, GPIO 2 LED + 220 Ω, GPIO 4 INPUT_PULLUP."
+  lexicon:
+    - control-flow
+    - iteration
+    - blocking
+    - non-blocking
+    - state-machine
+    - watchdog
+  mentalModel:
+    visualizerKind: fsm-timeline
+    mdxSectionId: mental-model-fsm-timeline
+  guidedLab:
+    starterCodePath: starter.ino
+    unlockCardIds:
+      - CARD-FLOW-MILLIS-GUARD
+      - CARD-FSM-SOS
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        delay() เหมือนพ่อครัวที่ยืนจ้องหม้อต้มจนครบเวลาโดยไม่ทำอะไรอื่น ส่วน millis() เหมือนพ่อครัวที่จดเวลานัดไว้แล้วเหลือบดู
+        นาฬิกาทุกครั้งที่เดินผ่าน ระหว่างนั้นก็หั่นผัก รับออเดอร์ และรับโทรศัพท์ได้ครบทุกงาน
+      tier2PinpointTh: >-
+        ชี้ไปที่บรรทัด delay() ทั้งสองบรรทัดก่อน ระหว่างที่ CPU ยืนอยู่บนบรรทัดนั้น มีบรรทัดไหนได้อ่านปุ่มบ้าง? แทนที่จะยืนรอ
+        ให้จดเวลานัดของก้าวถัดไปไว้ในตัวแปรชนิดเดียวกับที่ millis() คืน แล้วทุกรอบของ loop() ถามแค่ว่าถึงนัดหรือยัง
+        หัวข้อ 4 ของภาพจำบอกว่าการถามแบบไหนรอดจุดวนรอบ และหัวข้อ 6 บอกว่านัดถัดไปควรนับต่อจากอะไร
+      tier3MinimalSnippetTh: |-
+        if ((long)(millis() - nextAt) >= 0) {   // ถึงนัดหรือยัง
+          nextAt += SOS_PATTERN[stepIndex];     // นัดถัดไปนับจากนัดเดิม
+          stepIndex = (stepIndex + 1) % PATTERN_LENGTH;
+        }
+    benchTier: 1
+    diagramPath: ../../circuits/tier1-led-btn.diagram.json
+    requiredPins:
+      - 23
+      - 2
+      - 4
+    deterministicChecks:
+      - id: sos-letter-s-with-button-tick-10-loops-150-btn1-tap-1000-1300
+        descriptionTh: >-
+          loop() 150 รอบ รอบละ 10 ms เสมือน (1.5 วินาที) ตัว S ต้องเล่นครบตามเวลา 0, 200, 400, 600, 800, 1000 ms และการกดปุ่ม
+          สั้น ๆ ช่วง 1000 ถึง 1300 ms ต้องถูกจับได้ทั้งจังหวะกด (BTN DOWN) และปล่อย (BTN UP) ขณะที่ SOS ยังเดินต่อ
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "t=0 step=0 ON"
+          - "t=200 step=1 OFF"
+          - "t=400 step=2 ON"
+          - "t=600 step=3 OFF"
+          - "t=800 step=4 ON"
+          - "t=1000 step=5 OFF"
+          - "BTN DOWN t=1000"
+          - "BTN UP t=1300"
+        expectedPinStates:
+          "23": LOW
+          "2": LOW
+          "4": INPUT_PULLUP
+      - id: sos-full-word-returns-to-step-0-tick-50-loops-137
+        descriptionTh: >-
+          loop() 137 รอบ รอบละ 50 ms (6.8 วินาที) ต้องเล่น SOS ครบ 18 ช่องตามตาราง แล้ววนกลับไปช่อง 0 ที่ 6800 ms พอดี
+          หลังเว้นระหว่างคำ 1400 ms
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "t=0 step=0 ON"
+          - "t=200 step=1 OFF"
+          - "t=400 step=2 ON"
+          - "t=600 step=3 OFF"
+          - "t=800 step=4 ON"
+          - "t=1000 step=5 OFF"
+          - "t=1600 step=6 ON"
+          - "t=2200 step=7 OFF"
+          - "t=2400 step=8 ON"
+          - "t=3000 step=9 OFF"
+          - "t=3200 step=10 ON"
+          - "t=3800 step=11 OFF"
+          - "t=4400 step=12 ON"
+          - "t=4600 step=13 OFF"
+          - "t=4800 step=14 ON"
+          - "t=5000 step=15 OFF"
+          - "t=5200 step=16 ON"
+          - "t=5400 step=17 OFF"
+          - "t=6800 step=0 ON"
+        expectedPinStates:
+          "23": HIGH
+          "2": LOW
+          "4": INPUT_PULLUP
+      - id: millis-rollover-stays-on-beat-wrap-300-tick-10-loops-61
+        descriptionTh: >-
+          เริ่มก่อน millis() วนรอบ 300 ms นัดถัดไปวนรอบเป็น 100 ขณะที่ millis() ยังใกล้ 2³² เงื่อนไข (long)(now - nextAt) >= 0
+          ต้องรอให้ถึง 100 จริงก่อน ถ้าใช้ now >= nextAt จะยิงรัวทุก 10 ms ทันทีและไม่ผ่านเคสนี้
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "t=4294966996 step=0 ON"
+          - "t=4294967196 step=1 OFF"
+          - "t=100 step=2 ON"
+          - "t=300 step=3 OFF"
+        expectedPinStates:
+          "23": LOW
+          "2": LOW
+          "4": INPUT_PULLUP
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่าในเคสที่กดปุ่มช่วง 1000 ถึง 1300 ms ทำไมเวอร์ชัน delay(2000) พลาดการกดทั้งครั้ง แต่เวอร์ชัน
+      State Machine จับได้ทั้งจังหวะกดและปล่อย โดยวาดเส้นเวลา (Timeline) ของ loop() ทั้งสองเวอร์ชันประกอบ
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมต้องเลื่อนนัดด้วย nextAt += SOS_PATTERN[stepIndex] แทน nextAt = now + SOS_PATTERN[stepIndex]? ถ้าแต่ละรอบ loop()
+        ช้าไปไม่กี่มิลลิวินาที สองแบบนี้ให้ผลสะสมหลังผ่านไปหลายชั่วโมงต่างกันอย่างไร
+      edgeCaseProbeTh: >-
+        อธิบายด้วยตัวเลขจริงจากเคส millis-rollover ว่าทำไม (long)(now - nextAt) >= 0 ยังถูกต้องตอน millis() วนรอบที่ 2³²
+        แต่ now >= nextAt ยิงรัวทุกรอบ แล้วบอกขีดจำกัดของสูตรนี้ (นัดห่างจากปัจจุบันได้มากสุดเท่าไร) และเหตุที่ GPIO 2
+        ได้คำเตือน Strapping Pin
+      memoryTraceProbeTh: >-
+        ถ้า millis() เริ่มที่ 4294966996 จงเขียนค่า now, nextAt และ (long)(now - nextAt) ในรอบที่เวลาเสมือน 0, 200, 210
+        และ 400 ms พร้อมบอกว่ารอบไหนสั่งเปลี่ยนสถานะของ LED1
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
