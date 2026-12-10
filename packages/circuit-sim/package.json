@@ -1,0 +1,31 @@
+{
+  "name": "@cp/circuit-sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./react": "./src/elements/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p . && tsc -p tsconfig.react.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cp/curriculum-schema": "workspace:*",
+    "@cp/design-tokens": "workspace:*",
+    "@wokwi/elements": "1.9.2"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

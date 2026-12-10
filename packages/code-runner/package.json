@@ -1,0 +1,23 @@
+{
+  "name": "@cp/code-runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./worker": "./src/worker/runner.worker.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@cp/curriculum-schema": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "rolldown": "1.4.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

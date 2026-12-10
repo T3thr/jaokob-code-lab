@@ -31,4 +31,5 @@ export const TrackManifestSchema = z.discriminatedUnion("workbenchMode", [
 ]);
 
 export type WorkbenchMode = z.infer<typeof WorkbenchModeSchema>;
+export type ExecutionProfile = z.infer<typeof ExecutionProfileSchema>;
 export type TrackManifest = z.infer<typeof TrackManifestSchema>;

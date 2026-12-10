@@ -1,19 +1,31 @@
 ---
 title: "CHANGELOG"
-timestamp: "2026-12-10T01:43:48+07:00"
+timestamp: "2026-12-10T12:08:49+07:00"
 created_at: "2026-12-04T03:40:27+07:00"
-updated_at: "2026-12-10T01:43:48+07:00"
-version: "0.4.0-wave1-foundation"
+updated_at: "2026-12-10T12:08:49+07:00"
+version: "0.5.0-wave2-engines"
 status: "active"
 owner: "main-director"
 assembly_source: "docs/changelog/YYYY-MM/"
 generator: "tools/docs/assemble-changelog.mjs"
-source_sha256: "0da17a23c68409b6ac48b2eb1253c2e1fcefe05cff9423ed38ee93a68fc04bae"
+source_sha256: "86bea1714a71bd0da90e4caf817df6404728ea6c938f34051248fa4ddf498fc8"
 ---
 
 # Changelog
 
 บันทึกการเปลี่ยนแปลงระดับ Release / Milestone ของคลัง `computer-programming/` ประกอบอัตโนมัติด้วย `pnpm docs:sync` จาก Change Record ใน `docs/changelog/YYYY-MM/` (เรียงใหม่ → เก่าตาม `timestamp`, โซนเวลา `+07:00`) ห้ามแก้ไฟล์นี้ด้วยมือ ให้เพิ่ม Change Record ฉบับใหม่ตาม `docs/changelog/README.md` แทน (บันทึกฉบับเต็มเป็นเอกสารส่วนตัวใน `.gitignore` จึงแสดงเป็นพาธ ไม่ใช่ลิงก์)
+
+## [0.5.0-wave2-engines] - 2026-12-10T12:08:49+07:00 (Wave 2: Tier A C/C++ Code Runner (Web Worker) & Virtual ESP32 Bench Tier 1 (HAL, DC Solver, Safety Guards, Wokwi Export, React 19 Breadboard))
+
+- **Record ID:** `CR-20261210-0305`
+- **Phase:** Phase 1 / Wave 2 (Batch 1.3–1.4 · Standard Track)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-10-0305-wave-2-runner-and-circuit-engines.md`
+
+ปิด Wave 2: @cp/code-runner เป็นตัวแกะรอย C/C++ แบบ Deterministic (Preprocessor → Lexer → Recursive-Descent Parser → Step Interpreter) รองรับทั้ง standard-c (printf/scanf + คิว stdin ที่เก็บอักขระขึ้นบรรทัดใหม่ไว้จริง) และ arduino-esp32 (setup/loop บนนาฬิกาเสมือน) ขนาด worker bundle 18.1 KB gzipped พร้อม WorkerRunnerClient ที่ตัดลูปอนันต์ด้วย worker.terminate() ส่วน @cp/circuit-sim ได้ HAL 38 ขา, DC Nodal Solver (5.91 mA / 3.94 mA), Safety Guard 9 แบบ, ตัวส่งออก diagram.json ที่ตรงกับ LAB01 และ Breadboard บน React 19 + @wokwi/elements 1.9.2 ที่แยกอยู่ใน subpath /react โดย root ไม่แตะ React/DOM เลย ผ่าน Vitest 148 เคสใหม่ หลังแก้ตามผลตรวจ Codex (8 P1 + 7 P2 + 2 lean) ครบทุกข้อพร้อมเทสต์กันถดถอยที่พิสูจน์ red-green แล้ว
+
+---
 
 ## [0.4.0-wave1-foundation] - 2026-12-10T01:43:48+07:00 (Wave 1: Monorepo Harness, Design Tokens (WCAG) & Curriculum Schema (Zod 4 + JSON Schema 2020-12))
 

@@ -93,6 +93,7 @@ export const VisualizerKindSchema = z.enum([
 ]);
 
 export const PinStateSchema = z.enum(["HIGH", "LOW", "PWM", "INPUT_PULLUP"]);
+export type PinState = z.infer<typeof PinStateSchema>;
 const GpioSchema = z.int().min(0).max(39);
 
 // shortcut: checks live inline in lesson.yaml (REPO_ARCHITECTURE §4.2), give tests.json its own schema if Batch 1.6 splits them out

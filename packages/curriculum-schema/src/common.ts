@@ -25,6 +25,7 @@ export const RelativePathSchema = z
 
 /** E1 real board, E2 real software/cloud, E3 simulated, E4 untested. */
 export const EvidenceTierSchema = z.enum(["E1", "E2", "E3", "E4"]);
+export type EvidenceTier = z.infer<typeof EvidenceTierSchema>;
 
 export const StageNumberSchema = z.int().min(0).max(8);
 
