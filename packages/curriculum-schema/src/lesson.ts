@@ -96,7 +96,7 @@ export const PinStateSchema = z.enum(["HIGH", "LOW", "PWM", "INPUT_PULLUP"]);
 export type PinState = z.infer<typeof PinStateSchema>;
 const GpioSchema = z.int().min(0).max(39);
 
-// shortcut: checks live inline in lesson.yaml (REPO_ARCHITECTURE §4.2), give tests.json its own schema if Batch 1.6 splits them out
+// Checks live inline in lesson.yaml as the single source of truth (REPO_ARCHITECTURE §4.2); DR-W3-003 settled this, so there is no separate tests.json.
 const checkBase = {
   id: KebabSlugSchema,
   descriptionTh: NonEmptyTextSchema,

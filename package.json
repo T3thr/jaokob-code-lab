@@ -9,9 +9,9 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
-    "typecheck": "turbo run typecheck",
+    "typecheck": "turbo run typecheck && tsc -p tsconfig.e2e.json",
     "test": "turbo run test",
-    "test:e2e": "echo 'shortcut: no Playwright suite before Batch 1.8, replace with playwright test when tests/e2e lands'",
+    "test:e2e": "playwright test",
     "verify:docs": "node tools/verify/verify-docs.mjs",
     "verify:schema": "node tools/verify/verify-schema.mjs",
     "verify:design": "node tools/docs/generate-tokens.mjs --check && biome lint .",
@@ -22,6 +22,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
+    "@playwright/test": "1.65.2",
+    "@types/node": "^22.20.7",
     "turbo": "^2.11.13",
     "typescript": "^7.0.2"
   }

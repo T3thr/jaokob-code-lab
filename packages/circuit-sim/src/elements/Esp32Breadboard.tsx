@@ -292,7 +292,7 @@ export function Esp32Breadboard({
         <span style={styles.chip}>E3 · ผลจากการจำลอง</span>
         <span style={styles.meta}>millis() = {bench.snapshot.millis}</span>
         <button type="button" onClick={download} style={{ ...styles.control, marginLeft: "auto" }}>
-          ส่งออก diagram.json
+          ส่งออก diagram.json (Bench Tier 1)
         </button>
       </header>
 

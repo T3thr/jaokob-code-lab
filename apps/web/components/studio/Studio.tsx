@@ -1,0 +1,605 @@
+"use client";
+
+import type { RunResult } from "@cp/code-runner";
+import { simulateBench } from "@cp/circuit-sim";
+import type { LexiconEntry } from "@cp/curriculum-schema";
+import { type MascotEvent, type MascotState, transition } from "@cp/mascot-jaokob";
+import { JaoKobTutorDock, type TutorChatMessage } from "@cp/mascot-jaokob/react";
+import { MenuIcon } from "lucide-react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { Dialog } from "@/components/Dialog";
+import { MASTERY_TIERS, type MasteryTier as Tier } from "@/components/tiers";
+import { TopBar } from "@/components/TopBar";
+import type { CheckOutcome } from "@/lib/checks";
+import { type LessonProgress, learnerStore } from "@/lib/db";
+import { readSse } from "@/lib/sse";
+import { type DefenseGradeView, DefensePanel } from "./DefensePanel";
+import { LessonNav, type NavLesson, type TrackLink } from "./LessonNav";
+import { LexiconTerm } from "./LexiconTerm";
+import type { ClientLesson } from "./types";
+import { WarmupContext, WarmupPanel } from "./Warmup";
+import { Workbench } from "./Workbench";
+
+export interface StudioProps {
+  lang: string;
+  trackId: string;
+  moduleId: string;
+  trackTitleTh: string;
+  lesson: ClientLesson;
+  starterCode: string;
+  lexicon: LexiconEntry[];
+  unlockCards: { id: string; titleTh: string }[];
+  trackLessons: NavLesson[];
+  tracks: TrackLink[];
+  cardsTotal: number;
+  /** The lesson body places the warm-up under its #primm-predict heading; false keeps it after the body. */
+  warmupInBody: boolean;
+  /** The compiled lesson.mdx, rendered on the server. */
+  children: ReactNode;
+}
+
+interface TutorMeta {
+  mascot_state: MascotState;
+  referenced_pins: number[];
+  interaction_id: string | null;
+  unlocked_hint_tier: 0 | 1 | 2 | 3;
+}
+
+/** What the learner's turn says when a hint button is pressed (labels match the dock's ladder). */
+const HINT_ASK: Record<1 | 2 | 3, string> = {
+  1: "ขอคำใบ้ขั้นที่ 1: แนวคิด",
+  2: "ขอคำใบ้ขั้นที่ 2: ชี้จุด",
+  3: "ขอคำใบ้ขั้นที่ 3: โครงย่อย",
+};
+
+
+const DESKTOP = "(min-width: 1280px)";
+/** Chat transcripts per lesson for this tab, so returning to a lesson brings its conversation back. */
+const transcripts = new Map<string, TutorChatMessage[]>();
+let turnSeq = 0;
+const turnId = () => `turn-${++turnSeq}`;
+// Read once after hydration: the desktop right pane starts open, smaller screens keep the pill.
+const subscribeNever = () => () => {};
+const desktopAtLoad = () => window.matchMedia(DESKTOP).matches;
+
+/** Danger alerts the bench raises for a run (5 V, SPI flash, missing resistor...), by GPIO. */
+function hazardPins(result: RunResult): number[] {
+  const pins = simulateBench(result.pinCommands)
+    .alerts.filter((alert) => alert.severity === "danger" && alert.gpio !== null)
+    .map((alert) => alert.gpio as number);
+  return [...new Set(pins)];
+}
+
+export function Studio(props: StudioProps) {
+  const { lang, trackId, moduleId, lesson } = props;
+  const lessonKey = `${lang}/${trackId}/${moduleId}`;
+  const circuit = lesson.workbenchMode === "code-and-circuit";
+
+  const [tier, setTier] = useState<Tier>(1);
+  const [progress, setProgress] = useState<LessonProgress[]>([]);
+  const [cardsUnlocked, setCardsUnlocked] = useState(0);
+  const [storage, setStorage] = useState<"indexeddb" | "memory">("indexeddb");
+  const [mascot, setMascot] = useState<MascotState>("idle");
+  const [reply, setReply] = useState("");
+  const [messages, setMessages] = useState<TutorChatMessage[]>(() => transcripts.get(lessonKey) ?? []);
+  const [alertPins, setAlertPins] = useState<number[]>([]);
+  const [hintTier, setHintTier] = useState<0 | 1 | 2 | 3>(0);
+  const [defenseOpen, setDefenseOpen] = useState(false);
+  const [focusPin, setFocusPin] = useState<{ gpio: number; nonce: number } | null>(null);
+  const [navOpen, setNavOpen] = useState(false);
+  const [split, setSplit] = useState(50);
+  const code = useRef(props.starterCode);
+  const lastRun = useRef<RunResult | null>(null);
+  const errorStreak = useRef(0);
+  const interaction = useRef<string | undefined>(undefined);
+  const draftTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The defense explanation the 400 ms debounce has not written yet. */
+  const pendingDefense = useRef<string | null>(null);
+  const desktop = useSyncExternalStore(subscribeNever, desktopAtLoad, () => false);
+
+  const dispatch = (event: MascotEvent) => setMascot((state) => transition(state, event));
+
+  useEffect(() => {
+    transcripts.set(lessonKey, messages);
+  }, [lessonKey, messages]);
+
+  const append = (...turns: TutorChatMessage[]) => setMessages((list) => [...list, ...turns]);
+  const patch = (id: string, change: Partial<TutorChatMessage>) =>
+    setMessages((list) => list.map((m) => (m.id === id ? { ...m, ...change } : m)));
+  const drop = (...ids: string[]) => setMessages((list) => list.filter((m) => !ids.includes(m.id)));
+
+  /** A finished JaoKob line: shown in the thread and read out once by the dock's live region. */
+  function say(text: string, state?: MascotState) {
+    append({ id: turnId(), role: "jaokob", text, state });
+    setReply(text);
+  }
+  const current = progress.find((row) => row.key === lessonKey);
+
+  const refresh = useCallback(async () => {
+    const store = learnerStore();
+    const [rows, cards] = await Promise.all([store.lessons(), store.cards()]);
+    setProgress(rows);
+    setCardsUnlocked(cards.length);
+    setStorage(store.status());
+    return rows;
+  }, []);
+
+  // Target tier: ?tier= from the home page wins once, else the ledger, else Tier 1.
+  useEffect(() => {
+    void refresh().then((rows) => {
+      const fromQuery = Number(new URLSearchParams(window.location.search).get("tier"));
+      const saved = rows.find((row) => row.key === lessonKey)?.targetTier;
+      const next = ([1, 2, 3] as const).find((t) => t === fromQuery) ?? saved ?? 1;
+      setTier(next);
+      if (next !== saved) void learnerStore().updateLesson(lessonKey, { targetTier: next });
+    });
+  }, [lessonKey, refresh]);
+
+  /** Writes a pending defense draft under this render's lesson, now: on the timer, a lesson switch or pagehide. */
+  function flushDefense() {
+    clearTimeout(draftTimer.current);
+    const text = pendingDefense.current;
+    if (text === null) return;
+    pendingDefense.current = null;
+    void learnerStore().updateLesson(lessonKey, { defenseDraft: text });
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: flushDefense reads refs; it must bind the lesson being left
+  useEffect(() => {
+    window.addEventListener("pagehide", flushDefense);
+    return () => {
+      window.removeEventListener("pagehide", flushDefense);
+      flushDefense();
+    };
+  }, [lessonKey]);
+
+  const update = async (patch: Omit<LessonProgress, "key">) => {
+    await learnerStore().updateLesson(lessonKey, patch);
+    await refresh();
+  };
+
+  function chooseTier(next: Tier) {
+    setTier(next);
+    void update({ targetTier: next });
+  }
+
+  function onResult(result: RunResult) {
+    lastRun.current = result;
+    errorStreak.current = result.diagnostics.some((d) => d.severity === "error")
+      ? errorStreak.current + 1
+      : 0;
+    if (!circuit) return;
+    const pins = hazardPins(result);
+    if (pins.length) {
+      setAlertPins(pins);
+      dispatch({ type: "HAZARD" });
+    } else if (mascot === "circuit-alert") {
+      setAlertPins([]);
+      dispatch({ type: "HAZARD_CLEARED" });
+    }
+  }
+
+  async function onChecked(outcomes: CheckOutcome[]) {
+    if (!outcomes.length || !outcomes.every((o) => o.passed)) return;
+    const unlocked = await learnerStore().unlockCards(lesson.layers.guidedLab.unlockCardIds);
+    await update({ checksPassedAt: Date.now() });
+    const names = props.unlockCards.filter((c) => unlocked.includes(c.id)).map((c) => c.titleTh);
+    dispatch({ type: "TUTOR_REPLY", state: "celebrating" });
+    say(
+      `ผ่านชุดตรวจครบทั้ง ${outcomes.length} กรณีบนเครื่องจำลองแล้ว${names.length ? ` การ์ด ${names.join(" และ ")} เข้าคลังของเธอด้วย` : ""} ทีนี้ลองอธิบายให้กบฟังว่าทำไมโค้ดนี้ถึงทำงาน ถ้าอธิบายได้ครบก็จะได้ตรา Professor Defense`,
+      "celebrating",
+    );
+  }
+
+  /**
+   * One tutor turn over SSE: `shown` (the learner's line) and an empty JaoKob turn go into the
+   * thread at once, then meta, delta and done stream into that turn. Throws, after removing the
+   * unanswered JaoKob turn, so the caller can keep the draft or explain the failure.
+   */
+  async function ask(message: string, requestedTier: number, shown: TutorChatMessage, hint?: number) {
+    const answer = turnId();
+    append(shown, { id: answer, role: "jaokob", text: "", tier: hint });
+    dispatch({ type: "REQUEST_SENT" });
+    try {
+      await stream(message, requestedTier, answer);
+    } catch (error) {
+      drop(answer);
+      dispatch({ type: "SETTLE" });
+      throw error;
+    }
+  }
+
+  async function stream(message: string, requestedTier: number, answer: string) {
+    const run = lastRun.current;
+    const response = await fetch("/api/ai/tutor", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        lang,
+        track: trackId,
+        lesson: moduleId,
+        message,
+        hintTier: requestedTier,
+        activeCode: code.current,
+        diagnostics: (run?.diagnostics ?? [])
+          .slice(0, 50)
+          .map((d) => `${d.line}:${d.column}: ${d.severity}: ${d.message}`.slice(0, 500)),
+        compileErrorStreak: errorStreak.current,
+        pinStates: (run?.pinTelemetry ?? []).map((p) => ({
+          gpio: p.pin,
+          mode: p.mode,
+          level: p.level,
+          voltage: p.level === "HIGH" && p.mode === "OUTPUT" ? 3.3 : 0,
+        })),
+        previousInteractionId: interaction.current,
+      }),
+    });
+    if (!response.ok || !response.body) throw new Error(`tutor ${response.status}`);
+    let text = "";
+    for await (const { event, data } of readSse(response.body)) {
+      if (event === "meta") {
+        const meta = data as TutorMeta;
+        setHintTier(meta.unlocked_hint_tier);
+        interaction.current = meta.interaction_id ?? undefined;
+        setAlertPins(meta.referenced_pins);
+        dispatch(
+          meta.mascot_state === "circuit-alert"
+            ? { type: "HAZARD" }
+            : { type: "TUTOR_REPLY", state: meta.mascot_state },
+        );
+        patch(answer, { state: meta.mascot_state });
+      } else if (event === "delta") {
+        text += (data as { text: string }).text;
+        patch(answer, { text });
+      } else if (event === "done") {
+        text += `\n\n${(data as { follow_up_question_th: string }).follow_up_question_th}`;
+        patch(answer, { text });
+      }
+    }
+    if (!text) throw new Error("tutor: empty reply");
+    // Announced once, whole, after the stream: a live region re-reading every delta is noise.
+    setReply(text);
+  }
+
+  async function gradeDefense(explanation: string): Promise<DefenseGradeView | { unavailable: string }> {
+    const response = await fetch("/api/ai/defense", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ lang, track: trackId, lesson: moduleId, explanation }),
+    });
+    const body = (await response.json()) as
+      | { available: true; grade: DefenseGradeView }
+      | { available: false; reason: string };
+    if (response.status === 503 && !body.available) {
+      say("ตอนนี้กบยังให้คะแนนไม่ได้ คำอธิบายของเธอยังอยู่ครบในแผงสอบ ไว้ค่อยส่งใหม่อีกทีนะ");
+      return { unavailable: body.reason };
+    }
+    if (!response.ok || !body.available) throw new Error(`defense ${response.status}`);
+    const { grade } = body;
+    if (grade.passed) {
+      await update({ defenseSealedAt: Date.now() });
+      dispatch({ type: "TUTOR_REPLY", state: "celebrating" });
+      say(`ได้ ${grade.total}/10 ผ่าน Professor Defense แล้ว รับตราประทับของด่านนี้ไปได้เลย`, "celebrating");
+    } else {
+      say(
+        grade.needsProbe
+          ? lesson.layers.professorDefense.probeQuestions.edgeCaseProbeTh
+          : `ได้ ${grade.total}/10 ยังไม่ถึงเกณฑ์ ลองเล่ากลไกให้ละเอียดขึ้นและพูดถึงกรณีขอบด้วย แล้วส่งมาใหม่ได้เลย`,
+        "professor-mode",
+      );
+    }
+    return grade;
+  }
+
+  function startDefense() {
+    dispatch({ type: "START_DEFENSE" });
+    setDefenseOpen(true);
+    say(lesson.layers.professorDefense.challengePromptTh, "professor-mode");
+  }
+
+  function endDefense() {
+    dispatch({ type: "END_DEFENSE" });
+    setDefenseOpen(false);
+  }
+
+  function onSplitKey(event: KeyboardEvent<HTMLDivElement>) {
+    const step = event.key === "ArrowLeft" ? -4 : event.key === "ArrowRight" ? 4 : 0;
+    if (!step && event.key !== "Home" && event.key !== "End") return;
+    event.preventDefault();
+    setSplit((value) =>
+      event.key === "Home" ? 30 : event.key === "End" ? 70 : Math.min(70, Math.max(30, value + step)),
+    );
+  }
+
+  function onSplitDrag(event: PointerEvent<HTMLDivElement>) {
+    const row = event.currentTarget.parentElement;
+    if (!row) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const move = (e: globalThis.PointerEvent) => {
+      const rect = row.getBoundingClientRect();
+      setSplit(Math.min(70, Math.max(30, ((e.clientX - rect.left) / rect.width) * 100)));
+    };
+    const stop = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", stop);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", stop);
+  }
+
+  const passed = new Set(
+    progress
+      .filter((row) => row.checksPassedAt && row.key.startsWith(`${lang}/${trackId}/`))
+      .map((row) => row.key.split("/")[2] ?? ""),
+  );
+  const nav = {
+    lang,
+    trackId,
+    moduleId,
+    tracks: props.tracks,
+    lessons: props.trackLessons,
+    passed,
+    ledger: {
+      cardsUnlocked,
+      cardsTotal: props.cardsTotal,
+      seals: progress.filter((row) => row.defenseSealedAt).length,
+    },
+  };
+  const tierInfo = lesson.masteryTiers[`tier${tier}`];
+  const layers = lesson.layers;
+  // From xl up the lexicon lives in the sidebar index, so layer 2 links there instead.
+  const layerLinks = [
+    { n: 1, href: `#${layers.history.mdxSectionId}`, label: "ที่มา" },
+    { n: 2, href: "#lexicon", label: "ศัพท์และเสียงอ่าน", only: "xl:hidden" },
+    { n: 2, href: "#lexicon-index", label: "ศัพท์และเสียงอ่าน", only: "max-xl:hidden" },
+    { n: 3, href: `#${layers.mentalModel.mdxSectionId}`, label: "ภาพจำในหัว" },
+    { n: 4, href: "#workbench", label: "ลงมือเขียน" },
+    { n: 5, href: "#professor-defense", label: "อธิบายกลับ" },
+  ];
+  // Predict and Parsons follow the lesson's own history and mental model (syllabus §4.1).
+  const warmup = (
+    <WarmupPanel
+      warmup={lesson.primmWarmup}
+      seed={lesson.id}
+      done={{ predict: current?.predictDone === true, parsons: current?.parsonsDone === true }}
+      onPredictDone={() => void update({ predictDone: true })}
+      onParsonsDone={() => void update({ parsonsDone: true })}
+    />
+  );
+  // Lesson titles are authored as "Stage N: …"; the meta line already names the stage.
+  const bare = (title: string) => title.replace(/^Stage \d+:\s*/, "");
+
+
+  return (
+    <div className="min-h-dvh xl:grid xl:h-dvh xl:grid-cols-[252px_minmax(0,1fr)_auto] xl:grid-rows-[56px_minmax(0,1fr)] xl:overflow-clip [&>.jk-dock]:xl:col-start-3 [&>.jk-dock]:xl:row-span-2 [&>.jk-dock]:xl:row-start-1">
+      <div className="xl:col-span-2 xl:col-start-1 xl:row-start-1">
+        <TopBar
+          start={
+            <button
+              type="button"
+              onClick={() => setNavOpen(true)}
+              aria-haspopup="dialog"
+              aria-label="เปิดสารบัญบทเรียน"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-[8px] text-ink-secondary transition-colors duration-150 hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent xl:hidden"
+            >
+              <MenuIcon size={18} strokeWidth={1.5} aria-hidden />
+            </button>
+          }
+        />
+      </div>
+
+      <aside className="relative hidden overflow-y-auto border-r border-hairline bg-deepest xl:col-start-1 xl:row-start-2 xl:block">
+        <LessonNav {...nav} lexicon={props.lexicon} />
+      </aside>
+
+      <Dialog open={navOpen} onClose={() => setNavOpen(false)} variant="navigation" title="สารบัญบทเรียน">
+        <LessonNav {...nav} />
+      </Dialog>
+
+      <main
+        className="min-w-0 md:grid md:grid-cols-[minmax(0,48fr)_minmax(0,52fr)] xl:col-start-2 xl:row-start-2 xl:flex xl:overflow-clip"
+        style={{ "--split": `${split}%` } as CSSProperties}
+      >
+        <article className="@container relative min-w-0 px-4 py-6 md:px-6 xl:w-(--split) xl:shrink-0 xl:overflow-y-auto">
+          <header className="grid gap-3">
+            <p className="flex flex-wrap items-center gap-2 font-mono text-xs text-ink-muted">
+              <span>Stage {lesson.stageNumber}</span>
+              <span aria-hidden="true">·</span>
+              <span>{props.trackTitleTh}</span>
+            </p>
+            <h1 className="text-2xl leading-[1.3] font-semibold md:text-3xl">{bare(lesson.titleTh)}</h1>
+            <p className="text-sm text-ink-secondary">{bare(lesson.titleEn)}</p>
+            <nav aria-label="ชั้นของบทเรียน" className="-mx-2 flex flex-wrap gap-x-1">
+              {layerLinks.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className={`inline-flex min-h-11 items-center gap-2 rounded-[8px] px-2 text-sm text-ink-secondary transition-colors duration-150 hover:bg-raised hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-accent md:min-h-9 ${link.only ?? ""}`}
+                >
+                  <span className="font-mono text-xs text-ink-muted tabular-nums">{link.n}</span>
+                  {link.label}
+                </a>
+              ))}
+            </nav>
+          </header>
+
+          <section aria-labelledby="tier-title" className="mt-8 grid gap-4 border-t border-hairline pt-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 id="tier-title" className="text-base font-medium">
+                เป้าหมายของคุณในบทนี้
+              </h2>
+              <fieldset className="grid grid-cols-3 gap-1 rounded-[12px] border border-hairline bg-surface p-1">
+                <legend className="sr-only">ระดับเป้าหมาย</legend>
+                {MASTERY_TIERS.map((t) => (
+                  <label
+                    key={t.tier}
+                    className="flex min-h-11 cursor-pointer items-center justify-center rounded-[8px] px-3 text-sm font-medium text-ink-secondary transition-colors duration-150 hover:text-ink-primary has-[:checked]:bg-raised has-[:checked]:text-ink-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent md:min-h-9"
+                  >
+                    <input
+                      type="radio"
+                      name={`tier-${lessonKey}`}
+                      value={t.tier}
+                      checked={tier === t.tier}
+                      onChange={() => chooseTier(t.tier)}
+                      className="sr-only"
+                    />
+                    {t.label}
+                  </label>
+                ))}
+              </fieldset>
+            </div>
+            <dl className="grid gap-3 text-sm leading-6">
+              <div className="grid gap-1">
+                <dt className="text-xs text-ink-muted">สิ่งที่จะทำได้</dt>
+                <dd>{tierInfo.objectiveTh}</dd>
+              </div>
+              <div className="grid gap-1">
+                <dt className="text-xs text-ink-muted">ผ่านเมื่อ</dt>
+                <dd className="text-ink-secondary">{tierInfo.passCriteriaTh}</dd>
+              </div>
+            </dl>
+            {tier === 3 && (
+              <ul className="grid gap-3 border-t border-hairline pt-4 text-sm leading-6" aria-label="สะพานข้ามภาษา">
+                {lesson.crossLanguageLinks.map((link) => (
+                  <li key={`${link.languageId}-${link.idiom}`}>
+                    <span className="font-mono text-xs text-ink-muted">{link.languageId}</span>{" "}
+                    <code className="font-mono">{link.idiom}</code>
+                    <span className="block text-ink-secondary">{link.contrastTh}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section id="lexicon" aria-labelledby="lexicon-title" className="mt-8 grid gap-3 border-t border-hairline pt-6 xl:hidden">
+            <h2 id="lexicon-title" className="text-base font-medium">
+              ศัพท์และเสียงอ่าน
+            </h2>
+            <ul className="flex flex-wrap gap-1">
+              {props.lexicon.map((entry) => (
+                <li key={entry.id}>
+                  <LexiconTerm entry={entry} />
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <WarmupContext value={warmup}>
+            <div className="prose mt-8 max-w-none min-w-0">{props.children}</div>
+          </WarmupContext>
+          {!props.warmupInBody && <div className="mt-8 border-t border-hairline pt-6">{warmup}</div>}
+
+          <section id="professor-defense-cta" aria-labelledby="defense-cta" className="mt-12 grid gap-3 border-t border-hairline pt-6">
+            <p className="font-mono text-xs text-ink-muted">ชั้นที่ 5 · Professor Defense</p>
+            <h2 id="defense-cta" className="text-lg font-medium">
+              อธิบายให้เจ้ากบฟังด้วยคำของคุณเอง
+            </h2>
+            <p className="text-sm leading-6 text-ink-secondary">{layers.professorDefense.challengePromptTh}</p>
+            <button
+              type="button"
+              onClick={startDefense}
+              disabled={defenseOpen}
+              className="inline-flex min-h-11 items-center justify-self-start rounded-[8px] border border-hairline-strong bg-raised px-3 text-sm font-medium transition-colors duration-150 hover:border-accent focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 md:min-h-10"
+            >
+              {current?.defenseSealedAt ? "สอบอีกครั้ง" : "เริ่มสอบอธิบายกลับ"}
+            </button>
+          </section>
+        </article>
+
+        {/* biome-ignore lint/a11y/useSemanticElements: the APG window splitter is a focusable role="separator"; <hr> cannot take focus */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="ปรับสัดส่วนบทเรียนกับโต๊ะทดลอง"
+          aria-valuemin={30}
+          aria-valuemax={70}
+          aria-valuenow={Math.round(split)}
+          tabIndex={0}
+          onKeyDown={onSplitKey}
+          onPointerDown={onSplitDrag}
+          className="hidden w-2 shrink-0 cursor-col-resize border-x border-hairline bg-deepest transition-colors duration-150 hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent xl:block"
+        />
+
+        <div className="min-w-0 border-t border-hairline bg-surface px-4 pt-6 pb-24 md:sticky md:top-0 md:h-dvh md:overflow-y-auto md:border-t-0 md:border-l md:px-6 xl:relative xl:h-auto xl:flex-1 xl:border-l-0 xl:pb-6">
+          <div className="grid grid-cols-1 gap-8">
+            {storage === "memory" && (
+              <p role="status" className="rounded-[8px] bg-raised px-3 py-2 text-sm leading-6 text-warn">
+                เบราว์เซอร์นี้ไม่ให้บันทึกลงเครื่อง (IndexedDB ถูกปิด) งานในหน้านี้จะหายเมื่อปิดแท็บ
+              </p>
+            )}
+            {defenseOpen && (
+              <DefensePanel
+                defense={layers.professorDefense}
+                initialDraft={current?.defenseDraft ?? ""}
+                onDraft={(text) => {
+                  pendingDefense.current = text;
+                  clearTimeout(draftTimer.current);
+                  draftTimer.current = setTimeout(flushDefense, 400);
+                }}
+                onSubmit={gradeDefense}
+                onClose={endDefense}
+              />
+            )}
+            <Workbench
+              lessonKey={lessonKey}
+              lesson={lesson}
+              starterCode={props.starterCode}
+              onCodeChange={(value) => {
+                code.current = value;
+              }}
+              onResult={onResult}
+              onChecked={(outcomes) => void onChecked(outcomes)}
+              focusPin={focusPin}
+            />
+          </div>
+        </div>
+      </main>
+
+      <JaoKobTutorDock
+        key={desktop ? "pane" : "sheet"}
+        defaultOpen={desktop}
+        lessonId={lesson.id}
+        trackId={`${lang}/${trackId}`}
+        mascotState={mascot}
+        hintTier={hintTier}
+        facing="left"
+        audioEnabled={false}
+        reducedMotion={false}
+        reply={reply}
+        messages={messages}
+        alertPins={alertPins}
+        onFocusPin={circuit ? (gpio) => setFocusPin({ gpio, nonce: Date.now() }) : undefined}
+        onRequestHint={(requested) => {
+          const shown = { id: turnId(), role: "learner", text: HINT_ASK[requested] } as const;
+          ask(`ขอคำใบ้ Tier ${requested}`, requested, shown, requested).catch(() => {
+            say("คำใบ้รอบนี้ยังมาไม่ถึง ลองกดขอใหม่อีกครั้งนะ");
+          });
+        }}
+        onStartProfessorDefense={startDefense}
+        onSendMessage={async (message) => {
+          const shown = { id: turnId(), role: "learner", text: message } as const;
+          try {
+            if (mascot === "professor-mode") {
+              append(shown);
+              await gradeDefense(message);
+            } else await ask(message, hintTier, shown);
+          } catch (error) {
+            // The dock keeps the draft for a retry, so the thread must not keep a copy as sent.
+            drop(shown.id);
+            throw error;
+          }
+        }}
+      />
+    </div>
+  );
+}

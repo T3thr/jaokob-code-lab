@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ALLOWLIST,
   ASSETS_DIR,
@@ -216,5 +216,20 @@ describe("sync-jaokob-assets (FR-MAS-001, DR-W3-001)", () => {
     const real = runScript(SCRIPT, ["--check"]);
     expect(real.out).toContain("9 assets, 0 errors");
     expect(real.code).toBe(0);
+  });
+
+  it("Batch 1.7: JAOKOB_REPO_DIR pointing nowhere checks the lock only (public clone), --sync still refuses", () => {
+    vi.stubEnv("JAOKOB_REPO_DIR", join(makeTree({}), "no-jao-kob"));
+    try {
+      const lockOnly = runScript(SCRIPT, ["--check"]);
+      expect(lockOnly.code).toBe(0);
+      expect(lockOnly.out).toContain("has no jao-kob, checking the lock only");
+      expect(lockOnly.out).toContain("9 assets, 0 errors (upstream absent, lock-only)");
+      const sync = runScript(SCRIPT, ["--sync"]);
+      expect(sync.code).toBe(1);
+      expect(sync.out).toContain("jao-kob not found");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

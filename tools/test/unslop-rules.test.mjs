@@ -94,3 +94,37 @@ describe("Biome GritQL /unslop + zero-LaTeX + zero-dollar rules", () => {
     expect(lint("good.css", GOOD_CSS).flagged).toEqual([]);
   });
 });
+
+const BAD_ICONS = [
+  ["export const a = () => <CpuIcon size={20} strokeWidth={1.5} />;", "size={16} or size={18}"],
+  ["export const a = () => <CpuIcon size={16} />;", "strokeWidth={1.5}"],
+  ["export const a = () => <XIcon strokeWidth={2} size={18} />;", "strokeWidth={1.5}"],
+  ["export const a = () => <XIcon size={24} strokeWidth={1.5} className='x'></XIcon>;", "or size={18}"],
+  ["export const a = () => <PlayIcon size={ICON} strokeWidth={1.5} />;", "size={16} or size={18}"],
+  ['import { Cpu } from "lucide-react";', "by their *Icon name"],
+  ['import { CpuIcon as Chip } from "lucide-react";', "by their *Icon name"],
+  ['import * as Lucide from "lucide-react";', "not as a namespace"],
+];
+
+const GOOD_ICONS = [
+  'import { CpuIcon, XIcon, Check as CheckIcon, type LucideProps } from "lucide-react";',
+  "export const a = () => <CpuIcon size={16} strokeWidth={1.5} aria-hidden />;",
+  "export const b = () => <XIcon aria-hidden strokeWidth={1.5} size={18} />;",
+  "export const c = () => <CheckIcon size={18} strokeWidth={1.5}></CheckIcon>;",
+  // Components without the reserved *Icon suffix and other packages are out of scope.
+  'import { Cpu } from "./parts";',
+  "export const d = () => <Cpu size={24} />;",
+  "export const e = () => <Icon size={24} />;",
+];
+
+describe("Lucide icon spec: 16 or 18 px, strokeWidth 1.5, *Icon imports (DESIGN_SYSTEM.md §2.5)", () => {
+  it("flags every off-spec size, stroke and import form", () => {
+    const { flagged, out } = lint("bad-icons.tsx", linesOf(BAD_ICONS));
+    expect(flagged).toEqual(allLines(BAD_ICONS));
+    for (const [, message] of BAD_ICONS) expect(out).toContain(message);
+  });
+
+  it("accepts on-spec icons, named and type imports, and components outside the *Icon convention", () => {
+    expect(lint("good-icons.tsx", GOOD_ICONS).flagged).toEqual([]);
+  });
+});

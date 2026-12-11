@@ -6,6 +6,7 @@ import { LessonManifestSchema } from "./lesson.ts";
 import { LexiconFileSchema } from "./lexicon.ts";
 import { TrackManifestSchema } from "./track.ts";
 
+export * from "./bench-scenario.ts";
 export * from "./card.ts";
 export * from "./circuit.ts";
 export * from "./common.ts";

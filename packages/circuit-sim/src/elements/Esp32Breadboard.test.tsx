@@ -20,7 +20,7 @@ describe("<Esp32Breadboard /> (server render, no DOM)", () => {
     expect(html.match(/<circle /g)).toHaveLength(38);
     expect(html).toContain('aria-pressed="false"');
     expect(html).toContain("5.91 mA");
-    expect(html).toContain("ส่งออก diagram.json");
+    expect(html).toContain("ส่งออก diagram.json (Bench Tier 1)");
     expect(html).toContain("E3 · ผลจากการจำลอง");
     expect(html).not.toContain("<iframe");
     expect(html).not.toContain('role="alert"');

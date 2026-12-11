@@ -1,0 +1,126 @@
+"use client";
+
+import { ArrowRightIcon, CpuIcon, SquareTerminalIcon } from "lucide-react";
+import Link from "next/link";
+import { useId, useState } from "react";
+import { MASTERY_TIERS, type MasteryTier } from "./tiers";
+
+export interface EntryTrack {
+  key: string;
+  href: string;
+  titleTh: string;
+  /** Drives the icon and the one-line promise; never shown as text. */
+  mode: "code-and-memory" | "code-and-circuit";
+  stages: { stageNumber: number; titleTh: string }[];
+}
+
+const MODE = {
+  "code-and-memory": {
+    Icon: SquareTerminalIcon,
+    promiseTh: "เขียนโปรแกรมบนคอนโซล ป้อนค่าผ่าน stdin แล้วไล่ดูว่าตัวแปรแต่ละตัวอยู่ตรงไหนในหน่วยความจำ",
+  },
+  "code-and-circuit": {
+    Icon: CpuIcon,
+    promiseTh: "เขียนสเก็ตช์ Arduino สั่งขา GPIO บนบอร์ด ESP32 จำลอง แล้วดูไฟ LED ติดดับตามโค้ดของคุณ",
+  },
+};
+
+const focusRing = "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent";
+
+/** Pick a track and a goal, then go straight into Stage 0. Native radios keep it keyboard-ready. */
+export function HomeEntry({ tracks }: { tracks: EntryTrack[] }) {
+  const [track, setTrack] = useState(tracks[0]?.key ?? "");
+  const [tier, setTier] = useState<MasteryTier>(1);
+  const helpId = useId();
+  const chosen = tracks.find((t) => t.key === track) ?? tracks[0];
+  const goal = MASTERY_TIERS.find((t) => t.tier === tier) ?? MASTERY_TIERS[0];
+  return (
+    <form className="grid gap-6" onSubmit={(event) => event.preventDefault()}>
+      <fieldset className="grid gap-3">
+        <legend className="mb-2 text-base font-medium">อยากเริ่มจากทางไหน</legend>
+        <div className="grid gap-3 md:grid-cols-2">
+          {tracks.map((t) => {
+            const { Icon, promiseTh } = MODE[t.mode];
+            const first = t.stages[0];
+            return (
+              <label
+                key={t.key}
+                className={`group grid cursor-pointer content-start gap-2 rounded-[12px] border border-hairline bg-surface p-4 transition-colors duration-150 hover:border-hairline-strong has-[:checked]:border-accent ${focusRing}`}
+              >
+                <input
+                  type="radio"
+                  name="track"
+                  value={t.key}
+                  checked={track === t.key}
+                  onChange={() => setTrack(t.key)}
+                  className="sr-only"
+                />
+                <span className="flex items-center gap-2 text-ink-secondary">
+                  <Icon size={18} strokeWidth={1.5} aria-hidden />
+                  <span className="font-mono text-xs text-ink-muted tabular-nums">{t.stages.length} ด่าน</span>
+                  <span
+                    aria-hidden="true"
+                    className="ml-auto inline-flex size-4 items-center justify-center rounded-full border border-hairline-strong group-has-[:checked]:border-accent"
+                  >
+                    <span className="size-2 rounded-full group-has-[:checked]:bg-accent" />
+                  </span>
+                </span>
+                <span className="text-base leading-6 font-medium">{t.titleTh}</span>
+                <span className="text-sm leading-6 text-ink-secondary">{promiseTh}</span>
+                {first && (
+                  <span className="text-xs leading-5 text-ink-muted">
+                    เริ่มที่ {first.titleTh}
+                  </span>
+                )}
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+
+      <fieldset className="grid gap-3" aria-describedby={helpId}>
+        <legend className="mb-2 text-base font-medium">ตั้งเป้าไว้ระดับไหน</legend>
+        <div className="grid grid-cols-3 gap-1 rounded-[12px] border border-hairline bg-surface p-1 sm:max-w-[420px]">
+          {MASTERY_TIERS.map((t) => (
+            <label
+              key={t.tier}
+              className={`flex min-h-11 cursor-pointer items-center justify-center rounded-[8px] px-2 text-sm font-medium text-ink-secondary transition-colors duration-150 hover:text-ink-primary has-[:checked]:bg-raised has-[:checked]:text-ink-primary md:min-h-10 ${focusRing}`}
+            >
+              <input
+                type="radio"
+                name="tier"
+                value={t.tier}
+                checked={tier === t.tier}
+                onChange={() => setTier(t.tier)}
+                className="sr-only"
+              />
+              {t.label}
+            </label>
+          ))}
+        </div>
+        <p id={helpId} className="text-sm leading-6 text-ink-secondary">
+          {goal.hintTh}
+          <span className="block text-xs leading-5 text-ink-muted">เปลี่ยนระดับได้ทุกเมื่อในหน้าบทเรียน</span>
+        </p>
+      </fieldset>
+
+      <div className="flex flex-wrap items-center gap-3">
+        {chosen && (
+          <Link
+            href={`${chosen.href}?tier=${tier}`}
+            className="inline-flex min-h-11 items-center gap-2 rounded-[8px] bg-ink-primary px-4 text-sm font-medium text-canvas transition-colors duration-150 hover:bg-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98]"
+          >
+            เริ่มเรียน Stage 0
+            <ArrowRightIcon size={16} strokeWidth={1.5} aria-hidden />
+          </Link>
+        )}
+        <Link
+          href="/cards"
+          className="inline-flex min-h-11 items-center rounded-[8px] px-3 text-sm font-medium text-link underline-offset-4 transition-colors duration-150 hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          ดูคลังการ์ดอ้างอิง
+        </Link>
+      </div>
+    </form>
+  );
+}

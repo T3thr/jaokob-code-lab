@@ -1,0 +1,101 @@
+import { JaoKobLotusMark, JaoKobPortrait } from "@cp/mascot-jaokob/react";
+
+const ink = "var(--color-text-secondary)";
+const muted = "var(--color-text-muted)";
+const high = "var(--color-voltage-high)";
+const low = "var(--color-voltage-low)";
+
+/**
+ * The home page's craft moment: Stage 0's real circuit (GPIO 23 → 220 Ω → LED1 → GND, 5.91 mA)
+ * as a field-notebook schematic over its 500 ms logic trace, with JaoKob at the edge of the bench
+ * looking left at it. Labels are 14 units in a 400-wide viewBox, so they stay ≥ 11 px at 390 px.
+ */
+export function BenchSchematic() {
+  return (
+    <figure className="overflow-hidden rounded-[16px] border border-hairline bg-surface">
+      <div className="grid gap-3 p-4 md:p-6">
+        <svg viewBox="0 0 400 272" role="img" aria-labelledby="bench-title" className="w-full font-mono [font-variant-ligatures:none]">
+          <title id="bench-title">
+            วงจร Stage 0: ขา GPIO 23 ของ ESP32 ต่อผ่านตัวต้านทาน 220 โอห์มไปยัง LED1 แล้วลงกราวด์ กระแสราว 5.91
+            มิลลิแอมป์ ใต้วงจรเป็นสัญญาณลอจิกที่สลับ HIGH และ LOW ทุก 500 มิลลิวินาที
+          </title>
+          <rect x={12} y={24} width={104} height={124} rx={8} fill="var(--color-bg-raised)" stroke="var(--color-border-strong)" />
+          <rect x={32} y={60} width={64} height={48} rx={4} fill="var(--color-bg-deepest)" />
+          <text x={64} y={89} textAnchor="middle" fontSize={14} fill={muted}>
+            ESP32
+          </text>
+          <rect x={124} y={28} width={80} height={24} rx={4} fill="none" stroke="var(--color-accent-primary)" />
+          <text x={164} y={45} textAnchor="middle" fontSize={14} fill="var(--color-accent-ink)">
+            GPIO 23
+          </text>
+          <path d="M116 64 H196" stroke={high} strokeWidth={2} fill="none" />
+          <circle cx={116} cy={64} r={4} fill={high} />
+          <rect x={196} y={54} width={64} height={20} rx={6} fill="var(--color-bg-raised)" stroke="var(--color-border-strong)" />
+          <rect x={206} y={54} width={6} height={20} fill="var(--color-semantic-error)" />
+          <rect x={218} y={54} width={6} height={20} fill="var(--color-semantic-error)" />
+          <rect x={230} y={54} width={6} height={20} fill={high} />
+          <rect x={246} y={54} width={6} height={20} fill="var(--color-semantic-warn)" />
+          <text x={228} y={96} textAnchor="middle" fontSize={14} fill={ink}>
+            220 Ω
+          </text>
+          <path d="M260 64 H300" stroke={high} strokeWidth={2} fill="none" />
+          <path d="M300 52 L300 76 L324 64 Z" fill={high} />
+          <path d="M324 52 V76" stroke={high} strokeWidth={2} />
+          {/* Two light rays: the LED is on, drawn as a schematic symbol, not as a glow. */}
+          <path d="M310 44 L318 36 M318 48 L326 40" stroke={high} strokeWidth={1.5} strokeLinecap="round" />
+          <text x={312} y={96} textAnchor="middle" fontSize={14} fill={ink}>
+            LED1
+          </text>
+          <path d="M324 64 H372 V128 H116" stroke={low} strokeWidth={2} fill="none" />
+          <circle cx={116} cy={128} r={4} fill={low} />
+          <text x={348} y={120} textAnchor="middle" fontSize={14} fill={ink}>
+            GND
+          </text>
+          <text x={12} y={176} fontSize={14} fill="var(--color-text-primary)">
+            I = (3.3 − 2.0) ÷ 220 ≈ 5.91 mA
+          </text>
+          <line x1={12} x2={388} y1={192} y2={192} stroke="var(--color-border-hairline)" />
+          <text x={12} y={216} fontSize={14} fill={muted}>
+            HIGH
+          </text>
+          <text x={12} y={248} fontSize={14} fill={muted}>
+            LOW
+          </text>
+          <polyline
+            points="56,244 56,212 128,212 128,244 200,244 200,212 272,212 272,244 344,244 344,212 388,212"
+            fill="none"
+            stroke={high}
+            strokeWidth={2}
+          />
+          {[0, 500, 1000, 1500, 2000].map((ms, i) => (
+            <text key={ms} x={56 + i * 72} y={268} textAnchor="middle" fontSize={14} fill={muted}>
+              {ms}
+            </text>
+          ))}
+        </svg>
+        <figcaption className="text-xs leading-5 text-ink-muted">
+          ตัวเลขชุดนี้มาจากบอร์ดจำลอง (หลักฐาน E3) ถ้าวัดบนบอร์ดจริง กระแสจะอยู่ราว 5.0 ถึง 6.8 mA แล้วแต่ LED
+          แต่ละดวง · แกนเวลาของสัญญาณเป็นมิลลิวินาที
+        </figcaption>
+      </div>
+
+      <div className="flex flex-col items-end border-t border-hairline bg-deepest pl-4 md:flex-row md:gap-2 md:pl-6">
+        <blockquote className="relative mt-4 mr-4 min-w-0 self-stretch rounded-[12px] bg-surface p-4 md:my-4 md:mr-0 md:flex-1 md:self-center">
+          <span
+            aria-hidden="true"
+            className="absolute right-16 -bottom-1.5 size-3 rotate-45 bg-surface md:top-8 md:-right-1.5 md:bottom-auto"
+          />
+          <p className="text-sm leading-6">
+            อ๊บ... วงจรแรกของเธออยู่ตรงนี้แล้ว พอเขียนโค้ดสั่งขา GPIO 23 ได้ถูก ไฟ LED ดวงนี้ก็จะสว่างขึ้นมา
+            ถ้าติดตรงไหนบอกกบได้เลย กบจะชวนคิดทีละขั้นจนเธอเจอคำตอบเอง
+          </p>
+          <footer className="mt-3 flex items-center gap-2 text-xs text-ink-muted">
+            <JaoKobLotusMark />
+            เจ้ากบ เพื่อนร่วมแล็บประจำโต๊ะนี้
+          </footer>
+        </blockquote>
+        <JaoKobPortrait size={176} className="mt-2 size-32 shrink-0 md:mt-0 md:size-44" />
+      </div>
+    </figure>
+  );
+}

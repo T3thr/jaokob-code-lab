@@ -92,16 +92,25 @@ describe("sprite resolver (mirrorAllowed: false)", () => {
 
   it("uses the generated -left file when it exists, else the -right file as drawn", () => {
     expect(resolveSprite("idle", "left")).toEqual({
-      file: "adult-neutral-left.webp",
+      file: "childhood-neutral-left.webp",
       facing: "left",
       eyeAnchorFromTop: 0.22,
     });
     expect(resolveSprite("listening", "left")).toEqual({
-      file: "adult-observant-right.webp",
+      file: "childhood-curious-right.webp",
       facing: "right",
       eyeAnchorFromTop: 0.23,
     });
+    expect(resolveSprite("thinking", "left").file).toBe("adult-observant-right.webp");
     expect(resolveSprite("circuit-alert", "left").file).toBe("adult-determined-right.webp");
+  });
+
+  it("DR-W4-006: no state or facing ever resolves to adult-neutral (lumpy -left render)", () => {
+    for (const state of MASCOT_STATES)
+      for (const facing of ["left", "right"] as const)
+        expect(resolveSprite(state, facing).file).not.toMatch(/^adult-neutral/);
+    // Still synced and locked, so verify:jaokob and the provenance lock are unchanged.
+    expect(Object.keys(JAOKOB_ASSETS.files)).toContain("adult-neutral-left.webp");
   });
 
   it("reads its manifest from the verified lock", () => {

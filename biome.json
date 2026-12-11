@@ -8,6 +8,11 @@
   "files": {
     "includes": ["**", "!**/*.md", "!**/*.mdx", "!specs/schemas", "!packages/design-tokens/dist"]
   },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
   "formatter": {
     "indentStyle": "space",
     "indentWidth": 2,

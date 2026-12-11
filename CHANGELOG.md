@@ -1,19 +1,31 @@
 ---
 title: "CHANGELOG"
-timestamp: "2026-12-11T00:52:06+07:00"
+timestamp: "2026-12-11T13:46:30+07:00"
 created_at: "2026-12-04T03:40:27+07:00"
-updated_at: "2026-12-11T00:52:06+07:00"
-version: "0.6.0-wave3-jaokob-curriculum"
+updated_at: "2026-12-11T13:46:30+07:00"
+version: "1.0.0-phase1-mvp"
 status: "active"
 owner: "main-director"
 assembly_source: "docs/changelog/YYYY-MM/"
 generator: "tools/docs/assemble-changelog.mjs"
-source_sha256: "441441f303aa0167670f38d675fa74edb6ee30fae7f38653014145bf465d6921"
+source_sha256: "f2da32e3f557beb0d0a37b8becc871348fdceaaecb49515148486e67bfbb1c33"
 ---
 
 # Changelog
 
 บันทึกการเปลี่ยนแปลงระดับ Release / Milestone ของคลัง `computer-programming/` ประกอบอัตโนมัติด้วย `pnpm docs:sync` จาก Change Record ใน `docs/changelog/YYYY-MM/` (เรียงใหม่ → เก่าตาม `timestamp`, โซนเวลา `+07:00`) ห้ามแก้ไฟล์นี้ด้วยมือ ให้เพิ่ม Change Record ฉบับใหม่ตาม `docs/changelog/README.md` แทน (บันทึกฉบับเต็มเป็นเอกสารส่วนตัวใน `.gitignore` จึงแสดงเป็นพาธ ไม่ใช่ลิงก์)
+
+## [1.0.0-phase1-mvp] - 2026-12-11T13:46:30+07:00 (Wave 4: Learning Studio, IC-Datasheet Cards, Fumadocs Portal, BFF SSE & Multi-Viewport E2E (Phase 1 MVP Closeout))
+
+- **Record ID:** `CR-20261211-1346`
+- **Phase:** Phase 1 / Wave 4 (Batch 1.7–1.8 · Standard Track)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-11-1346-wave-4-studio-e2e-phase-1-closeout.md`
+
+ปิด Wave 4 (Batch 1.7, 1.7.5, 1.7.6, 1.8) และลงนามส่งมอบ Phase 1 MVP ครบ 100%: สร้างเว็บแอป Next.js 16.5.1 + React 19.3.1 (Learning Studio 3-Pane Adaptive ครบ Dual-Track university-c และ iot, การ์ด IC-Datasheet SVG เฉพาะใบครบ 13 ใบ + Dexie 4.4.7 Spaced Repetition, พอร์ทัล Fumadocs v16 /docs + /docs/design-system + /llms.txt, BFF SSE + Signed httpOnly cp_learner cookie + streaming 64 KiB cap + route ดาวน์โหลดวงจรจริง /api/circuits), ปิด Phase 1 blocking shortcuts ครบทุกตัว, ยกระดับชุดทดสอบเป็น 614/614 Vitest + 4/4 production bundle isolation + 91/91 Playwright Multi-Viewport E2E (1440x900, 768x1024, 390x844) ผ่าน Exit 0 ทั้ง local และ public-only clone พร้อมผลตรวจอิสระจาก Codex CLI 3 รอบและ Chrome DevTools MCP สด (DR-W4-011)
+
+---
 
 ## [0.6.0-wave3-jaokob-curriculum] - 2026-12-11T00:52:06+07:00 (Wave 3: JaoKob Mascot, Dual-Brain AI Tutor Core & Dual-Track C/C++ Curriculum (Stage 0–3))
 

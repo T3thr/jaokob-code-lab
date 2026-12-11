@@ -24,6 +24,16 @@ describe("verify-docs CLI", () => {
     expect(code).toBe(0);
   });
 
+  it("skips Playwright output folders, whose error-context.md has no frontmatter", () => {
+    const report = "# Instructions\n\n- Following Playwright test failed, costs \u0024 0.\n";
+    const { code, out } = verify({
+      "test-results/university-c-desktop/error-context.md": report,
+      "playwright-report/data/error-context.md": report,
+    });
+    expect(out).toContain("0 errors");
+    expect(code).toBe(0);
+  });
+
   it("fails when a timestamp field is missing", () => {
     const { code, out } = verify({
       "docs/standards/2026-12-04-rules.md": `---\ncreated_at: "2026-12-04T19:21:21+07:00"\nupdated_at: "2026-12-04T19:21:21+07:00"\n---\n# x\n`,

@@ -59,14 +59,18 @@ export function transition(state: MascotState, event: MascotEvent): MascotState 
   }
 }
 
-/** Pose per state (jaokob-mascot-and-ai.md §2.2). Spoiler poses (adult-miracle-plush) never appear. */
+/**
+ * Pose per state (jaokob-mascot-and-ai.md §2.2). Spoiler poses (adult-miracle-plush) never appear,
+ * and neither does adult-neutral (DR-W4-006: its -left render has a stray bulge on the head); the
+ * file stays synced and locked, it is just never chosen.
+ */
 export const STATE_POSE: Record<MascotState, string> = {
-  idle: "adult-neutral",
-  listening: "adult-observant",
+  idle: "childhood-neutral",
+  listening: "childhood-curious",
   thinking: "adult-observant",
-  explaining: "adult-neutral",
+  explaining: "childhood-neutral",
   "playful-scold": "adult-determined",
-  celebrating: "adult-neutral",
+  celebrating: "childhood-neutral",
   "circuit-alert": "adult-determined",
   "professor-mode": "adult-determined",
 };

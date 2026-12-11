@@ -4,7 +4,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { JaoKobTutorDock, type JaoKobTutorDockProps } from "./index.ts";
+import { LOTUS_URL } from "./assets.ts";
+import { JaoKobTutorDock, type JaoKobTutorDockProps, type TutorChatMessage } from "./index.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -153,11 +154,14 @@ describe("<JaoKobTutorDock /> rendering invariants", () => {
   it("sets --jaokob-eye-anchor and never flips: a left request without a -left file draws -right", () => {
     const html = renderToStaticMarkup(<JaoKobTutorDock {...base} mascotState="listening" />);
     expect(html).toContain("--jaokob-eye-anchor:0.23");
-    expect(html).toContain("adult-observant-right.webp");
+    expect(html).toContain("childhood-curious-right.webp");
     expect(html).toContain('data-facing="right"');
     expect(html).not.toMatch(/scaleX|scale\(-1/);
     const idle = renderToStaticMarkup(<JaoKobTutorDock {...base} />);
-    expect(idle).toContain("adult-neutral-left.webp");
+    expect(idle).toContain("childhood-neutral-left.webp");
+    // DR-W4-006: the lumpy adult-neutral render is never drawn, in any state.
+    for (const state of ["idle", "explaining", "celebrating", "thinking", "circuit-alert"] as const)
+      expect(renderToStaticMarkup(<JaoKobTutorDock {...base} mascotState={state} />)).not.toContain("adult-neutral");
   });
 
   it("honors reduced motion from the prop and from prefers-reduced-motion, plus the 3 layouts", () => {
@@ -312,6 +316,22 @@ describe("Shortcut L85: actionable circuit-alert pins", () => {
     expect(onFocusPin).toHaveBeenCalledWith(4);
   });
 
+  it("a pin closes the tablet drawer, whose backdrop would hide the bench; other layouts stay open", () => {
+    for (const tablet of [true, false]) {
+      viewport(tablet);
+      const onFocusPin = vi.fn();
+      const { panel, $, editor } = mount({ mascotState: "circuit-alert", alertPins: [6], onFocusPin });
+      editor.focus();
+      press({ code: "KeyJ", key: "∆", altKey: true });
+      act(() => $<HTMLButtonElement>("button.jk-pin")?.click());
+      expect(onFocusPin).toHaveBeenCalledWith(6);
+      expect(panel().hidden).toBe(tablet);
+      act(() => root?.unmount());
+      document.body.innerHTML = "";
+      vi.restoreAllMocks();
+    }
+  });
+
   it("shows plain pin tags without a callback, and nothing outside circuit-alert", () => {
     const tags = renderToStaticMarkup(
       <JaoKobTutorDock {...base} mascotState="circuit-alert" alertPins={[26]} />,
@@ -323,5 +343,378 @@ describe("Shortcut L85: actionable circuit-alert pins", () => {
       <JaoKobTutorDock {...base} mascotState="explaining" alertPins={[26]} />,
     );
     expect(calm).not.toContain('role="alert"');
+  });
+});
+
+/** Replaces window.visualViewport and innerHeight for one test, the way a phone reports them. */
+function phone(innerHeight: number) {
+  const viewport = Object.assign(new EventTarget(), { height: innerHeight, scale: 1 });
+  const saved = {
+    visualViewport: Object.getOwnPropertyDescriptor(window, "visualViewport"),
+    innerHeight: Object.getOwnPropertyDescriptor(window, "innerHeight"),
+  };
+  Object.defineProperty(window, "visualViewport", { configurable: true, value: viewport });
+  Object.defineProperty(window, "innerHeight", { configurable: true, value: innerHeight });
+  const resize = (height: number, scale = 1) =>
+    act(() => {
+      Object.assign(viewport, { height, scale });
+      viewport.dispatchEvent(new Event("resize"));
+    });
+  const restore = () => {
+    for (const [key, descriptor] of Object.entries(saved)) {
+      if (descriptor) Object.defineProperty(window, key, descriptor);
+      else Reflect.deleteProperty(window, key);
+    }
+  };
+  return { viewport, resize, restore };
+}
+
+describe("Batch 1.7: mobile keyboard swaps the portrait for the 48 px avatar (visualViewport)", () => {
+  it("flags data-keyboard-open while the keyboard covers the sheet, ignoring pinch-zoom", () => {
+    const device = phone(844);
+    try {
+      const { panel } = mount();
+      expect(panel().hasAttribute("data-keyboard-open")).toBe(false);
+      device.resize(500);
+      expect(panel().getAttribute("data-keyboard-open")).toBe("true");
+      // Zoomed 2x without a keyboard: the visual viewport is half as tall but covers the same layout.
+      device.resize(422, 2);
+      expect(panel().hasAttribute("data-keyboard-open")).toBe(false);
+      device.resize(844);
+      expect(panel().hasAttribute("data-keyboard-open")).toBe(false);
+    } finally {
+      device.restore();
+    }
+  });
+
+  it("stops listening on unmount", () => {
+    const device = phone(844);
+    const remove = vi.spyOn(device.viewport, "removeEventListener");
+    try {
+      mount();
+      act(() => root?.unmount());
+      root = null;
+      expect(remove).toHaveBeenCalledWith("resize", expect.any(Function));
+    } finally {
+      device.restore();
+    }
+  });
+
+  it("keeps the larger portrait by default and shrinks only on mobile widths", () => {
+    const html = renderToStaticMarkup(<JaoKobTutorDock {...base} />);
+    // The CSS names the attribute, the server-rendered panel never carries it.
+    expect(html.match(/<div[^>]*class="jk-dock"[^>]*>/)?.[0]).not.toContain("data-keyboard-open");
+    expect(html).toContain(".jk-portrait{position:relative;flex:none;width:96px;height:80px;");
+    expect(html).toContain(
+      '@media (max-width:767px){\n.jk-dock[data-keyboard-open="true"] .jk-portrait{width:48px;height:48px;border-radius:24px}',
+    );
+  });
+
+  it("without visualViewport (older browsers, SSR-like hosts) the sheet keeps working", () => {
+    const saved = Object.getOwnPropertyDescriptor(window, "visualViewport");
+    Object.defineProperty(window, "visualViewport", { configurable: true, value: null });
+    try {
+      const { panel } = mount();
+      press({ code: "KeyJ", altKey: true });
+      expect(panel().hidden).toBe(false);
+      expect(panel().hasAttribute("data-keyboard-open")).toBe(false);
+    } finally {
+      if (saved) Object.defineProperty(window, "visualViewport", saved);
+      else Reflect.deleteProperty(window, "visualViewport");
+    }
+  });
+});
+
+describe("Batch 1.7: defaultOpen for the desktop right pane", () => {
+  it("renders open without moving focus, and closing still hands focus to the pill", () => {
+    const { editor, panel, $ } = mount({ defaultOpen: true });
+    editor.focus();
+    expect(panel().hidden).toBe(false);
+    expect($<HTMLButtonElement>("button.jk-pill")?.hidden).toBe(true);
+    expect(document.activeElement).toBe(editor);
+    act(() => $<HTMLButtonElement>('button[aria-label^="ปิดแผงเจ้ากบ"]')?.click());
+    expect(panel().hidden).toBe(true);
+    expect(document.activeElement).toBe($("button.jk-pill"));
+  });
+});
+
+describe("Batch 1.7.5: conversational thread (messages)", () => {
+  const turns: TutorChatMessage[] = [
+    { id: "l1", role: "learner", text: "ทำไม LED ไม่ติด" },
+    { id: "j1", role: "jaokob", text: "ลองดูว่าขา 23 ตั้งเป็น OUTPUT หรือยัง", tier: 1, state: "explaining" },
+    { id: "l2", role: "learner", text: "ใส่ pinMode แล้วติดแล้ว" },
+    { id: "j2", role: "jaokob", text: "เพราะอะไรถึงติด", state: "celebrating" },
+  ];
+  const roles = (host: Element) =>
+    [...host.querySelectorAll(".jk-thread > li")].map((li) => li.getAttribute("data-role"));
+
+  it("without messages keeps the single visible reply paragraph", () => {
+    const { $ } = mount({ reply: "ตอบแบบเดิม" });
+    expect($(".jk-thread")).toBeNull();
+    expect($(".jk-reply")?.textContent).toBe("ตอบแบบเดิม");
+  });
+
+  it("an empty thread opens with JaoKob's welcome turn", () => {
+    const { host } = mount({ messages: [] });
+    expect(roles(host)).toEqual(["jaokob"]);
+    expect(host.querySelector(".jk-bubble")?.textContent).toContain("กบนั่งอยู่ข้าง ๆ");
+  });
+
+  it("renders alternating learner and JaoKob turns with tier tags and the lotus on a celebration", () => {
+    const { host, $ } = mount({ messages: turns, reply: "เพราะอะไรถึงติด" });
+    expect(roles(host)).toEqual(["learner", "jaokob", "learner", "jaokob"]);
+    const [, hint, , win] = [...host.querySelectorAll(".jk-thread > li")];
+    expect(hint?.querySelector(".jk-who")?.textContent).toBe("เจ้ากบTier 1: แนวคิด");
+    expect(win?.querySelector("img")?.getAttribute("src")).toBe(LOTUS_URL);
+    expect($(".jk-reply")).toBeNull();
+    // One polite, atomic live region, visually hidden: the thread itself is not re-announced.
+    const live = host.querySelectorAll("[aria-live]");
+    expect(live).toHaveLength(1);
+    expect(live[0]?.className).toBe("jk-sr");
+    expect(live[0]?.getAttribute("aria-atomic")).toBe("true");
+    expect(live[0]?.textContent).toBe("เพราะอะไรถึงติด");
+  });
+
+  it("streams into the same JaoKob turn and shows a quiet placeholder before the first delta", () => {
+    const { host, render } = mount({ messages: [turns[0] as TutorChatMessage, { id: "j1", role: "jaokob", text: "" }] });
+    const turn = host.querySelector('.jk-thread > li[data-role="jaokob"]');
+    expect(turn?.querySelector("[data-pending]")).not.toBeNull();
+    render({ messages: [turns[0] as TutorChatMessage, { id: "j1", role: "jaokob", text: "ลองดู" }] });
+    render({ messages: [turns[0] as TutorChatMessage, { id: "j1", role: "jaokob", text: "ลองดูขา 23" }] });
+    const same = host.querySelector('.jk-thread > li[data-role="jaokob"]');
+    expect(same).toBe(turn);
+    expect(same?.querySelector("[data-pending]")).toBeNull();
+    expect(same?.textContent).toContain("ลองดูขา 23");
+    // Without a reply prop, the latest JaoKob text is what the live region holds.
+    expect(host.querySelector(".jk-sr")?.textContent).toBe("ลองดูขา 23");
+  });
+
+  it("brings each new turn into view and follows a stream only while the learner stays at the bottom", () => {
+    const { host, render } = mount({ messages: turns.slice(0, 2) });
+    const thread = host.querySelector(".jk-thread") as HTMLElement;
+    // Fake layout: 200 px tall view; the newest turn starts `lastAt` px into the content.
+    let height = 600;
+    let lastAt = 500;
+    Object.defineProperty(thread, "scrollHeight", { configurable: true, get: () => height });
+    Object.defineProperty(thread, "clientHeight", { configurable: true, value: 200 });
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const top = this === thread.lastElementChild ? lastAt - thread.scrollTop : 0;
+      return { top } as DOMRect;
+    });
+    const scroll = (to: number) =>
+      act(() => {
+        thread.scrollTop = to;
+        thread.dispatchEvent(new Event("scroll"));
+      });
+    try {
+      // A short new turn fits: show the bottom.
+      render({ messages: turns.slice(0, 3) });
+      expect(thread.scrollTop).toBe(400);
+      scroll(400);
+      // A long new turn (starts at 300 of 600): open on its first line, not its last.
+      lastAt = 300;
+      render({ messages: [...turns.slice(0, 3), { id: "j9", role: "jaokob", text: "ยาว" }] });
+      expect(thread.scrollTop).toBe(300);
+      // The learner scrolls back up: a streamed delta must not move the view.
+      scroll(100);
+      height = 680;
+      render({ messages: [...turns.slice(0, 3), { id: "j9", role: "jaokob", text: "ยาวขึ้น" }] });
+      expect(thread.scrollTop).toBe(100);
+      // Back at the bottom: the stream is followed again.
+      scroll(480);
+      height = 720;
+      render({ messages: [...turns.slice(0, 3), { id: "j9", role: "jaokob", text: "ยาวขึ้นอีก" }] });
+      expect(thread.scrollTop).toBe(720);
+    } finally {
+      rect.mockRestore();
+    }
+  });
+
+  it("Enter sends the draft, Shift+Enter does not", async () => {
+    const onSendMessage = vi.fn().mockResolvedValue(undefined);
+    const { $ } = mount({ messages: [], onSendMessage });
+    press({ code: "KeyJ", altKey: true });
+    const input = $<HTMLTextAreaElement>("textarea") as HTMLTextAreaElement;
+    typeInto(input, "ขา 23 คืออะไร");
+    act(() => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true }));
+    });
+    expect(onSendMessage).not.toHaveBeenCalled();
+    await act(async () => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(onSendMessage).toHaveBeenCalledWith("ขา 23 คืออะไร");
+  });
+
+  it("the tablet focus trap still wraps between Close and the chat input around the thread", () => {
+    vi.spyOn(window, "matchMedia").mockReturnValue({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    } as unknown as MediaQueryList);
+    try {
+      const { $ } = mount({ messages: turns });
+      press({ code: "KeyJ", altKey: true });
+      const close = $<HTMLButtonElement>('button[aria-label^="ปิดแผงเจ้ากบ"]');
+      expect(document.activeElement).toBe($("textarea"));
+      expect(tab()).toBe(true);
+      expect(document.activeElement).toBe(close);
+      expect($(".jk-thread")?.getAttribute("tabindex")).toBe("0");
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("names the hint ladder progress instead of internal ids, which move to data attributes", () => {
+    const html = renderToStaticMarkup(<JaoKobTutorDock {...base} hintTier={2} />);
+    expect(html).toContain("ใช้คำใบ้ไปแล้ว 2 จาก 3 ขั้น");
+    expect(html).not.toContain("c-cpp/iot-esp32 · stage-02-gpio-led");
+    expect(html).toContain('data-track-id="c-cpp/iot-esp32"');
+    expect(html).toContain('data-lesson-id="stage-02-gpio-led"');
+  });
+});
+
+/** A 390 px phone: only the phone query matches. */
+function phoneViewport() {
+  vi.spyOn(window, "matchMedia").mockImplementation(
+    (query: string) =>
+      ({
+        matches: query === "(max-width: 767px)",
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }) as unknown as MediaQueryList,
+  );
+}
+
+describe("W4-03: focus hand-off and the full-height phone sheet", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("tablet: starting the defense closes the drawer and leaves focus on the defense panel", () => {
+    viewport(true);
+    const heading = document.createElement("h2");
+    heading.tabIndex = -1;
+    const onStartProfessorDefense = vi.fn(() => heading.focus());
+    const { editor, panel, $ } = mount({ onStartProfessorDefense });
+    document.body.append(heading);
+    editor.focus();
+    press({ code: "KeyJ", altKey: true });
+    act(() => $<HTMLButtonElement>(".jk-defense")?.click());
+    expect(onStartProfessorDefense).toHaveBeenCalledOnce();
+    expect(panel().hidden).toBe(true);
+    expect(document.activeElement).toBe(heading);
+    // The drawer is closed, so its trap no longer pulls Tab back.
+    expect(tab()).toBe(false);
+  });
+
+  it("tablet: a circuit pin closes the drawer without sending focus back to the pill", () => {
+    viewport(true);
+    const bench = document.createElement("div");
+    bench.tabIndex = -1;
+    const { editor, panel, $ } = mount({ mascotState: "circuit-alert", alertPins: [6], onFocusPin: () => bench.focus() });
+    document.body.append(bench);
+    editor.focus();
+    press({ code: "KeyJ", altKey: true });
+    act(() => $<HTMLButtonElement>("button.jk-pin")?.click());
+    expect(panel().hidden).toBe(true);
+    expect(document.activeElement).toBe(bench);
+  });
+
+  it("phone: the 40vh peek stays non-modal, the expanded sheet is a modal dialog that traps Tab", () => {
+    phoneViewport();
+    const { editor, panel, host, $ } = mount();
+    editor.focus();
+    press({ code: "KeyJ", altKey: true });
+    expect(panel().getAttribute("data-sheet")).toBe("peek");
+    expect(panel().getAttribute("role")).toBe("complementary");
+    expect(tab()).toBe(false);
+
+    act(() => $<HTMLButtonElement>(".jk-size")?.click());
+    expect(panel().getAttribute("data-sheet")).toBe("full");
+    expect(panel().getAttribute("role")).toBe("dialog");
+    expect(panel().getAttribute("aria-modal")).toBe("true");
+    expect(host.querySelector('.jk-backdrop[data-sheet="full"]')).not.toBeNull();
+
+    // On the phone the expand toggle is a real stop, so it is the first one the trap wraps to.
+    const size = $<HTMLButtonElement>(".jk-size");
+    const input = $<HTMLTextAreaElement>("textarea");
+    act(() => input?.focus());
+    expect(tab()).toBe(true);
+    expect(document.activeElement).toBe(size);
+    expect(tab(true)).toBe(true);
+    expect(document.activeElement).toBe(input);
+    act(() => editor.focus());
+    expect(tab()).toBe(true);
+    expect(panel().contains(document.activeElement)).toBe(true);
+
+    press({ key: "Escape" });
+    expect(panel().hidden).toBe(true);
+    expect(document.activeElement).toBe(editor);
+  });
+});
+
+describe("defense started outside the dock", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("closes the phone peek and the tablet drawer without stealing focus; reopening shows the full rubric sheet", () => {
+    for (const [layout, setViewport] of [
+      ["phone", phoneViewport],
+      ["tablet", () => viewport(true)],
+      ["desktop", () => viewport(false)],
+    ] as const) {
+      setViewport();
+      const heading = document.createElement("h2");
+      heading.tabIndex = -1;
+      const { editor, panel, render, $ } = mount();
+      document.body.append(heading);
+      editor.focus();
+      press({ code: "KeyJ", altKey: true });
+      // The lesson's button opens the defense panel, which focuses its heading, then the state flips.
+      heading.focus();
+      render({ mascotState: "professor-mode" });
+      expect(panel().hidden, layout).toBe(layout !== "desktop");
+      expect(document.activeElement, layout).toBe(heading);
+
+      if (layout !== "desktop") {
+        press({ code: "KeyJ", altKey: true });
+        expect(panel().hidden).toBe(false);
+        expect(panel().getAttribute("data-sheet")).toBe("full");
+        expect($(".jk-rubric")).not.toBeNull();
+      }
+      act(() => root?.unmount());
+      document.body.innerHTML = "";
+      vi.restoreAllMocks();
+    }
+  });
+});
+
+describe("W4-03: another open modal owns the keyboard", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("Alt+J, Escape and Tab leave the dock alone while a different aria-modal dialog is open", () => {
+    viewport(true);
+    const { editor, panel } = mount();
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    const inside = document.createElement("button");
+    dialog.append(inside);
+    document.body.append(dialog);
+    inside.focus();
+
+    press({ code: "KeyJ", key: "∆", altKey: true });
+    expect(panel().hidden).toBe(true);
+    expect(document.activeElement).toBe(inside);
+
+    // With the dock already open as the tablet drawer, the other dialog still keeps Tab and Escape.
+    dialog.remove();
+    editor.focus();
+    press({ code: "KeyJ", altKey: true });
+    expect(panel().hidden).toBe(false);
+    document.body.append(dialog);
+    inside.focus();
+    expect(tab()).toBe(false);
+    expect(document.activeElement).toBe(inside);
+    press({ key: "Escape" });
+    expect(panel().hidden).toBe(false);
   });
 });

@@ -244,17 +244,21 @@ export function checkAssets(dest = ASSETS_DIR, source = null) {
 function main(argv, env) {
   const mode = argv.find((a) => a === "--sync" || a === "--check");
   const at = argv.indexOf("--source");
-  const explicit = at >= 0 ? argv[at + 1] : env.JAOKOB_REPO_DIR;
-  const source = explicit ?? DEFAULT_SOURCE;
-  if (!mode || (at >= 0 && !explicit)) {
+  const flag = at >= 0 ? argv[at + 1] : undefined;
+  const source = flag ?? env.JAOKOB_REPO_DIR ?? DEFAULT_SOURCE;
+  if (!mode || (at >= 0 && !flag)) {
     console.error("usage: sync-jaokob-assets.mjs --sync|--check [--source <jao-kob dir>]");
     return 2;
   }
   const found = existsSync(join(source, MANIFEST_V2));
-  if (!found && (explicit || mode === "--sync")) {
+  // --source demands that upstream; JAOKOB_REPO_DIR only says where it would be, so a public clone
+  // (DR-W1-003) can point it nowhere and --check the provenance lock alone. --sync always needs it.
+  if (!found && (flag || mode === "--sync")) {
     console.error(`jao-kob not found at ${source} (${MANIFEST_V2} missing)`);
     return 1;
   }
+  if (!found && env.JAOKOB_REPO_DIR)
+    console.log(`JAOKOB_REPO_DIR=${env.JAOKOB_REPO_DIR} has no jao-kob, checking the lock only`);
   const upstream = found ? source : null;
   try {
     if (mode === "--sync") {

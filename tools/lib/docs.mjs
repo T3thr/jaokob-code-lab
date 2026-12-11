@@ -7,7 +7,16 @@ import { parse } from "yaml";
 
 export const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
-const SKIP_DIR_NAMES = new Set(["node_modules", ".git", ".next", "dist", ".turbo"]);
+// Build and test output, Playwright's error-context.md reports included (.gitignore).
+const SKIP_DIR_NAMES = new Set([
+  "node_modules",
+  ".git",
+  ".next",
+  "dist",
+  ".turbo",
+  "test-results",
+  "playwright-report",
+]);
 const SKIP_DIR_PATHS = new Set(["raw/inbox", "raw/processing", "raw/archive"]);
 
 // Monthly changelog record path: docs/changelog/YYYY-MM/YYYY-MM-DD-HHmm-<kebab-slug>.md (groups: folder month, file date)

@@ -1,0 +1,87 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+@import "@cp/design-tokens/tokens.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Fumadocs surfaces tokens.css leaves unmapped: every value is a design token, so both themes keep WCAG parity. */
+:root,
+[data-theme="dark"] {
+  --color-fd-muted: var(--color-bg-raised);
+  --color-fd-popover: var(--color-bg-surface);
+  --color-fd-popover-foreground: var(--color-text-primary);
+  --color-fd-card-foreground: var(--color-text-primary);
+  --color-fd-secondary: var(--color-bg-raised);
+  --color-fd-secondary-foreground: var(--color-text-primary);
+  --color-fd-accent: var(--color-accent-tint);
+  --color-fd-accent-foreground: var(--color-accent-ink);
+  --color-fd-ring: var(--color-accent-primary);
+  --color-fd-overlay: color-mix(in srgb, var(--color-bg-deepest) 60%, transparent);
+  --color-fd-info: var(--color-accent-ink);
+  --color-fd-idea: var(--color-accent-ink);
+  --color-fd-success: var(--color-semantic-pass);
+  --color-fd-warning: var(--color-semantic-warn);
+  --color-fd-error: var(--color-semantic-error);
+  --color-fd-diff-add: color-mix(in srgb, var(--color-semantic-pass) 12%, transparent);
+  --color-fd-diff-add-symbol: var(--color-semantic-pass);
+  --color-fd-diff-remove: color-mix(in srgb, var(--color-semantic-error) 12%, transparent);
+  --color-fd-diff-remove-symbol: var(--color-semantic-error);
+}
+
+/* next/font serves the families under hashed names (variables set on <html>), so every stack leads with them. */
+:root {
+  --cp-font-sans: var(--font-plex-thai), "IBM Plex Sans Thai", "IBM Plex Sans", system-ui, sans-serif;
+  --cp-font-looped: var(--font-noto-looped), "Noto Sans Thai Looped", var(--font-plex-thai), sans-serif;
+  /* JetBrains Mono has no Thai glyphs: Thai inside meta and pin tags falls through to the looped face. */
+  --cp-font-mono: var(--font-jetbrains), "JetBrains Mono", var(--font-noto-looped), ui-monospace, monospace;
+}
+
+@theme inline {
+  --font-sans: var(--cp-font-sans);
+  --font-thai-looped: var(--cp-font-looped);
+  --font-mono: var(--cp-font-mono);
+}
+
+body {
+  background: var(--color-bg-canvas);
+  color: var(--color-text-primary);
+  font-family: var(--cp-font-sans);
+}
+
+/* Fumadocs keys Shiki's dark palette on a .dark class; this app themes by data-theme only. */
+[data-theme="dark"] .shiki:not(.not-fumadocs-codeblock *) code span,
+[data-theme="dark"] code.shiki:not(.not-fumadocs-code *) span {
+  color: var(--shiki-dark);
+}
+
+/*
+ * Fumadocs puts 24 px copy buttons on code blocks and heading links, and a 34 px sidebar button,
+ * a 24 px title link and a 40 px "on this page" trigger on the docs bar. On touch screens they get
+ * the 44 px target every other control has; the code-block button floats, so code keeps its size.
+ */
+@media (max-width: 767px) {
+  .prose figure button,
+  .prose :is(h1, h2, h3, h4) > button,
+  #nd-subnav :is(a, button),
+  [data-toc-popover-trigger] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/*
+ * The JaoKob dock and the ESP32 bench write tokens.json font stacks literally (inline styles and a
+ * <style> tag), which miss the hashed next/font faces; !important is the only way past inline styles.
+ */
+.jk-dock,
+[style*="IBM Plex Sans Thai"] {
+  /* biome-ignore lint/complexity/noImportantStyles: only !important outranks the packages' inline font-family */
+  font-family: var(--cp-font-sans) !important;
+}
+.jk-meta,
+.jk-pin,
+[style*="JetBrains Mono"] {
+  /* biome-ignore lint/complexity/noImportantStyles: only !important outranks the packages' inline font-family */
+  font-family: var(--cp-font-mono) !important;
+}

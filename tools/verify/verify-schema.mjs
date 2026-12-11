@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { join, posix, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { JSON_SCHEMAS } from "@cp/curriculum-schema";
+import { JSON_SCHEMAS, parseBenchScenario } from "@cp/curriculum-schema";
 import { parse } from "yaml";
 import { REPO_ROOT } from "../lib/docs.mjs";
 
@@ -31,9 +31,6 @@ const CONTENT_RULES = [
 /** Code file extension each runner profile executes (starter and its sibling solution). */
 const CODE_EXT = { "standard-c": ".c", "arduino-esp32": ".ino" };
 const BOARD_PART = "board-esp32-devkit-c-v4";
-/** Bench Tier 1 BTN1 (hardware map §3.1): the only button a scenario can press. */
-const BTN1_GPIO = 4;
-const MILLIS_SPAN = 2 ** 32;
 
 /** { "<name>.schema.json": text } for every exported Zod schema, Draft 2020-12. */
 export function renderSchemas() {
@@ -45,53 +42,8 @@ export function renderSchemas() {
   );
 }
 
-// shortcut: CircuitCheckSchema has no hardwareInputs field (frozen in Wave 3), so the bench scenario lives in reserved
-// tokens of the check id; move it into the schema when the Batch 1.7 Studio runner consumes deterministicChecks
-/**
- * HardwareInputs for a code-and-circuit check, read from its id (content/languages/_template/README.md §4.1):
- * loops-<n> (required), tick-<ms>, btn1-held, btn1-tap-<press>-<release>, wrap-<ms>. Throws on a malformed id.
- */
-export function benchScenario(checkId) {
-  const tokens = checkId.split("-");
-  const scenario = {};
-  const number = (index, what, min, max) => {
-    const text = tokens[index] ?? "";
-    const value = /^\d+$/.test(text) ? Number(text) : Number.NaN;
-    if (!(value >= min && value <= max)) {
-      throw new Error(`"${what}" needs a whole number from ${min} to ${max}`);
-    }
-    return value;
-  };
-  const set = (key, value) => {
-    if (key in scenario) throw new Error(`more than one "${key}" token`);
-    scenario[key] = value;
-  };
-  for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i];
-    if (token === "loops") set("maxLoopIterations", number(++i, "loops", 1, 5000));
-    else if (token === "tick") set("loopTickMs", number(++i, "tick", 1, 1000));
-    else if (token === "wrap")
-      set("startMillis", MILLIS_SPAN - number(++i, "wrap", 1, MILLIS_SPAN - 1));
-    else if (token === "btn1" && tokens[i + 1] === "held") {
-      set("pinLevels", { [BTN1_GPIO]: "LOW" });
-      i++;
-    } else if (token === "btn1" && tokens[i + 1] === "tap") {
-      const press = number(i + 2, "btn1-tap press", 0, 3_600_000);
-      const release = number(i + 3, "btn1-tap release", 1, 3_600_000);
-      if (release <= press) throw new Error("btn1-tap must release after it presses");
-      set("pinEvents", [
-        { atMs: press, pin: BTN1_GPIO, level: "LOW" },
-        { atMs: release, pin: BTN1_GPIO, level: "HIGH" },
-      ]);
-      i += 3;
-    } else if (token === "btn1") throw new Error('"btn1" must be followed by "held" or "tap"');
-  }
-  if (!("maxLoopIterations" in scenario)) throw new Error('missing the required "loops-<n>" token');
-  if ("pinLevels" in scenario && "pinEvents" in scenario) {
-    throw new Error("btn1-held and btn1-tap cannot be combined");
-  }
-  return scenario;
-}
+/** One parser for the Studio, the BFF and this gate (DR-W4-003); re-exported under its old name for the tests. */
+export { parseBenchScenario as benchScenario };
 
 function listFiles(root, dir) {
   if (!existsSync(join(root, dir))) return [];
@@ -213,7 +165,7 @@ function checkLesson(root, ctx, lessonRel, lesson) {
     lab.deterministicChecks.forEach((check, i) => {
       const at = `layers.guidedLab.deterministicChecks.${i}`;
       try {
-        benchScenario(check.id);
+        parseBenchScenario(check.id);
       } catch (error) {
         fail(`${at}.id "${check.id}": ${error.message}`);
       }

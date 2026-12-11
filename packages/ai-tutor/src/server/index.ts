@@ -257,7 +257,7 @@ export function createTutorServer(apiKey: string | undefined = process.env.GEMIN
     try {
       const routing = await route(ai, turn, ctx);
       const tierCap = Math.min(3, Math.max(1, turn.hintTier) + (routing.earnedNextHint ? 1 : 0));
-      // shortcut: non-streaming so the guards below see the whole JSON first, stream reply_th over SSE in the Batch 1.7 BFF route
+      // Non-streaming on purpose: the guards below need the whole JSON; apps/web/app/api/ai/tutor/route.ts streams the guarded reply_th over SSE.
       // Tools, system_instruction and generation_config are interaction-scoped: resend every hop.
       const create = (input: string | ToolResult[], previousId: string | undefined) =>
         ai.interactions.create({

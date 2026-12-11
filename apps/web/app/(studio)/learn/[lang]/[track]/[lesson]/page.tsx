@@ -1,0 +1,90 @@
+import defaultMdxComponents from "fumadocs-ui/mdx";
+import type { Metadata } from "next";
+import type { ComponentProps } from "react";
+import { notFound } from "next/navigation";
+import { contentAnchor } from "@/components/ContentAnchor";
+import { Studio } from "@/components/studio/Studio";
+import { toClientLesson } from "@/components/studio/types";
+import { WarmupSlot } from "@/components/studio/Warmup";
+import { CurriculumError, lessonParams, loadCards, loadLesson, loadTrack } from "@/lib/curriculum";
+import { lessonBodies } from "@/lib/source";
+
+interface Props {
+  params: Promise<{ lang: string; track: string; lesson: string }>;
+}
+
+/** Bad slugs (400) and unknown lessons (404) both render the not-found page. */
+async function bundleOf(params: Props["params"]) {
+  const { lang, track, lesson } = await params;
+  try {
+    return loadLesson(lang, track, lesson);
+  } catch (error) {
+    if (error instanceof CurriculumError) notFound();
+    throw error;
+  }
+}
+
+export default async function LessonPage({ params }: Props) {
+  const bundle = await bundleOf(params);
+  const { language, track, lesson } = bundle;
+  const entry = lessonBodies.get(bundle.mdxPath);
+  if (!entry) notFound();
+  const { body: Body, toc } = await entry.load();
+  // Predict and Parsons sit where the lesson authors them, after the history and mental model.
+  const warmupInBody = toc.some((item) => item.url === "#primm-predict");
+  const H2 = defaultMdxComponents.h2;
+  const tracks = language.trackIds.map((id) => {
+    const other = loadTrack(language.id, id).track;
+    return {
+      id,
+      titleTh: other.titleTh,
+      workbenchMode: other.workbenchMode,
+      firstLesson: other.moduleIds[0] ?? "",
+    };
+  });
+  return (
+    <Studio
+      lang={language.id}
+      trackId={track.id}
+      moduleId={lesson.moduleId}
+      trackTitleTh={track.titleTh}
+      lesson={toClientLesson(lesson)}
+      starterCode={bundle.starterCode}
+      lexicon={bundle.lexicon}
+      unlockCards={bundle.unlockCards.map(({ id, titleTh }) => ({ id, titleTh }))}
+      trackLessons={bundle.trackLessons}
+      tracks={tracks}
+      cardsTotal={loadCards(language.id).length}
+      warmupInBody={warmupInBody}
+    >
+      {/* The Studio header is the page h1 (lesson.yaml titleTh); the MDX "# title" line repeats it. */}
+      <Body
+        components={{
+          ...defaultMdxComponents,
+          h1: () => null,
+          h2: (props: ComponentProps<"h2">) =>
+            props.id === "primm-predict" ? (
+              <>
+                <H2 {...props} />
+                <WarmupSlot />
+              </>
+            ) : (
+              <H2 {...props} />
+            ),
+          a: contentAnchor(bundle.mdxPath),
+        }}
+      />
+    </Studio>
+  );
+}
+
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return lessonParams();
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { lesson, track } = await bundleOf(params);
+  return { title: `${lesson.titleTh} · ${track.titleTh}`, description: lesson.titleEn };
+}
