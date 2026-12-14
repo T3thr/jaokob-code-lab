@@ -8,7 +8,7 @@ import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { BRAND_CONFIG } from "@/lib/brand";
 import { type CheckOutcome, profileOf, runChecks } from "@/lib/checks";
 import { learnerStore } from "@/lib/db";
-import { browserRunner } from "@/lib/runner";
+import { browserRunner, clangRunner } from "@/lib/runner";
 import { CodeEditor } from "./CodeEditor";
 import { MemoryView } from "./MemoryView";
 import type { ClientLesson } from "./types";
@@ -24,6 +24,38 @@ const CIRCUIT_TABS: Tab[] = [
   { id: "trace", label: "หน่วยความจำและบิต" },
   { id: "checks", label: "Serial และผลตรวจ" },
 ];
+
+type Engine = "tracer" | "clang";
+/** standard-c engines (DR-W5-002): the Tier A tracer by default, real clang only when chosen. */
+const ENGINES: { id: Engine; label: string; captionTh: string }[] = [
+  {
+    id: "tracer",
+    label: "ตัวจำลองเร็ว Tier A",
+    captionTh: "ไล่โค้ดทีละบรรทัด เห็นหน่วยความจำและคิว stdin ครบทุกขั้น",
+  },
+  {
+    id: "clang",
+    label: "คอมไพเลอร์ Clang WASM",
+    captionTh:
+      "คอมไพล์จริงด้วย clang 22 แล้วรันเป็น WebAssembly แต่ไม่มีภาพหน่วยความจำ ครั้งแรกต้องโหลดราว 104 MB จากนั้นเบราว์เซอร์เก็บไว้ใช้ต่อ",
+  },
+];
+/** Tier B runs the real program, so it has no step-by-step stdin queue or memory trace to show. */
+const CLANG_NO_TRACE =
+  "ผลรอบนี้มาจากคอมไพเลอร์ Clang WASM ซึ่งไม่บันทึกคิว stdin และหน่วยความจำทีละขั้น ถ้าอยากดูส่วนนี้ ก็รันด้วยตัวจำลอง Tier A";
+
+/** Whole percent of the compiler downloaded, or null while the total size is unknown. */
+const percentOf = (done: number, total: number): number | null =>
+  total > 0 && Number.isFinite(done / total)
+    ? Math.min(100, Math.max(0, Math.floor((done / total) * 100)))
+    : null;
+const loadingText = (percent: number | null) =>
+  percent === null
+    ? "กำลังโหลดคอมไพเลอร์ (ครั้งแรกราว 104 MB)"
+    : `กำลังโหลดคอมไพเลอร์ ${percent}% (ครั้งแรกราว 104 MB)`;
+
+const focusRing =
+  "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent";
 
 /** A stdin buffer as chips, so the "\n" a scanf leaves behind is visible. */
 function BufferChips({ text }: { text: string }) {
@@ -129,6 +161,15 @@ export function Workbench(props: WorkbenchProps) {
   const [busy, setBusy] = useState<"run" | "checks" | null>(null);
   const [buttonHeld, setButtonHeld] = useState(false);
   const [announce, setAnnounce] = useState("");
+  const [engine, setEngine] = useState<Engine>("tracer");
+  /** The engine that produced `result`, which may differ from the one selected now. */
+  const [resultEngine, setResultEngine] = useState<Engine>("tracer");
+  const [nuCompat, setNuCompat] = useState(false);
+  /** While a Tier B run waits for the compiler: percent downloaded, or null when the size is unknown. */
+  const [loading, setLoading] = useState<{ percent: number | null } | null>(null);
+  /** Bumped when the learner leaves the lesson, so a run still in flight drops its late callbacks. */
+  const generation = useRef(0);
+  const inFlight = useRef<AbortController | null>(null);
   const code = useRef("");
   const stdin = useRef("");
   const save = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -163,6 +204,9 @@ export function Workbench(props: WorkbenchProps) {
       live = false;
       window.removeEventListener("pagehide", flush);
       flush();
+      // Leaving the lesson stops a run still in flight (its worker is terminated).
+      generation.current++;
+      inFlight.current?.abort();
     };
   }, [lessonKey]);
 
@@ -198,9 +242,19 @@ export function Workbench(props: WorkbenchProps) {
     });
   }, [props.focusPin]);
 
+  /** Starts an abortable run tied to this lesson; `current()` is false once the learner leaves it. */
+  function begin() {
+    const session = generation.current;
+    const controller = new AbortController();
+    inFlight.current = controller;
+    return { signal: controller.signal, current: () => session === generation.current };
+  }
+
   async function run(held = buttonHeld) {
     if (busy) return;
     setBusy("run");
+    const { signal, current } = begin();
+    const used: Engine = !circuit && engine === "clang" ? "clang" : "tracer";
     const request: RunRequest = circuit
       ? {
           executionProfile: "arduino-esp32",
@@ -212,10 +266,27 @@ export function Workbench(props: WorkbenchProps) {
             pinLevels: held ? { 4: "LOW" } : undefined,
           },
         }
-      : { executionProfile: profileOf(lesson), sourceCode: code.current, stdin: stdin.current };
-    const next = await browserRunner().run(request);
-    setResult(next);
+      : {
+          executionProfile: profileOf(lesson),
+          sourceCode: code.current,
+          stdin: stdin.current,
+          ...(nuCompat ? { compatMode: "nu-303203" as const } : {}),
+        };
+    const runner =
+      used === "clang"
+        ? clangRunner((done, total) => {
+            if (!current()) return;
+            const percent = percentOf(done, total);
+            setLoading({ percent });
+            setAnnounce(loadingText(percent));
+          })
+        : browserRunner();
+    const next = await runner.run(request, signal);
+    setLoading(null);
     setBusy(null);
+    if (!current()) return;
+    setResult(next);
+    setResultEngine(used);
     props.onResult(next);
     setAnnounce(
       next.diagnostics.some((d) => d.severity === "error")
@@ -228,9 +299,12 @@ export function Workbench(props: WorkbenchProps) {
   async function check() {
     if (busy) return;
     setBusy("checks");
-    const { outcomes: next } = await runChecks(browserRunner(), lesson, code.current);
-    setOutcomes(next);
+    const { signal, current } = begin();
+    // Lesson checks stay on the strict Tier A tracer whatever engine or mode the learner picked.
+    const { outcomes: next } = await runChecks(browserRunner(), lesson, code.current, signal);
     setBusy(null);
+    if (!current()) return;
+    setOutcomes(next);
     setTab("checks");
     props.onChecked(next);
     setAnnounce(`ผ่าน ${next.filter((o) => o.passed).length} จาก ${next.length} กรณี`);
@@ -260,7 +334,9 @@ export function Workbench(props: WorkbenchProps) {
         <p className="text-xs leading-5 text-ink-muted">
           {circuit
             ? "ทุกค่าที่เห็นมาจากบอร์ดจำลองในเบราว์เซอร์ (หลักฐาน E3) ยังไม่ใช่การวัดบนบอร์ด ESP32 จริง"
-            : "โค้ดรันในเครื่องจำลองบนเบราว์เซอร์ (หลักฐาน E3) ยังไม่ได้คอมไพล์ด้วย gcc บนเครื่องจริง"}
+            : engine === "clang"
+              ? "โค้ดคอมไพล์ด้วย clang 22 แล้วรันเป็น WebAssembly ในเบราว์เซอร์ (หลักฐาน E3) ยังไม่ได้ทดสอบบนเครื่องจริง"
+              : "โค้ดรันในเครื่องจำลองบนเบราว์เซอร์ (หลักฐาน E3) ยังไม่ได้คอมไพล์ด้วย gcc บนเครื่องจริง"}
         </p>
       </header>
 
@@ -309,6 +385,55 @@ export function Workbench(props: WorkbenchProps) {
           {announce}
         </p>
       </div>
+
+      {!circuit && (
+        <div className="grid gap-4">
+          <fieldset className="grid content-start gap-2" aria-describedby={`${baseId}-engine-help`}>
+            <legend className="mb-1 text-sm font-medium">ตัวรันโค้ด</legend>
+            <div className="grid grid-cols-2 gap-1 rounded-[12px] border border-hairline bg-surface p-1">
+              {ENGINES.map((e) => (
+                <label
+                  key={e.id}
+                  className={`flex min-h-11 cursor-pointer items-center justify-center rounded-[8px] px-2 text-center text-sm font-medium text-ink-secondary transition-colors duration-150 hover:text-ink-primary has-[:checked]:bg-raised has-[:checked]:text-ink-primary has-[:disabled]:cursor-not-allowed md:min-h-10 ${focusRing}`}
+                >
+                  <input
+                    type="radio"
+                    name={`${baseId}-engine`}
+                    value={e.id}
+                    checked={engine === e.id}
+                    disabled={busy !== null}
+                    onChange={() => setEngine(e.id)}
+                    className="sr-only"
+                  />
+                  {e.label}
+                </label>
+              ))}
+            </div>
+            <p id={`${baseId}-engine-help`} role="status" className="text-xs leading-5 text-ink-muted tabular-nums">
+              {loading === null
+                ? ENGINES.find((e) => e.id === engine)?.captionTh
+                : loadingText(loading.percent)}
+            </p>
+          </fieldset>
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+            <input
+              type="checkbox"
+              checked={nuCompat}
+              disabled={busy !== null}
+              onChange={(event) => setNuCompat(event.target.checked)}
+              aria-describedby={`${baseId}-compat-help`}
+              className="mt-0.5 size-5 shrink-0 accent-[var(--color-accent-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            />
+            <span className="grid gap-1">
+              <span className="font-medium">โหมดเข้ากันได้กับสมุดแล็บ NU 303203</span>
+              <span id={`${baseId}-compat-help`} className="text-xs leading-5 text-ink-muted">
+                รันโค้ดแบบสมุดแล็บได้ ทั้ง main() ที่ไม่ระบุชนิดค่าคืน conio.h และ getch() พร้อมคำเตือนว่ามาตรฐาน ISO C11 เขียนแบบไหน
+                ส่วนปุ่มตรวจชุดทดสอบยังใช้ตัวจำลอง Tier A ตามมาตรฐานเสมอ
+              </span>
+            </span>
+          </label>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-3">
         <div role="tablist" aria-label="แผงโต๊ะทดลอง" className="flex gap-1 overflow-x-auto border-b border-hairline">
@@ -418,9 +543,14 @@ export function Workbench(props: WorkbenchProps) {
                       ))}
                     </ol>
                   ) : (
-                    <p className="text-ink-secondary">โปรแกรมยังไม่ได้อ่านจาก stdin</p>
+                    <p className="text-ink-secondary">
+                      {result && resultEngine === "clang"
+                        ? CLANG_NO_TRACE
+                        : "โปรแกรมยังไม่ได้อ่านจาก stdin"}
+                    </p>
                   )}
-                  {result && (
+                  {/* libc reads stdin ahead into its own buffer, so Tier B's leftover is not exact. */}
+                  {result && resultEngine === "tracer" && (
                     <p className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                       เหลือในบัฟเฟอร์ <BufferChips text={result.stdinRemaining} />
                     </p>
@@ -431,6 +561,11 @@ export function Workbench(props: WorkbenchProps) {
                   <pre className="min-h-16 overflow-x-auto rounded-[8px] bg-deepest p-3 font-mono text-sm">
                     {result?.stdout}
                   </pre>
+                  {result?.exitCode !== undefined && (
+                    <p className="font-mono text-xs text-ink-muted tabular-nums">
+                      โปรแกรมจบด้วย exit code {result.exitCode}
+                    </p>
+                  )}
                   <Diagnostics result={result} />
                 </div>
               </div>
@@ -440,7 +575,11 @@ export function Workbench(props: WorkbenchProps) {
                 aria-labelledby={`${baseId}-tab-memory`}
                 hidden={tab !== "memory"}
               >
-                <MemoryView result={result} />
+                {result && resultEngine === "clang" ? (
+                  <p className="text-sm leading-6 text-ink-secondary">{CLANG_NO_TRACE}</p>
+                ) : (
+                  <MemoryView result={result} />
+                )}
               </div>
             </>
           )}

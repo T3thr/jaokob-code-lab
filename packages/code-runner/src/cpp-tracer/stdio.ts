@@ -1,7 +1,9 @@
-import { readCString, type Value } from "./memory.ts";
+import type { Value } from "./memory.ts";
 import { type CType, convert, decode, encode, T, typeName } from "./types.ts";
 
 type Warn = (code: string, message: string) => void;
+/** Reads a C string through the interpreter, which checks lifetime and a '\0' within the object (or `limit`). */
+type ReadString = (p: Extract<Value, { k: "ptr" }>, limit?: number) => string;
 
 /** The bytes still waiting in stdin; `'\n'` left by a numeric read stays here until something eats it. */
 export interface StdinQueue {
@@ -119,7 +121,7 @@ const describeArg = (v: Value): string =>
       : typeName(v.type)
     : v.k === "void"
       ? "void"
-      : `${typeName(v.k === "ptr" ? v.type : v.type)}`;
+      : typeName(v.type);
 
 /** Bits a varargs callee would actually see when the caller passed the wrong type (Xtensa: low word first). */
 function reinterpretInt(v: Value): number {
@@ -159,7 +161,7 @@ function pad(body: string, spec: Spec, numeric: boolean): string {
 const INT_CONVERSIONS = "diuxXoc";
 
 /** printf for the Tier A tracer; mismatched arguments are UB, reported like gcc -Wformat. */
-export function formatPrintf(fmt: string, args: Value[], warn: Warn): string {
+export function formatPrintf(fmt: string, args: Value[], warn: Warn, read: ReadString): string {
   let out = "";
   let argIndex = 0;
   let i = 0;
@@ -232,8 +234,13 @@ export function formatPrintf(fmt: string, args: Value[], warn: Warn): string {
       if (arg.k === "ptr" || arg.k === "agg") {
         const ptr =
           arg.k === "ptr" ? arg : { k: "ptr" as const, type: arg.type, base: arg.slot, index: 0 };
-        let text = readCString(ptr);
-        if (precision !== null) text = text.slice(0, precision);
+        if (!ptr.base)
+          warn(
+            "printf-null",
+            `format '${spec.text}' was given a NULL pointer (undefined behavior)`,
+          );
+        // %.Ns reads at most N bytes, so the array needs no '\0' within them (C11 7.21.6.1p8).
+        const text = ptr.base ? read(ptr, precision ?? undefined) : "(null)";
         out += pad(text, spec, false);
       } else {
         warn(
@@ -304,9 +311,14 @@ export function formatPrintf(fmt: string, args: Value[], warn: Warn): string {
 }
 
 /** Arduino Print::print for numbers: integers in a base, floats with Print::printFloat rounding. */
-export function arduinoPrint(v: Value, option: number | undefined, warn: Warn): string {
+export function arduinoPrint(
+  v: Value,
+  option: number | undefined,
+  warn: Warn,
+  read: ReadString,
+): string {
   if (v.k === "ptr" || v.k === "agg")
-    return readCString(v.k === "ptr" ? v : { k: "ptr", type: v.type, base: v.slot, index: 0 });
+    return read(v.k === "ptr" ? v : { k: "ptr", type: v.type, base: v.slot, index: 0 });
   if (v.k === "void") {
     warn("print-void", "cannot print a void value");
     return "";

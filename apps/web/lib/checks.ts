@@ -80,12 +80,13 @@ export async function runChecks(
   runner: LanguageRunnerPort,
   lesson: CheckedLesson,
   sourceCode: string,
+  signal?: AbortSignal,
 ): Promise<{ outcomes: CheckOutcome[]; results: RunResult[] }> {
   const profile = profileOf(lesson);
   const outcomes: CheckOutcome[] = [];
   const results: RunResult[] = [];
   for (const check of lesson.layers.guidedLab.deterministicChecks) {
-    const result = await runner.run(checkRequest(profile, check, sourceCode));
+    const result = await runner.run(checkRequest(profile, check, sourceCode), signal);
     results.push(result);
     outcomes.push(judge(check, result));
   }

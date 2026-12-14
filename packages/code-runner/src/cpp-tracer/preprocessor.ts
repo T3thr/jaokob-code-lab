@@ -1,9 +1,16 @@
 import type { ExecutionProfile } from "@cp/curriculum-schema";
+import { NU_COMPAT, STANDARD_HEADERS, STRICT_REJECT } from "../core/nu-compat.ts";
 import type { DiagnosticItem } from "../core/port.ts";
 import { lex, type Token } from "./lexer.ts";
 
-// shortcut: four headers only, add <string.h> (strcpy, strlen) when a Stage 4+ lesson needs it
-export const SUPPORTED_HEADERS = ["stdio.h", "stdint.h", "stdbool.h", "Arduino.h"] as const;
+/** Headers whose functions the tracer implements; "conio.h" is added only in NU 303203 Compat Mode. */
+export const SUPPORTED_HEADERS = [
+  ...STANDARD_HEADERS,
+  "Arduino.h",
+  "Wire.h",
+  "LiquidCrystal_I2C.h",
+] as const;
+const NULL_HEADERS = ["stdio.h", "stdlib.h", "string.h"];
 
 export interface Macro {
   name: string;
@@ -32,6 +39,14 @@ const ARDUINO_MACROS: Record<string, string> = {
   OUTPUT: "0x03",
   INPUT_PULLUP: "0x05",
   LED_BUILTIN: "2",
+  RISING: "0x01",
+  FALLING: "0x02",
+  CHANGE: "0x03",
+  ONLOW: "0x04",
+  ONHIGH: "0x05",
+  // Places an ISR in IRAM on the real chip; the tracer has one memory, so it expands to nothing.
+  IRAM_ATTR: "",
+  NULL: "((void *)0)",
   DEC: "10",
   HEX: "16",
   OCT: "8",
@@ -42,6 +57,7 @@ export function preprocess(
   source: string,
   profile: ExecutionProfile,
   diagnostics: DiagnosticItem[],
+  nuCompat = false,
 ): Preprocessed {
   const macros = new Map<string, Macro[]>();
   const headers = new Set<string>();
@@ -81,6 +97,19 @@ export function preprocess(
         return blank;
       }
       const header = target.slice(1, end);
+      const warn = (code: string, message: string) =>
+        diagnostics.push({ severity: "warning", code, message, line, column: indent + 1 });
+      if (header === "conio.h") {
+        if (!nuCompat) {
+          fail(STRICT_REJECT.conio, "unsupported-header");
+          return blank;
+        }
+        warn("nu-compat-conio", NU_COMPAT.conio);
+        headers.add(header);
+        return blank;
+      }
+      if (nuCompat && close === '"' && STANDARD_HEADERS.includes(header))
+        warn("nu-compat-quoted-header", NU_COMPAT.quotedHeader(header));
       if (!(SUPPORTED_HEADERS as readonly string[]).includes(header)) {
         fail(
           `'${header}' is not available in the Tier A tracer (supported: ${SUPPORTED_HEADERS.map((h) => `<${h}>`).join(", ")})`,
@@ -90,6 +119,11 @@ export function preprocess(
       }
       headers.add(header);
       if (header === "stdio.h") predefine("EOF", "(-1)");
+      if (header === "stdlib.h") {
+        predefine("EXIT_SUCCESS", "0");
+        predefine("EXIT_FAILURE", "1");
+      }
+      if (NULL_HEADERS.includes(header) && !macros.has("NULL")) predefine("NULL", "((void *)0)");
       return blank;
     }
     if (directive === "define") {

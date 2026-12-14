@@ -1,7 +1,7 @@
 // Regression proof for the Wave 2 Codex review (session 01a25e3e), one block per finding number.
 import { describe, expect, it } from "vitest";
 import type { HardwareInputs, RunResult } from "../core/port.ts";
-import { MAX_STDOUT_BYTES } from "./interpreter.ts";
+import { MAX_STDOUT_BYTES } from "../core/port.ts";
 import { MAX_NESTING } from "./parser.ts";
 import { runCpp } from "./run.ts";
 import { MAX_FIELD } from "./stdio.ts";

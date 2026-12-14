@@ -1,4 +1,9 @@
-import { WorkerRunnerClient, type WorkerLike } from "@cp/code-runner";
+import {
+  ClangWorkerClient,
+  type ClangWorkerMessage,
+  type WorkerLike,
+  WorkerRunnerClient,
+} from "@cp/code-runner";
 
 let client: WorkerRunnerClient | null = null;
 
@@ -12,4 +17,18 @@ export function browserRunner(): WorkerRunnerClient {
       }) as unknown as WorkerLike,
   );
   return client;
+}
+
+/**
+ * Tier B, opt-in: real clang in its own lazy worker chunk. Nothing of it loads until a run creates
+ * the worker; the compiler download then reports progress and stays in Cache Storage.
+ */
+export function clangRunner(onProgress?: (doneLength: number, totalLength: number) => void): ClangWorkerClient {
+  return new ClangWorkerClient(
+    () =>
+      new Worker(new URL("@cp/code-runner/clang-worker", import.meta.url), {
+        type: "module",
+      }) as unknown as WorkerLike<ClangWorkerMessage>,
+    onProgress,
+  );
 }

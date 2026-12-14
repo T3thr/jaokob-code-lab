@@ -1,19 +1,31 @@
 ---
 title: "CHANGELOG"
-timestamp: "2026-12-11T13:46:30+07:00"
+timestamp: "2026-12-15T01:13:49+07:00"
 created_at: "2026-12-04T03:40:27+07:00"
-updated_at: "2026-12-11T13:46:30+07:00"
-version: "1.0.0-phase1-mvp"
+updated_at: "2026-12-15T01:13:49+07:00"
+version: "2.0.0-wave5"
 status: "active"
 owner: "main-director"
 assembly_source: "docs/changelog/YYYY-MM/"
 generator: "tools/docs/assemble-changelog.mjs"
-source_sha256: "f2da32e3f557beb0d0a37b8becc871348fdceaaecb49515148486e67bfbb1c33"
+source_sha256: "28e02ee9b2c4e19885d6b9cd3c0abb9b4d70d8fd97774c634fbde52a44768d1b"
 ---
 
 # Changelog
 
 บันทึกการเปลี่ยนแปลงระดับ Release / Milestone ของคลัง `computer-programming/` ประกอบอัตโนมัติด้วย `pnpm docs:sync` จาก Change Record ใน `docs/changelog/YYYY-MM/` (เรียงใหม่ → เก่าตาม `timestamp`, โซนเวลา `+07:00`) ห้ามแก้ไฟล์นี้ด้วยมือ ให้เพิ่ม Change Record ฉบับใหม่ตาม `docs/changelog/README.md` แทน (บันทึกฉบับเต็มเป็นเอกสารส่วนตัวใน `.gitignore` จึงแสดงเป็นพาธ ไม่ใช่ลิงก์)
+
+## [2.0.0-wave5] - 2026-12-15T01:13:49+07:00 (Wave 5: Step 0.5 NU 303203 Ingestion, Code Runner Tier A Stage 4–6, NU Legacy Compat & Lazy @yowasp/clang WASM Worker)
+
+- **Record ID:** `CR-20261215-0113`
+- **Phase:** Phase 2 / Wave 5 (Step 0/0.5 + Batch 5A–5C)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-15-0113-wave-5-code-runner-wasm-clang.md`
+
+ปิด Wave 5 ของ Phase 2 ครบ 100% (DR-W5-000 ถึง DR-W5-008): จัดระเบียบและถอดความภาพคู่มือ NU 303203 ครบ 78 ภาพ (หน้า 1–76 และภาคผนวก ASCII หน้า 111) พร้อม MANIFEST.sha256 และ INGESTION_LEDGER.yaml, ขยาย @cp/code-runner Tier A รองรับ Stage 4–6 (pointers, static, enum, self-referential struct, string.h, stdlib.h heap + exit, math.h, Arduino Core 3.x ledcAttach/ledcWrite/analogRead/Wire/LiquidCrystal_I2C/attachInterrupt void(void)) และ NU 303203 Legacy Compat Mode โดยคุมขนาด worker อยู่ที่ 27,028 B gzipped (ต่ำกว่า 200 KB), แยก Lazy Tier B @yowasp/clang 22.0.0-git20695-13 + zero-dependency WASI preview1 host + Cache Storage flush ใน worker ชังก์แยก, เพิ่มตัวสลับโหมด/คอมไพเลอร์ใน Studio Workbench, และปิดข้อค้นพบจาก Codex CLI ครบทั้ง 21/21 ข้อ (W5-01..W5-20 + ISR void(void)) ผ่าน 730/730 Vitest x2 + 5/5 production bundle isolation + 91/91 Playwright Multi-Viewport E2E x2 ทั้ง local และ disposable public-only clone
+
+---
 
 ## [1.0.0-phase1-mvp] - 2026-12-11T13:46:30+07:00 (Wave 4: Learning Studio, IC-Datasheet Cards, Fumadocs Portal, BFF SSE & Multi-Viewport E2E (Phase 1 MVP Closeout))
 

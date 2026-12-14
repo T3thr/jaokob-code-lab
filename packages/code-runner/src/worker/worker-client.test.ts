@@ -146,3 +146,35 @@ describe("WorkerRunnerClient", () => {
     expect(worker.onerror).toBeNull();
   });
 });
+
+describe("WorkerRunnerClient cancellation (W5-16)", () => {
+  it("terminates a running worker when its signal aborts and settles as cancelled", async () => {
+    const log: string[] = [];
+    const client = new WorkerRunnerClient(() => nodeWorker(log));
+    const controller = new AbortController();
+    const pending = client.run(
+      request("int main(void) {\n  while (1) {}\n}", 30_000, 50_000_000),
+      controller.signal,
+    );
+    setTimeout(() => controller.abort(), 100);
+    const result = await pending;
+    expect(result.diagnostics).toEqual([
+      expect.objectContaining({ code: "cancelled", severity: "error" }),
+    ]);
+    expect(result.terminatedByGuard).toBeNull();
+    expect(log).toEqual(["terminate"]);
+  });
+
+  it("never starts a worker for a signal that already aborted", async () => {
+    let created = 0;
+    const client = new WorkerRunnerClient(() => {
+      created++;
+      return nodeWorker([]);
+    });
+    const controller = new AbortController();
+    controller.abort();
+    const result = await client.run(request("int main(void){return 0;}", 1_000), controller.signal);
+    expect(result.diagnostics[0]?.code).toBe("cancelled");
+    expect(created).toBe(0);
+  });
+});

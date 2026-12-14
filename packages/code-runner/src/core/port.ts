@@ -43,13 +43,25 @@ export interface HardwareInputs {
   maxLoopIterations?: number;
   maxSteps?: number;
   timeoutMs?: number;
+  /** 12-bit ADC readings (0 to 4095) per pin for analogRead(), e.g. { 34: 2048 } puts POT-1 at mid-scale. */
+  analogLevels?: Record<number, number>;
+  /** Bytes waiting on the Serial port for Serial.available() and Serial.read(). */
+  serialInput?: string;
 }
+
+/**
+ * "strict" is ISO C11/C23. "nu-303203" also accepts the NU 303203 lab-manual idioms (implicit-int
+ * main(), "conio.h" and getch()) on standard-c, with one educational warning for each.
+ */
+export type CompatMode = "strict" | "nu-303203";
 
 export interface RunRequest {
   sourceCode: string;
   executionProfile: ExecutionProfile;
   stdin?: string;
   hardwareInputs?: HardwareInputs;
+  /** Defaults to "strict". */
+  compatMode?: CompatMode;
 }
 
 export interface ExecutionStep {
@@ -89,12 +101,29 @@ export interface MemorySnapshot {
 export interface StdinBufferSnapshot {
   step: number;
   line: number;
-  call: "scanf" | "getchar";
+  call: "scanf" | "getchar" | "getch";
   before: string;
   after: string;
 }
 
 export type RunGuard = "maxSteps" | "timeout";
+
+export type InterruptMode = "RISING" | "FALLING" | "CHANGE" | "ONLOW" | "ONHIGH";
+
+/** Arduino-ESP32 core 3.x peripheral calls beyond plain GPIO, in time order, for the Bench Tier 2 devices. */
+export type HardwareEvent = { atMs: number; step: number } & (
+  | { device: "ledc"; op: "attach"; pin: number; frequency: number; resolutionBits: number }
+  | { device: "ledc"; op: "write"; pin: number; duty: number }
+  | { device: "interrupt"; op: "attach"; pin: number; handler: string; mode: InterruptMode }
+  | { device: "wire"; op: "begin" }
+  | { device: "wire"; op: "beginTransmission"; address: number }
+  | { device: "wire"; op: "write"; value: number }
+  /** status 0 = the address acknowledged, 2 = no device answered (Wire.endTransmission). */
+  | { device: "wire"; op: "endTransmission"; status: number }
+  | { device: "lcd"; op: "init" | "begin" | "backlight" | "clear"; address: number }
+  | { device: "lcd"; op: "setCursor"; address: number; column: number; row: number }
+  | { device: "lcd"; op: "print"; address: number; text: string }
+);
 
 export interface RunResult {
   diagnostics: DiagnosticItem[];
@@ -106,12 +135,16 @@ export interface RunResult {
   pinCommands: PinCommand[];
   pinTelemetry: PinTelemetry[];
   terminatedByGuard: RunGuard | null;
+  /** Status a standard-c program ended with: main's return value or the exit() argument. */
+  exitCode?: number;
+  hardwareEvents?: HardwareEvent[];
 }
 
 /** Adapter contract a language track plugs into (ADR-002); `id` matches language.yaml runnerAdapterId. */
 export interface LanguageRunnerPort {
   readonly id: string;
-  run(request: RunRequest): Promise<RunResult>;
+  /** Aborting `signal` stops a run in flight (a worker is terminated) and settles it as `cancelled`. */
+  run(request: RunRequest, signal?: AbortSignal): Promise<RunResult>;
 }
 
 export const DEFAULT_LIMITS = {
@@ -120,6 +153,21 @@ export const DEFAULT_LIMITS = {
   loopTickMs: 1,
   timeoutMs: 2_000,
 } as const;
+
+/** stdout and Serial output stop growing here (with one warning) so a print loop cannot exhaust memory. */
+export const MAX_STDOUT_BYTES = 1 << 20;
+
+/**
+ * Tier B (@yowasp/clang) limits: `timeoutMs` bounds compile + run once the compiler is loaded;
+ * the first visit downloads about 104 MB, so loading is bounded by `stallMs` without progress.
+ */
+export const CLANG_LIMITS = { timeoutMs: 15_000, stallMs: 30_000 } as const;
+
+/** What the Tier B worker posts: download progress, then `ready` when compiling starts, then the result. */
+export type ClangWorkerMessage =
+  | { kind: "progress"; doneLength: number; totalLength: number }
+  | { kind: "ready" }
+  | { kind: "result"; result: RunResult };
 
 export function emptyResult(request: RunRequest): RunResult {
   return {

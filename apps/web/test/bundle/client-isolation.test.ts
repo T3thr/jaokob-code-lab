@@ -13,6 +13,19 @@ const files = (dir: string): string[] =>
   });
 const text = (path: string) => readFileSync(path, "utf8");
 const clientCode = () => files(STATIC).filter((f) => /\.(?:js|css|json)$/.test(f));
+/** Code only the Tier B clang worker may carry: the WASI host import module and its compiler loader. */
+const TIER_B = ["wasi_snapshot_preview1", "cp-yowasp-clang-v1"] as const;
+
+/** Turbopack compiles each new Worker(new URL(...)) into f("…/turbopack-worker-*.js", [its chunks]). */
+function workerGroups(): string[][] {
+  const groups = new Map<string, string[]>();
+  for (const file of clientCode().filter((f) => f.endsWith(".js")))
+    for (const [, list] of text(file).matchAll(/\.f\("static\/chunks\/turbopack-worker-[\w-]+\.js",(\[[^\]]*\])\)/g)) {
+      const chunks = JSON.parse(list ?? "[]") as string[];
+      if (chunks[0]) groups.set(chunks[0], chunks);
+    }
+  return [...groups.values()];
+}
 
 describe("production client bundle (DR-W4-001)", () => {
   it("exists: this suite runs after next build", () => {
@@ -40,8 +53,40 @@ describe("production client bundle (DR-W4-001)", () => {
     const chunks = join(STATIC, "chunks");
     const bootstrap = readdirSync(chunks).filter((f) => /^turbopack-worker-.*\.js$/.test(f));
     expect(bootstrap.length).toBeGreaterThan(0);
-    const entry = clientCode().filter((f) => /self\.onmessage=.*self\.postMessage/.test(text(f)));
+    const entry = clientCode().filter(
+      (f) => /self\.onmessage=.*self\.postMessage/.test(text(f)) && !text(f).includes(TIER_B[0]),
+    );
     expect(entry).toHaveLength(1);
+  });
+
+  it("keeps Tier A and the lazy Tier B @yowasp/clang worker apart, and both out of first page loads (DR-W5-002)", () => {
+    const groups = workerGroups();
+    const code = (chunks: string[]) => chunks.map((c) => text(join(NEXT, c))).join("\n");
+    const tierB = groups.filter((g) => code(g).includes(TIER_B[0]));
+    const tierA = groups.filter((g) => !code(g).includes(TIER_B[0]) && /self\.onmessage=/.test(code(g)));
+    expect(tierA).toHaveLength(1);
+    expect(tierB).toHaveLength(1);
+    const [a = [], b = []] = [tierA[0], tierB[0]];
+    for (const needle of [...TIER_B, "runClang", "@yowasp/clang"])
+      expect(code(a).includes(needle), `${needle} in the Tier A worker`).toBe(false);
+    expect(a[0]).not.toBe(b[0]);
+
+    // The clang toolchain itself is one more step away: a chunk the Tier B worker imports on its first run.
+    const toolchain = files(join(STATIC, "chunks")).filter((f) => text(f).includes("yowasp-llvm"));
+    expect(toolchain).toHaveLength(1);
+    expect(b.some((c) => toolchain[0]?.endsWith(c))).toBe(false);
+    expect(readdirSync(join(STATIC, "media")).filter((f) => /^llvm\.core\..*\.wasm$|^llvm-resources\..*\.tar$/.test(f))).toHaveLength(2);
+
+    const pages = files(join(NEXT, "server/app")).filter((f) => f.endsWith(".html"));
+    expect(pages.length).toBeGreaterThan(10);
+    for (const page of pages) {
+      const initial = [...text(page).matchAll(/src="\/_next\/(static\/chunks\/[^"]+\.js)"/g)].map((m) => m[1] ?? "");
+      expect(initial.length, page).toBeGreaterThan(0);
+      expect(initial.includes(b[0] ?? ""), `Tier B worker entry loaded by ${page}`).toBe(false);
+      for (const chunk of initial)
+        for (const needle of [...TIER_B, "yowasp-llvm", "llvm.core"])
+          expect(text(join(NEXT, chunk)).includes(needle), `${needle} in ${chunk} on ${page}`).toBe(false);
+    }
   });
 
   it("server-rendered JaoKob sprites use the same /_next/static/media URLs the client renders", () => {

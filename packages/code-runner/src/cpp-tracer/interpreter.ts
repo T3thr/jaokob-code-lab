@@ -1,20 +1,22 @@
 import type { ExecutionProfile } from "@cp/curriculum-schema";
-import type {
-  ArduinoPinMode,
-  DiagnosticItem,
-  FrameSnapshot,
-  HardwareInputs,
-  LogicLevel,
-  RunGuard,
-  RunResult,
+import {
+  type ArduinoPinMode,
+  type DiagnosticItem,
+  type FrameSnapshot,
+  type HardwareEvent,
+  type HardwareInputs,
+  type InterruptMode,
+  type LogicLevel,
+  MAX_STDOUT_BYTES,
+  type RunGuard,
+  type RunResult,
 } from "../core/port.ts";
-import type { Expr, FunctionDef, Initializer, Program, Stmt, VarDecl } from "./ast.ts";
+import { STRICT_REJECT } from "../core/nu-compat.ts";
+import type { Expr, FunctionDef, Initializer, LcdDevice, Program, Stmt, VarDecl } from "./ast.ts";
 import {
   copyInto,
   decodeBytes,
   makeSlot,
-  pointee,
-  readCString,
   type Slot,
   snapshotSlot,
   type Value,
@@ -34,6 +36,7 @@ import {
   convert,
   decode,
   encode,
+  type FunctionType,
   isArithmetic,
   isCharType,
   promote,
@@ -54,16 +57,54 @@ interface Frame {
 
 /** Calls nested deeper than this abort as a stack overflow (ESP32's loop task has an 8 KB stack). */
 const MAX_CALL_DEPTH = 256;
-/** stdout and Serial output stop growing here (with one warning) so a print loop cannot exhaust memory. */
-export const MAX_STDOUT_BYTES = 1 << 20;
 const PIN_MODES: Record<number, ArduinoPinMode> = { 1: "INPUT", 3: "OUTPUT", 5: "INPUT_PULLUP" };
 // Same restrictions as @cp/circuit-sim safety-guards.ts, which this package must not import.
 const SPI_FLASH_PINS: readonly number[] = [6, 7, 8, 9, 10, 11];
 const INPUT_ONLY_PINS: readonly number[] = [34, 35, 36, 37, 38, 39];
+/** ESP32 pins wired to ADC1 (32–39) or ADC2 (0, 2, 4, 12–15, 25–27), per the TRM IO_MUX table. */
+const ADC_PINS: readonly number[] = [
+  0, 2, 4, 12, 13, 14, 15, 25, 26, 27, 32, 33, 34, 35, 36, 37, 38, 39,
+];
+const INTERRUPT_MODES: Record<number, InterruptMode> = {
+  1: "RISING",
+  2: "FALLING",
+  3: "CHANGE",
+  4: "ONLOW",
+  5: "ONHIGH",
+};
+/** Live malloc/calloc bytes; past this malloc returns NULL, the way a full heap does. */
+export const MAX_HEAP_BYTES = 64 * 1024;
+const VOID_PTR: CType = { kind: "pointer", to: T.void };
+const CHAR_PTR: CType = { kind: "pointer", to: T.char };
+
+/** <string.h>, <stdlib.h> and <math.h>: Arduino.h pulls all three into every sketch. */
+const C_LIBRARY: Record<string, CType> = {
+  strlen: T.sizeT,
+  strcpy: CHAR_PTR,
+  strncpy: CHAR_PTR,
+  strcmp: T.int,
+  strcat: CHAR_PTR,
+  memcpy: VOID_PTR,
+  memset: VOID_PTR,
+  abs: T.int,
+  malloc: VOID_PTR,
+  calloc: VOID_PTR,
+  free: T.void,
+  pow: T.double,
+  sqrt: T.double,
+  fabs: T.double,
+};
 
 /** Return types of the library functions each profile provides. */
 export const BUILTINS: Record<ExecutionProfile, Record<string, CType>> = {
-  "standard-c": { printf: T.int, scanf: T.int, getchar: T.int },
+  "standard-c": {
+    printf: T.int,
+    scanf: T.int,
+    getchar: T.int,
+    getch: T.int,
+    exit: T.void,
+    ...C_LIBRARY,
+  },
   "arduino-esp32": {
     pinMode: T.void,
     digitalWrite: T.void,
@@ -74,8 +115,51 @@ export const BUILTINS: Record<ExecutionProfile, Record<string, CType>> = {
     "Serial.print": T.uint,
     "Serial.println": T.uint,
     "Serial.printf": T.uint,
+    "Serial.available": T.int,
+    "Serial.read": T.int,
+    ledcAttach: T.bool,
+    ledcWrite: T.bool,
+    analogRead: T.uint16,
+    map: T.long,
+    constrain: T.long,
+    attachInterrupt: T.void,
+    digitalPinToInterrupt: T.int,
+    "Wire.begin": T.bool,
+    "Wire.beginTransmission": T.void,
+    "Wire.write": T.sizeT,
+    "Wire.endTransmission": T.uint8,
+    ...C_LIBRARY,
   },
 };
+
+/** Methods of a `LiquidCrystal_I2C` object and what they return. */
+export const LCD_METHODS: Record<string, CType> = {
+  init: T.void,
+  begin: T.void,
+  backlight: T.void,
+  clear: T.void,
+  setCursor: T.void,
+  print: T.sizeT,
+};
+
+/** exit(code): unwinds every frame and ends the run cleanly (C11 7.22.4.4). */
+class ProgramExit extends Error {
+  readonly code: number;
+  readonly at: At;
+  constructor(code: number, at: At) {
+    super(`exit(${code})`);
+    this.code = code;
+    this.at = at;
+  }
+}
+
+/** One live malloc/calloc block: a typed array once a pointer type claims it, unsigned char bytes before. */
+interface HeapBlock {
+  bytes: number;
+  line: number;
+  zeroed: boolean;
+  typed: boolean;
+}
 
 class RunAbort extends Error {
   readonly diagnostic: DiagnosticItem;
@@ -96,6 +180,8 @@ export interface MachineOptions {
   maxSteps: number;
   maxLoopIterations: number;
   loopTickMs: number;
+  /** NU 303203 Compat on standard-c: the only setting in which getch() exists. */
+  nuCompat: boolean;
 }
 
 /** Deterministic tree-walking interpreter: one step + memory snapshot per executed statement. */
@@ -112,12 +198,29 @@ export class Machine {
   private stdout = "";
   private clockMs = 0;
   private serialBegun = false;
+  private readonly serialIn: StdinQueue;
+  /** Live blocks only: free() drops a block here, so its memory can be reclaimed. */
+  private readonly heap = new Map<Slot, HeapBlock>();
+  /** Freed blocks, kept weakly for the double-free message. */
+  private readonly freed = new WeakMap<Slot, { line: number; freedLine: number }>();
+  private heapSeq = 0;
+  private heapBytes = 0;
+  /** Objects whose lifetime ended (scope exit or free) and why touching them is undefined behavior. */
+  private readonly dead = new WeakMap<Slot, { code: string; message: string }>();
+  private readonly statics = new Map<VarDecl, Slot>();
+  private readonly staticSlots = new WeakSet<Slot>();
+  private readonly functionSlots = new Map<string, Slot>();
+  private readonly ledc = new Map<number, number>();
+  private readonly lcdsBegun = new Set<string>();
+  private wireAddress: number | null = null;
+  private readonly events: HardwareEvent[] = [];
 
   constructor(program: Program, options: MachineOptions, result: RunResult) {
     this.program = program;
     this.options = options;
     this.result = result;
     this.stdin = { text: toBytes(options.stdin), pos: 0 };
+    this.serialIn = { text: toBytes(options.hardware.serialInput ?? ""), pos: 0 };
   }
 
   run(): RunResult {
@@ -126,8 +229,16 @@ export class Machine {
       let endLine: number;
       if (this.options.profile === "standard-c") {
         const main = this.program.functions.get("main") as FunctionDef;
-        this.callUser(main, [], main);
-        endLine = main.endLine;
+        try {
+          const status = this.callUser(main, [], main);
+          this.result.exitCode = status.k === "num" ? status.n : 0;
+          endLine = main.endLine;
+        } catch (error) {
+          if (!(error instanceof ProgramExit)) throw error;
+          this.result.exitCode = error.code;
+          endLine = error.at.line;
+        }
+        this.reportLeaks();
       } else {
         const setup = this.program.functions.get("setup") as FunctionDef;
         const loop = this.program.functions.get("loop") as FunctionDef;
@@ -137,6 +248,7 @@ export class Machine {
           this.clockMs += this.options.loopTickMs;
         }
         endLine = loop.endLine;
+        this.reportLeaks();
       }
       this.step(endLine, "end");
     } catch (error) {
@@ -156,6 +268,7 @@ export class Machine {
         this.result.terminatedByGuard = error.guard;
       } else throw error;
     }
+    if (this.events.length) this.result.hardwareEvents = this.events;
     this.result.stdout = decodeBytes(this.stdout);
     this.result.stdinRemaining = decodeBytes(this.stdin.text.slice(this.stdin.pos));
     this.result.pinTelemetry = [...this.pins]
@@ -240,6 +353,18 @@ export class Machine {
 
   private declareVar(decl: VarDecl, scope: Map<string, Slot>, zeroed: boolean): void {
     if (scope.has(decl.name)) this.fail("redefinition", `redefinition of '${decl.name}'`, decl);
+    if (decl.isStatic && scope !== this.globals) {
+      // A static local is created zeroed and initialized once, then the same object every call.
+      const slot = this.statics.get(decl);
+      if (slot) scope.set(decl.name, slot);
+      else this.statics.set(decl, this.createVar(decl, true, scope));
+      return;
+    }
+    this.createVar(decl, zeroed, scope);
+  }
+
+  /** The name is in scope from its declarator on, so `int *a = malloc(n * sizeof *a)` works. */
+  private createVar(decl: VarDecl, zeroed: boolean, scope: Map<string, Slot>): Slot {
     let type = decl.type;
     if (type.kind === "array" && type.length < 0) {
       let length = -1;
@@ -257,13 +382,16 @@ export class Machine {
       type = { ...type, length };
     }
     const slot = makeSlot(type, decl.name, zeroed, decl.isConst);
-    if (decl.init) this.initialize(slot, decl.init);
+    if (decl.isStatic) this.staticSlots.add(slot);
     scope.set(decl.name, slot);
+    if (decl.init) this.initialize(slot, decl.init);
+    return slot;
   }
 
   private zero(slot: Slot): void {
     slot.n = 0;
     slot.init = true;
+    slot.ref = null;
     for (const item of slot.items ?? []) this.zero(item);
     for (const field of slot.fields?.values() ?? []) this.zero(field);
   }
@@ -322,8 +450,30 @@ export class Machine {
     try {
       return body();
     } finally {
-      frame.scopes.pop();
+      this.endScope(frame.scopes.pop());
     }
+  }
+
+  /** Objects of a closed scope die with it, so a pointer kept past the scope is caught as dangling. */
+  private endScope(scope: Map<string, Slot> | undefined): void {
+    for (const [name, slot] of scope ?? []) {
+      if (this.staticSlots.has(slot)) continue;
+      this.kill(slot, {
+        code: "dangling-pointer",
+        message: `'${name}' no longer exists: its scope ended (dangling pointer, undefined behavior)`,
+      });
+    }
+  }
+
+  private kill(slot: Slot, reason: { code: string; message: string }): void {
+    this.dead.set(slot, reason);
+    for (const item of slot.items ?? []) this.kill(item, reason);
+    for (const field of slot.fields?.values() ?? []) this.kill(field, reason);
+  }
+
+  private live(slot: Slot, at: At): void {
+    const reason = this.dead.get(slot);
+    if (reason) this.fail(reason.code, reason.message, at);
   }
 
   private execBlock(stmts: Stmt[]): Flow {
@@ -424,16 +574,45 @@ export class Machine {
     }
     const global = this.globals.get(name);
     if (global) return global;
+    const fn = this.program.functions.get(name);
+    if (fn) return this.functionSlot(fn);
     return this.fail("undeclared", `'${name}' undeclared (first use in this function)`, at);
   }
 
+  /** The variable a name refers to here, or undefined when it names a function or nothing. */
+  private findVar(name: string): Slot | undefined {
+    for (const scope of [...(this.frames.at(-1)?.scopes ?? [])].reverse()) {
+      const slot = scope.get(name);
+      if (slot) return slot;
+    }
+    return this.globals.get(name);
+  }
+
+  /** A function as an object a pointer can address (`cb = onPress;`, `&onPress`). */
+  private functionSlot(fn: FunctionDef): Slot {
+    let slot = this.functionSlots.get(fn.name);
+    if (!slot) {
+      const type: FunctionType = {
+        kind: "fn",
+        ret: fn.returnType,
+        params: fn.params.map((p) => p.type),
+      };
+      slot = makeSlot(type, fn.name, true, true);
+      this.functionSlots.set(fn.name, slot);
+    }
+    return slot;
+  }
+
   private rvalue(slot: Slot, at: At): Value {
+    this.live(slot, at);
     const { type } = slot;
     if (type.kind === "array" || type.kind === "struct") return { k: "agg", type, slot };
+    if (type.kind === "fn")
+      return { k: "ptr", type: { kind: "pointer", to: type }, base: slot, index: null };
     if (type.kind === "pointer") {
-      const ref =
-        slot.ref ?? this.fail("uninitialized", `pointer '${slot.label}' is used uninitialized`, at);
-      return { k: "ptr", type, base: ref.base, index: ref.index };
+      if (!slot.ref && !slot.init)
+        this.fail("uninitialized", `pointer '${slot.label}' is used uninitialized`, at);
+      return { k: "ptr", type, base: slot.ref?.base ?? null, index: slot.ref?.index ?? null };
     }
     if (!slot.init) {
       this.warn(
@@ -446,6 +625,7 @@ export class Machine {
   }
 
   private truthy(v: Value): boolean {
+    if (v.k === "ptr") return v.base !== null;
     return v.k === "num" ? v.n !== 0 : v.k !== "void";
   }
 
@@ -461,7 +641,7 @@ export class Machine {
       "invalid-operands",
       v.k === "void"
         ? `void value not ignored as it ought to be (operator '${op}')`
-        : `invalid operands to '${op}': arrays and pointers arrive with Stage 4`,
+        : `invalid operands to '${op}' (have '${typeName(v.type)}')`,
       at,
     );
   }
@@ -483,27 +663,24 @@ export class Machine {
       }
       return { base: field, index: null };
     }
+    if (e.kind === "unary" && e.op === "*") return this.deref(this.eval(e.operand), e);
     if (e.kind === "index") {
-      const target = e.target.kind === "str" ? this.stringSlot(e.target) : this.location(e.target);
-      let base = target;
-      let offset = 0;
-      if (target.type.kind === "pointer" && target.ref) {
-        base = target.ref.base;
-        offset = target.ref.index ?? 0;
-      } else if (target.type.kind !== "array") {
-        this.fail("not-array", "subscripted value is neither array nor pointer", e);
-      }
+      const target = this.decay(this.eval(e.target));
+      if (target.k !== "ptr")
+        return this.fail("not-array", "subscripted value is neither array nor pointer", e);
       const index = this.integer(this.eval(e.index), e.index);
-      const length = base.items?.length ?? 0;
-      const at = offset + index;
-      if (at < 0 || at >= length) {
+      // p[i] is *(p + i) (C11 6.5.2.1p2); a pointer to a single object counts as an array of one.
+      const base = target.base;
+      const length = base?.items ? base.items.length : 1;
+      const at = (target.index ?? 0) + index;
+      if (base && (at < 0 || at >= length)) {
         this.fail(
           "array-bounds",
           `index ${index} is out of bounds for '${base.label}' (valid indexes 0 to ${length - 1}; undefined behavior)`,
           e,
         );
       }
-      return { base, index: at };
+      return this.deref({ ...target, index: base?.items ? at : null }, e);
     }
     return this.fail(
       "not-lvalue",
@@ -515,6 +692,79 @@ export class Machine {
   private location(e: Expr): Slot {
     const ref = this.reference(e);
     return (ref.index === null ? ref.base : ref.base.items?.[ref.index]) as Slot;
+  }
+
+  /** The object `*p` names; NULL, one-past-the-end and freed or out-of-scope targets abort. */
+  private deref(v: Value, at: At): { base: Slot; index: number | null } {
+    const p = this.decay(v);
+    if (p.k !== "ptr")
+      return this.fail(
+        "not-pointer",
+        "invalid type argument of unary '*' (have a non-pointer)",
+        at,
+      );
+    if (!p.base)
+      return this.fail(
+        "null-dereference",
+        "dereferencing a NULL pointer (undefined behavior; the real board crashes with a LoadProhibited panic)",
+        at,
+      );
+    this.live(p.base, at);
+    if (!p.base.items && p.index !== null)
+      this.fail(
+        "array-bounds",
+        `the pointer one past '${p.base.label}' cannot be dereferenced (undefined behavior)`,
+        at,
+      );
+    const length = p.base.items?.length ?? 0;
+    if (p.index !== null && (p.index < 0 || p.index >= length)) {
+      this.fail(
+        "array-bounds",
+        `pointer to '${p.base.label}[${p.index}]' is past the end (valid indexes 0 to ${length - 1}; undefined behavior)`,
+        at,
+      );
+    }
+    return { base: p.base, index: p.index };
+  }
+
+  /** The objects from p to the end of its array; a single object counts as an array of one. */
+  private cells(p: Ptr): Slot[] {
+    if (!p.base) return [];
+    if (p.base.items) return p.base.items.slice(p.index ?? 0);
+    return p.index ? [] : [p.base];
+  }
+
+  /** Arrays used as values decay to a pointer to their first element (C11 6.3.2.1p3). */
+  private decay(v: Value): Value {
+    if (v.k !== "agg" || v.type.kind !== "array") return v;
+    return { k: "ptr", type: { kind: "pointer", to: v.type.of }, base: v.slot, index: 0 };
+  }
+
+  /** p + k in elements of the array p points into; only 0 to one past the end may be formed. */
+  private ptrAdd(p: Ptr, k: number, at: At): Ptr {
+    if (k === 0) return p;
+    if (!p.base)
+      return this.fail("null-dereference", "arithmetic on a NULL pointer (undefined behavior)", at);
+    if (p.base.type.kind === "fn")
+      return this.fail("invalid-operands", "arithmetic on a function pointer is not C", at);
+    if (p.base.items && p.index === null)
+      return this.fail(
+        "pointer-arithmetic",
+        `'&${p.base.label}' points at the whole array, which the tracer cannot step; use ${p.base.label} + i`,
+        at,
+      );
+    // A single object is an array of one (C11 6.5.6p7): &x + 1 is its one-past pointer.
+    const scalar = !p.base.items;
+    const length = p.base.items?.length ?? 1;
+    const index = (p.index ?? 0) + k;
+    if (index < 0 || index > length) {
+      this.fail(
+        "pointer-bounds",
+        `pointer arithmetic moves to element ${index} of '${p.base.label}' (valid 0 to ${length}, where ${length} is one past the end; undefined behavior)`,
+        at,
+      );
+    }
+    return { ...p, index: scalar && index === 0 ? null : index };
   }
 
   private stringSlot(e: Extract<Expr, { kind: "str" }>): Slot {
@@ -534,6 +784,7 @@ export class Machine {
 
   /** Writes a value into an object; `initializing` lets a const object receive its initializer. */
   private store(slot: Slot, v: Value, at: At, initializing = false): void {
+    this.live(slot, at);
     if (slot.isConst && !initializing)
       this.fail("read-only", `assignment of read-only variable '${slot.label}'`, at);
     const { type } = slot;
@@ -550,10 +801,13 @@ export class Machine {
       return;
     }
     if (type.kind === "pointer") {
-      if (v.k === "agg" && v.type.kind === "array") slot.ref = { base: v.slot, index: 0 };
-      else if (v.k === "ptr") slot.ref = { base: v.base, index: v.index };
-      else
-        this.fail("incompatible", `incompatible types when assigning to '${typeName(type)}'`, at);
+      const p = this.toPointer(v, type, at);
+      slot.ref = p.base ? { base: p.base, index: p.index } : null;
+      slot.init = true;
+      return;
+    }
+    if (type.kind === "bool" && v.k === "ptr") {
+      slot.n = Number(v.base !== null);
       slot.init = true;
       return;
     }
@@ -566,6 +820,46 @@ export class Machine {
     }
     slot.n = convert(v.n, type);
     slot.init = true;
+  }
+
+  /**
+   * Converts a value to pointer type `to` as assignment, initialization, argument passing and casts
+   * do: 0 becomes NULL, an untyped heap block takes the pointee type, other integers are rejected.
+   */
+  private toPointer(v: Value, to: CType, at: At): Ptr {
+    const target = to.kind === "pointer" ? to.to : T.void;
+    if (v.k === "num") {
+      if (v.n === 0 && v.type.kind !== "float")
+        return { k: "ptr", type: to, base: null, index: null };
+      return this.fail(
+        "int-conversion",
+        `assignment to '${typeName(to)}' from '${typeName(v.type)}' makes a pointer from an integer (only 0 or NULL converts)`,
+        at,
+      );
+    }
+    const p = this.decay(v);
+    if (p.k !== "ptr")
+      return this.fail(
+        "incompatible",
+        `incompatible types when assigning to '${typeName(to)}'`,
+        at,
+      );
+    const from = p.type.kind === "pointer" ? p.type.to : T.void;
+    const block = p.base ? this.heap.get(p.base) : undefined;
+    if (block && !block.typed && target.kind !== "void" && p.base)
+      this.typeBlock(p.base, block, target, at);
+    else if (
+      from.kind !== "void" &&
+      target.kind !== "void" &&
+      typeName(from) !== typeName(target)
+    ) {
+      this.warn(
+        "incompatible-pointer-types",
+        `'${typeName(p.type)}' stored into '${typeName(to)}': the pointed-to types differ (the tracer keeps reading the object as '${typeName(from)}')`,
+        at,
+      );
+    }
+    return { ...p, type: to };
   }
 
   private eval(e: Expr): Value {
@@ -582,10 +876,15 @@ export class Machine {
       case "member":
         return this.rvalue(this.location(e), e);
       case "unary":
-        return this.unary(e);
+        return e.op === "*" ? this.rvalue(this.location(e), e) : this.unary(e);
       case "update": {
         const slot = this.location(e.operand);
-        const old = this.num(this.rvalue(slot, e), e, e.op);
+        const current = this.rvalue(slot, e);
+        if (current.k === "ptr") {
+          this.store(slot, this.ptrAdd(current, e.op === "++" ? 1 : -1, e), e);
+          return e.prefix ? this.rvalue(slot, e) : current;
+        }
+        const old = this.num(current, e, e.op);
         if (!isArithmetic(old.type))
           this.fail("invalid-operands", `invalid operand to '${e.op}'`, e);
         const next = this.arithmetic(
@@ -632,6 +931,7 @@ export class Machine {
       case "cast": {
         const v = this.eval(e.operand);
         if (e.type.kind === "void") return VOID;
+        if (e.type.kind === "pointer") return this.toPointer(v, e.type, e);
         if (v.k !== "num" || !isArithmetic(e.type)) {
           return this.fail("invalid-cast", `cannot convert to type '${typeName(e.type)}' here`, e);
         }
@@ -645,6 +945,16 @@ export class Machine {
   }
 
   private unary(e: Extract<Expr, { kind: "unary" }>): Value {
+    // &*p is p and &a[i] is a + i: neither dereferences, so one past the end is fine (C11 6.5.3.2p3).
+    if (e.op === "&" && e.operand.kind === "unary" && e.operand.op === "*")
+      return this.decay(this.eval(e.operand.operand));
+    if (e.op === "&" && e.operand.kind === "index") {
+      const target = this.decay(this.eval(e.operand.target));
+      if (target.k === "ptr" && target.base?.items) {
+        const offset = this.integer(this.eval(e.operand.index), e.operand.index);
+        return this.ptrAdd(target, offset, e);
+      }
+    }
     if (e.op === "&") {
       const ref = this.reference(e.operand);
       const target = (ref.index === null ? ref.base : ref.base.items?.[ref.index]) as Slot;
@@ -655,7 +965,10 @@ export class Machine {
         index: ref.index,
       };
     }
-    const v = this.num(this.eval(e.operand), e, e.op);
+    const operand = this.decay(this.eval(e.operand));
+    if (e.op === "!" && operand.k === "ptr")
+      return { k: "num", type: T.int, n: Number(!operand.base) };
+    const v = this.num(operand, e, e.op);
     if (e.op === "!") return { k: "num", type: T.int, n: Number(v.n === 0) };
     const type = promote(v.type);
     if (e.op === "+") return { k: "num", type, n: convert(v.n, type) };
@@ -666,6 +979,9 @@ export class Machine {
   }
 
   private binary(op: string, a: Value, b: Value, at: At): Value {
+    const pa = this.decay(a);
+    const pb = this.decay(b);
+    if (pa.k === "ptr" || pb.k === "ptr") return this.pointerBinary(op, pa, pb, at);
     const x = this.num(a, at, op);
     const y = this.num(b, at, op);
     if (op === "<<" || op === ">>") return this.shift(op, x, y, at);
@@ -693,6 +1009,48 @@ export class Machine {
       return { k: "num", type, n: convert(bits, type) };
     }
     return this.arithmetic(op, x, y, at);
+  }
+
+  /** p ± k, k + p, p - q and comparisons; relational order needs both pointers in one array. */
+  private pointerBinary(op: string, a: Value, b: Value, at: At): Value {
+    const bad = (): never =>
+      this.fail("invalid-operands", `invalid operands to binary '${op}' with a pointer`, at);
+    if (a.k === "ptr" && b.k === "num" && (op === "+" || op === "-"))
+      return this.ptrAdd(a, op === "+" ? this.integer(b, at) : -this.integer(b, at), at);
+    if (a.k === "num" && b.k === "ptr" && op === "+")
+      return this.ptrAdd(b, this.integer(a, at), at);
+    const nullConstant = (v: Value) => v.k === "num" && v.n === 0 && v.type.kind !== "float";
+    const p =
+      a.k === "ptr"
+        ? a
+        : nullConstant(a)
+          ? ({ k: "ptr", type: VOID_PTR, base: null, index: null } as Ptr)
+          : bad();
+    const q =
+      b.k === "ptr"
+        ? b
+        : nullConstant(b)
+          ? ({ k: "ptr", type: VOID_PTR, base: null, index: null } as Ptr)
+          : bad();
+    const same = p.base === q.base;
+    const offset = (r: Ptr) => r.index ?? 0;
+    if (op === "==" || op === "!=")
+      return {
+        k: "num",
+        type: T.int,
+        n: Number((same && offset(p) === offset(q)) === (op === "==")),
+      };
+    if (!["-", "<", "<=", ">", ">="].includes(op)) return bad();
+    if (!same || !p.base)
+      this.fail(
+        "pointer-compare",
+        `'${op}' on pointers into different objects is undefined behavior (both must point into one array)`,
+        at,
+      );
+    const d = offset(p) - offset(q);
+    if (op === "-") return { k: "num", type: T.int, n: d };
+    const test = op === "<" ? d < 0 : op === "<=" ? d <= 0 : op === ">" ? d > 0 : d >= 0;
+    return { k: "num", type: T.int, n: Number(test) };
   }
 
   /** + - * / % with C semantics: unsigned wraps modulo 2ⁿ, signed overflow is reported as UB. */
@@ -812,16 +1170,29 @@ export class Machine {
       case "sizeofType":
       case "sizeofExpr":
         return T.sizeT;
-      case "unary":
+      case "unary": {
         if (e.op === "&") return { kind: "pointer", to: this.staticType(e.operand) };
-        return e.op === "!" ? T.int : promote(this.staticType(e.operand));
+        if (e.op === "!") return T.int;
+        const t = this.staticType(e.operand);
+        if (e.op !== "*") return promote(t);
+        return t.kind === "pointer" || t.kind === "array"
+          ? t.kind === "pointer"
+            ? t.to
+            : t.of
+          : this.fail("not-pointer", "invalid type argument of unary '*' (have a non-pointer)", e);
+      }
       case "update":
         return this.staticType(e.operand);
       case "binary": {
         if (["==", "!=", "<", "<=", ">", ">=", "&&", "||"].includes(e.op)) return T.int;
         const l = this.staticType(e.left);
         if (e.op === "<<" || e.op === ">>") return promote(l);
-        return usualArithmetic(l, this.staticType(e.right));
+        const r = this.staticType(e.right);
+        const pointerTo = (t: CType): CType | undefined =>
+          t.kind === "pointer" ? t : t.kind === "array" ? { kind: "pointer", to: t.of } : undefined;
+        if (pointerTo(l) && pointerTo(r)) return T.int;
+        const p = pointerTo(l) ?? pointerTo(r);
+        return p ?? usualArithmetic(l, r);
       }
       case "assign":
         return this.staticType(e.target);
@@ -830,19 +1201,41 @@ export class Machine {
         const o = this.staticType(e.otherwise);
         return isArithmetic(t) && isArithmetic(o) ? usualArithmetic(t, o) : t;
       }
-      case "call":
+      case "call": {
+        if (e.callee === "constrain" && !this.program.functions.has("constrain")) {
+          const [x, lo, hi] = e.args.map((a) => this.staticType(a));
+          return usualArithmetic(usualArithmetic(x ?? T.long, lo ?? T.long), hi ?? T.long);
+        }
+        const fnType = this.calleeType(e);
+        if (fnType) return fnType.ret;
+        const method = e.callee.split(".")[1] ?? "";
         return (
           this.program.functions.get(e.callee)?.returnType ??
           BUILTINS[this.options.profile][e.callee] ??
+          (this.program.lcds.has(e.callee.split(".")[0] ?? "") ? LCD_METHODS[method] : undefined) ??
           T.int
         );
+      }
     }
+  }
+
+  /** The function type behind a call through a function pointer variable or expression. */
+  private calleeType(e: Extract<Expr, { kind: "call" }>): FunctionType | undefined {
+    const viaVariable = !e.target && this.findVar(e.callee);
+    const viaExpression =
+      e.target && (e.callee === "" || this.findVar(e.callee.split(".")[0] ?? ""));
+    if (!viaVariable && !viaExpression) return undefined;
+    let t = this.staticType(
+      e.target ?? { kind: "ident", name: e.callee, line: e.line, col: e.col },
+    );
+    if (t.kind === "pointer") t = t.to;
+    return t.kind === "fn" ? t : undefined;
   }
 
   // ── calls ──────────────────────────────────────────────────────────────────
 
   private call(e: Extract<Expr, { kind: "call" }>): Value {
-    const fn = this.program.functions.get(e.callee);
+    const fn = this.pointedFunction(e) ?? this.program.functions.get(e.callee);
     if (fn)
       return this.callUser(
         fn,
@@ -850,6 +1243,36 @@ export class Machine {
         e,
       );
     return this.builtin(e);
+  }
+
+  /** The function a call through a function pointer reaches (`cb(x)`, `(*cb)(x)`, `ops[i](a, b)`). */
+  private pointedFunction(e: Extract<Expr, { kind: "call" }>): FunctionDef | undefined {
+    let callee: Value;
+    if (!e.target) {
+      const slot = this.findVar(e.callee);
+      if (!slot) return undefined;
+      callee = this.rvalue(slot, e);
+    } else if (e.callee === "" || this.findVar(e.callee.split(".")[0] ?? "")) {
+      callee = this.eval(e.target);
+    } else return undefined;
+    const p = this.decay(callee);
+    if (p.k !== "ptr" || (p.base && p.base.type.kind !== "fn"))
+      return this.fail("not-function", "called object is not a function or function pointer", e);
+    if (!p.base)
+      return this.fail(
+        "null-dereference",
+        "calling a NULL function pointer (undefined behavior; the real board crashes)",
+        e,
+      );
+    const fn = this.program.functions.get(p.base.label) as FunctionDef;
+    if (e.args.length !== fn.params.length) {
+      this.fail(
+        "argument-count",
+        `too ${e.args.length < fn.params.length ? "few" : "many"} arguments to function '${fn.name}' through a pointer (expected ${fn.params.length}, got ${e.args.length})`,
+        e,
+      );
+    }
+    return fn;
   }
 
   private callUser(fn: FunctionDef, args: Value[], at: At): Value {
@@ -873,7 +1296,7 @@ export class Machine {
     try {
       flow = this.execBlock(fn.body);
     } finally {
-      this.frames.pop();
+      this.endScope(this.frames.pop()?.scopes[0]);
     }
     const value = flow && typeof flow === "object" ? flow.ret : VOID;
     const { returnType } = fn;
@@ -897,11 +1320,104 @@ export class Machine {
   private builtin(e: Extract<Expr, { kind: "call" }>): Value {
     const args = () => e.args.map((a) => this.eval(a));
     const int = (n: number): Value => ({ k: "num", type: T.int, n });
+    const bool = (ok: boolean): Value => ({ k: "num", type: T.bool, n: Number(ok) });
+    const double = (n: number): Value => ({ k: "num", type: T.double, n });
+    const number = (v: Value | undefined) => this.num(v ?? VOID, e, e.callee).n;
     switch (e.callee) {
+      case "getch": {
+        // getch() exists only in NU 303203 Compat on standard-c, whatever names the program declares.
+        if (this.options.profile !== "standard-c" || !this.options.nuCompat)
+          return this.fail("implicit-declaration", STRICT_REJECT.getch, e);
+        // conio getch(): the next key without echo; at end of input 0, so a trailing getch() ends cleanly.
+        const before = this.stdin.pos;
+        const c =
+          this.stdin.pos < this.stdin.text.length
+            ? this.stdin.text.charCodeAt(this.stdin.pos++)
+            : 0;
+        this.recordStdin("getch", before, e);
+        return int(c);
+      }
+      case "exit":
+        throw new ProgramExit(convert(this.integer(args()[0] ?? VOID, e), T.int), e);
+      case "abs": {
+        const [v] = args();
+        if (v?.k === "num" && v.type.kind === "float" && this.options.profile === "arduino-esp32")
+          return { k: "num", type: v.type, n: Math.abs(v.n) };
+        const n = convert(number(v), T.int);
+        if (n === -(2 ** 31))
+          this.warn(
+            "signed-overflow",
+            "abs(INT_MIN) does not fit in 'int' (undefined behavior)",
+            e,
+          );
+        return int(convert(Math.abs(n), T.int));
+      }
+      case "pow": {
+        const [base, exponent] = args();
+        return double(number(base) ** number(exponent));
+      }
+      case "sqrt":
+        return double(Math.sqrt(number(args()[0])));
+      case "fabs":
+        return double(Math.abs(number(args()[0])));
+      case "malloc":
+        return this.allocate(convert(number(args()[0]), T.sizeT), false, e);
+      case "calloc": {
+        const [count, size] = args().map((v) => convert(number(v), T.sizeT));
+        // count × size is exact here, so an overflowing request fails like a full heap (C11 7.22.3.2).
+        return this.allocate((count ?? 0) * (size ?? 0), true, e);
+      }
+      case "free":
+        this.release(args()[0], e);
+        return VOID;
+      case "strlen":
+        return { k: "num", type: T.sizeT, n: this.cString(args()[0], e, "strlen").length };
+      case "strcmp": {
+        const [a, b] = args();
+        const x = this.cString(a, e, "strcmp");
+        const y = this.cString(b, e, "strcmp");
+        let k = 0;
+        while (k < x.length && x[k] === y[k]) k++;
+        return int((x.charCodeAt(k) || 0) - (y.charCodeAt(k) || 0));
+      }
+      case "strcpy":
+      case "strcat": {
+        const [dst, src] = args();
+        const text = this.cString(src, e, e.callee);
+        const at = e.callee === "strcat" ? this.cString(dst, e, "strcat").length : 0;
+        return this.writeChars(dst, at, `${text}\0`, e);
+      }
+      case "strncpy": {
+        const [dst, src, count] = args();
+        const n = convert(number(count), T.sizeT);
+        // The destination must hold all n bytes before anything is read or padded.
+        const { p, cells } = this.destination(dst, e);
+        this.checkRoom(p, n, cells.length, e);
+        // strncpy reads at most n bytes and pads the rest with '\0'; it adds no '\0' when src is longer.
+        const text = this.cString(src, e, "strncpy", n);
+        return this.writeChars(dst, 0, text.padEnd(n, "\0"), e);
+      }
+      case "memset": {
+        const [dst, value, count] = args();
+        const byte = number(value) & 0xff;
+        const n = convert(number(count), T.sizeT);
+        this.writeBytes(this.region(dst, n, e, "memset"), new Array<number>(n).fill(byte), e);
+        return this.decay(dst ?? VOID);
+      }
+      case "memcpy": {
+        const [dst, src, count] = args();
+        const n = convert(number(count), T.sizeT);
+        const from = this.region(src, n, e, "memcpy");
+        this.writeBytes(this.region(dst, n, e, "memcpy"), this.readBytes(from, n), e, from);
+        return this.decay(dst ?? VOID);
+      }
       case "printf": {
         const [fmt, ...rest] = args();
-        const bytes = formatPrintf(this.formatString(fmt, e), rest, (code, message) =>
-          this.warn(code, message, e),
+        const bytes = formatPrintf(
+          this.formatString(fmt, e),
+          rest,
+          (code, message) => this.warn(code, message, e),
+          (ptr, limit) => this.cString(ptr, e, "printf", limit),
         );
         this.emit(bytes, e);
         // printf returns the bytes written; the output is a byte string, so Thai text counts 3 per letter.
@@ -1001,13 +1517,21 @@ export class Machine {
         let text: string;
         if (e.callee === "Serial.printf") {
           const [fmt, ...rest] = values;
-          text = formatPrintf(this.formatString(fmt, e), rest, (code, message) =>
-            this.warn(code, message, e),
+          text = formatPrintf(
+            this.formatString(fmt, e),
+            rest,
+            (code, message) => this.warn(code, message, e),
+            (ptr, limit) => this.cString(ptr, e, e.callee, limit),
           );
         } else {
           const option = values[1]?.k === "num" ? values[1].n : undefined;
           text = values[0]
-            ? arduinoPrint(values[0], option, (code, message) => this.warn(code, message, e))
+            ? arduinoPrint(
+                values[0],
+                option,
+                (code, message) => this.warn(code, message, e),
+                (ptr) => this.cString(ptr, e, e.callee),
+              )
             : "";
           if (e.callee === "Serial.println") text += "\r\n";
         }
@@ -1022,8 +1546,541 @@ export class Machine {
         this.emit(text, e);
         return { k: "num", type: T.uint, n: text.length };
       }
+      case "Serial.available":
+      case "Serial.read": {
+        const q = this.serialIn;
+        if (!this.serialBegun)
+          this.warn(
+            "serial-not-begun",
+            "Serial used before Serial.begin(): the real board receives nothing",
+            e,
+          );
+        if (e.callee === "Serial.available")
+          return int(this.serialBegun ? q.text.length - q.pos : 0);
+        return int(this.serialBegun && q.pos < q.text.length ? q.text.charCodeAt(q.pos++) : -1);
+      }
+      case "ledcAttach": {
+        const [pinValue, freqValue, bitsValue] = args();
+        const pin = this.pin(pinValue, e);
+        const frequency = this.integer(freqValue ?? VOID, e);
+        const resolutionBits = this.integer(bitsValue ?? VOID, e);
+        if (SPI_FLASH_PINS.includes(pin) || INPUT_ONLY_PINS.includes(pin)) {
+          this.warn(
+            "ledc-pin",
+            `GPIO ${pin} has no output driver for PWM (${SPI_FLASH_PINS.includes(pin) ? "it is wired to the SPI flash" : "it is input-only"}); ledcAttach returns false`,
+            e,
+          );
+          return bool(false);
+        }
+        // The LEDC timer counts an 80 MHz APB clock, so frequency × 2^bits cannot exceed it.
+        if (
+          resolutionBits < 1 ||
+          resolutionBits > 20 ||
+          frequency <= 0 ||
+          frequency * 2 ** resolutionBits > 80_000_000
+        ) {
+          this.warn(
+            "ledc-config",
+            `ledcAttach(${pin}, ${frequency}, ${resolutionBits}) cannot be configured: use 1 to 20 bits with frequency × 2^bits at most 80 MHz (e.g. 5000 Hz at 12 bits); it returns false`,
+            e,
+          );
+          return bool(false);
+        }
+        this.ledc.set(pin, resolutionBits);
+        this.events.push({
+          device: "ledc",
+          op: "attach",
+          pin,
+          frequency,
+          resolutionBits,
+          ...this.when(),
+        });
+        return bool(true);
+      }
+      case "ledcWrite": {
+        const [pinValue, dutyValue] = args();
+        const pin = this.pin(pinValue, e);
+        const duty = convert(this.integer(dutyValue ?? VOID, e), T.uint);
+        const bits = this.ledc.get(pin);
+        if (bits === undefined) {
+          this.warn(
+            "ledc-not-attached",
+            `ledcWrite(${pin}, ...) before ledcAttach(${pin}, frequency, resolution): core 3.x returns false and the pin stays idle`,
+            e,
+          );
+          return bool(false);
+        }
+        if (duty > 2 ** bits)
+          this.warn(
+            "ledc-duty",
+            `duty ${duty} is above ${2 ** bits}, the full scale of ${bits}-bit PWM`,
+            e,
+          );
+        this.events.push({ device: "ledc", op: "write", pin, duty, ...this.when() });
+        return bool(true);
+      }
+      case "analogRead": {
+        const pin = this.pin(args()[0], e);
+        const u16 = (n: number): Value => ({ k: "num", type: T.uint16, n });
+        if (!ADC_PINS.includes(pin)) {
+          this.warn(
+            "not-adc-pin",
+            `GPIO ${pin} has no ADC channel, so analogRead returns 0 (use ADC1 on GPIO 32 to 39, e.g. GPIO 34)`,
+            e,
+          );
+          return u16(0);
+        }
+        const raw = this.options.hardware.analogLevels?.[pin];
+        if (raw === undefined) {
+          this.warn(
+            "floating-adc",
+            `nothing drives GPIO ${pin}: a floating ADC pin reads noise on the real board (the tracer returns 0)`,
+            e,
+          );
+          return u16(0);
+        }
+        return u16(Number.isFinite(raw) ? Math.min(4095, Math.max(0, Math.round(raw))) : 0);
+      }
+      case "map": {
+        // Arduino-ESP32 core 3.x WMath.cpp: integer math in long, and -1 when the input range is empty.
+        const [x, inMin, inMax, outMin, outMax] = args().map(
+          (v): Extract<Value, { k: "num" }> => ({
+            k: "num",
+            type: T.long,
+            n: convert(number(v), T.long),
+          }),
+        );
+        if (!x || !inMin || !inMax || !outMin || !outMax)
+          return this.fail("argument-count", "map() takes 5 arguments", e);
+        const run = this.arithmetic("-", inMax, inMin, e) as Extract<Value, { k: "num" }>;
+        if (run.n === 0) {
+          this.warn(
+            "map-range",
+            "map() input range is empty (in_min == in_max), so it returns -1",
+            e,
+          );
+          return { k: "num", type: T.long, n: -1 };
+        }
+        const rise = this.arithmetic("-", outMax, outMin, e) as Extract<Value, { k: "num" }>;
+        const delta = this.arithmetic("-", x, inMin, e) as Extract<Value, { k: "num" }>;
+        const scaled = this.arithmetic("*", delta, rise, e) as Extract<Value, { k: "num" }>;
+        return this.arithmetic(
+          "+",
+          this.arithmetic("/", scaled, run, e) as Extract<Value, { k: "num" }>,
+          outMin,
+          e,
+        );
+      }
+      case "constrain": {
+        // Arduino.h defines constrain as a macro, so the result keeps the arguments' common type.
+        const [x, low, high] = args().map((v) => this.num(v, e, "constrain"));
+        if (!x || !low || !high)
+          return this.fail("argument-count", "constrain() takes 3 arguments", e);
+        const type = usualArithmetic(usualArithmetic(x.type, low.type), high.type);
+        const pick = x.n < low.n ? low : x.n > high.n ? high : x;
+        return { k: "num", type, n: convert(pick.n, type) };
+      }
+      case "digitalPinToInterrupt":
+        return int(this.pin(args()[0], e));
+      case "attachInterrupt": {
+        const [pinValue, handlerValue, modeValue] = args();
+        const pin = this.pin(pinValue, e);
+        const handler = this.decay(handlerValue ?? VOID);
+        if (handler.k !== "ptr" || handler.base?.type.kind !== "fn")
+          return this.fail(
+            "interrupt-handler",
+            "attachInterrupt needs a function as its handler, e.g. attachInterrupt(digitalPinToInterrupt(4), onPress, FALLING)",
+            e,
+          );
+        const isr = handler.base.type;
+        if (isr.ret.kind !== "void" || isr.params.length > 0)
+          return this.fail(
+            "interrupt-handler",
+            `an interrupt handler must be 'void ${handler.base.label}(void)': the core calls it with no arguments and drops any result (this one is '${typeName(isr)}')`,
+            e,
+          );
+        const mode =
+          INTERRUPT_MODES[this.integer(modeValue ?? VOID, e)] ??
+          this.fail(
+            "interrupt-mode",
+            "the interrupt mode must be RISING, FALLING, CHANGE, ONLOW or ONHIGH",
+            e,
+          );
+        // shortcut: the ISR is recorded, not run on pinEvents edges; call it at delay()/loop-tick edges when a lesson checks an ISR counter
+        this.events.push({
+          device: "interrupt",
+          op: "attach",
+          pin,
+          handler: handler.base.label,
+          mode,
+          ...this.when(),
+        });
+        return VOID;
+      }
+      case "Wire.begin":
+        args();
+        this.events.push({ device: "wire", op: "begin", ...this.when() });
+        return bool(true);
+      case "Wire.beginTransmission": {
+        const address = this.integer(args()[0] ?? VOID, e);
+        this.wireAddress = address;
+        this.events.push({ device: "wire", op: "beginTransmission", address, ...this.when() });
+        return VOID;
+      }
+      case "Wire.write": {
+        if (this.wireAddress === null)
+          this.warn(
+            "wire-no-transmission",
+            "Wire.write() outside Wire.beginTransmission(...) ... Wire.endTransmission()",
+            e,
+          );
+        const value = this.integer(args()[0] ?? VOID, e) & 0xff;
+        this.events.push({ device: "wire", op: "write", value, ...this.when() });
+        return { k: "num", type: T.sizeT, n: 1 };
+      }
+      case "Wire.endTransmission": {
+        args();
+        // Only a declared LCD backpack answers on the bus; any other address gets no ACK (status 2).
+        const known = [...this.program.lcds.values()].some(
+          (lcd) => lcd.address === this.wireAddress,
+        );
+        const status = known ? 0 : 2;
+        this.wireAddress = null;
+        this.events.push({ device: "wire", op: "endTransmission", status, ...this.when() });
+        return { k: "num", type: T.uint8, n: status };
+      }
     }
+    const [object = "", method = ""] = e.callee.split(".");
+    const lcd = this.program.lcds.get(object);
+    if (lcd) return this.lcdCall(e, object, method, lcd);
     return this.fail("implicit-declaration", `implicit declaration of function '${e.callee}'`, e);
+  }
+
+  /** Virtual time and step of a hardware event, like PinCommand's. */
+  private when(): { atMs: number; step: number } {
+    return { atMs: this.clockMs, step: this.result.steps.length - 1 };
+  }
+
+  private lcdCall(
+    e: Extract<Expr, { kind: "call" }>,
+    name: string,
+    method: string,
+    lcd: LcdDevice,
+  ): Value {
+    const values = e.args.map((a) => this.eval(a));
+    const { address } = lcd;
+    switch (method) {
+      case "init":
+      case "begin":
+        this.lcdsBegun.add(name);
+        this.events.push({ device: "lcd", op: method, address, ...this.when() });
+        return VOID;
+      case "backlight":
+      case "clear":
+        this.events.push({ device: "lcd", op: method, address, ...this.when() });
+        return VOID;
+      case "setCursor": {
+        const [column = 0, row = 0] = values.map((v) => this.integer(v, e));
+        if (column < 0 || column >= lcd.columns || row < 0 || row >= lcd.rows)
+          this.warn(
+            "lcd-cursor",
+            `setCursor(${column}, ${row}) is outside the ${lcd.columns}×${lcd.rows} display (columns 0 to ${lcd.columns - 1}, rows 0 to ${lcd.rows - 1})`,
+            e,
+          );
+        this.events.push({ device: "lcd", op: "setCursor", address, column, row, ...this.when() });
+        return VOID;
+      }
+      case "print": {
+        const option = values[1]?.k === "num" ? values[1].n : undefined;
+        const text = values[0]
+          ? arduinoPrint(
+              values[0],
+              option,
+              (code, message) => this.warn(code, message, e),
+              (ptr) => this.cString(ptr, e, `${name}.print`),
+            )
+          : "";
+        if (!this.lcdsBegun.has(name))
+          this.warn(
+            "lcd-not-initialized",
+            `${name}.print() before ${name}.init() or ${name}.begin(): the real LCD shows nothing`,
+            e,
+          );
+        this.events.push({
+          device: "lcd",
+          op: "print",
+          address,
+          text: decodeBytes(text),
+          ...this.when(),
+        });
+        return { k: "num", type: T.sizeT, n: text.length };
+      }
+    }
+    return this.fail("no-member", `'class LiquidCrystal_I2C' has no member named '${method}'`, e);
+  }
+
+  // ── heap and <string.h> ────────────────────────────────────────────────────
+
+  // shortcut: heap blocks show in memorySnapshots only as pointer targets (&heap#1[0]), add a heap section when the Stage 5 Heap Visualizer lesson lands
+  private allocate(bytes: number, zeroed: boolean, at: At): Value {
+    const none: Value = { k: "ptr", type: VOID_PTR, base: null, index: null };
+    if (bytes === 0) {
+      this.warn(
+        "malloc-zero",
+        "allocating 0 bytes gives a pointer you may not dereference; the tracer returns NULL",
+        at,
+      );
+      return none;
+    }
+    if (this.heapBytes + bytes > MAX_HEAP_BYTES) {
+      this.warn(
+        "heap-exhausted",
+        `allocating ${bytes} bytes would pass the ${MAX_HEAP_BYTES}-byte tracer heap, so it returns NULL (always check the result against NULL)`,
+        at,
+      );
+      return none;
+    }
+    const label = `heap#${++this.heapSeq}`;
+    const slot = makeSlot({ kind: "array", of: T.uchar, length: bytes }, label, zeroed);
+    this.heap.set(slot, { bytes, line: at.line, zeroed, typed: false });
+    this.heapBytes += bytes;
+    return { k: "ptr", type: VOID_PTR, base: slot, index: 0 };
+  }
+
+  /** A heap block becomes an array of the first pointee type that claims it (int *p = malloc(...)). */
+  private typeBlock(slot: Slot, block: HeapBlock, target: CType, at: At): void {
+    const size = sizeOf(target);
+    const count = Math.floor(block.bytes / size);
+    if (count < 1)
+      this.fail(
+        "heap-too-small",
+        `the ${block.bytes}-byte block from line ${block.line} is too small for one '${typeName(target)}' (${size} bytes)`,
+        at,
+      );
+    if (block.bytes % size)
+      this.warn(
+        "heap-size",
+        `${block.bytes} bytes is not a whole number of '${typeName(target)}' (${size} bytes each); ${count} fit`,
+        at,
+      );
+    // Bytes memset/memcpy already put into the untyped block carry over into the typed elements.
+    const written = (slot.items ?? []).map((cell) => (cell.init ? cell.n & 0xff : null));
+    const typed = makeSlot({ kind: "array", of: target, length: count }, slot.label, block.zeroed);
+    slot.type = typed.type;
+    slot.items = typed.items;
+    block.typed = true;
+    if (written.some((byte) => byte !== null))
+      this.writeBytes(this.leaves([slot]).leaves, written, at);
+  }
+
+  private release(v: Value | undefined, at: At): void {
+    const p = this.decay(v ?? VOID);
+    if (p.k !== "ptr") this.fail("invalid-free", "free() needs a pointer", at);
+    if (!p.base) return; // free(NULL) does nothing (C11 7.22.3.3).
+    const block = this.heap.get(p.base);
+    if (!block) {
+      const gone = this.freed.get(p.base);
+      if (gone)
+        this.fail(
+          "double-free",
+          `double free of the block allocated on line ${gone.line}, already freed on line ${gone.freedLine} (undefined behavior; the real board aborts)`,
+          at,
+        );
+      this.fail(
+        "invalid-free",
+        `free() of '${p.base.label}', which malloc/calloc did not return (undefined behavior; the real board aborts)`,
+        at,
+      );
+    }
+    if ((p.index ?? 0) !== 0)
+      this.fail(
+        "invalid-free",
+        "free() needs the exact pointer malloc returned, not one moved by pointer arithmetic",
+        at,
+      );
+    this.heap.delete(p.base);
+    this.freed.set(p.base, { line: block.line, freedLine: at.line });
+    this.heapBytes -= block.bytes;
+    this.kill(p.base, {
+      code: "use-after-free",
+      message: `'${p.base.label}' (allocated on line ${block.line}) was freed on line ${at.line} (use after free, undefined behavior)`,
+    });
+  }
+
+  private reportLeaks(): void {
+    const byLine = new Map<number, { bytes: number; count: number }>();
+    for (const block of this.heap.values()) {
+      const leak = byLine.get(block.line) ?? { bytes: 0, count: 0 };
+      leak.bytes += block.bytes;
+      leak.count++;
+      byLine.set(block.line, leak);
+    }
+    for (const [line, { bytes, count }] of byLine)
+      this.warn(
+        "memory-leak",
+        `${bytes} bytes from ${count} allocation${count > 1 ? "s" : ""} on line ${line} were never freed (memory leak)`,
+        { line, col: 1 },
+      );
+  }
+
+  /** The bytes of a NUL-terminated string (at most `limit`); running off the object without a '\0' aborts. */
+  private cString(
+    v: Value | undefined,
+    at: At,
+    fn: string,
+    limit = Number.POSITIVE_INFINITY,
+  ): string {
+    const p = this.decay(v ?? VOID);
+    if (p.k !== "ptr") return this.fail("not-string", `${fn}() needs a char pointer or array`, at);
+    if (!p.base)
+      return this.fail(
+        "null-dereference",
+        `${fn}() was given a NULL pointer (undefined behavior)`,
+        at,
+      );
+    this.live(p.base, at);
+    const cells = this.cells(p);
+    let out = "";
+    for (const cell of cells) {
+      if (out.length >= limit) return out;
+      const byte = cell.n & 0xff;
+      if (byte === 0) return out;
+      out += String.fromCharCode(byte);
+    }
+    if (out.length >= limit) return out;
+    return this.fail(
+      "missing-nul",
+      `'${p.base.label}' has no '\\0' before its end, so ${fn}() reads past it (undefined behavior)`,
+      at,
+    );
+  }
+
+  /** The char objects a destination pointer reaches; NULL, freed and out-of-scope targets abort. */
+  private destination(v: Value | undefined, at: At): { p: Ptr; cells: Slot[] } {
+    const p = this.decay(v ?? VOID);
+    if (p.k !== "ptr" || !p.base)
+      return this.fail("null-dereference", "the destination is not a valid char pointer", at);
+    this.live(p.base, at);
+    return { p, cells: this.cells(p) };
+  }
+
+  private checkRoom(p: Ptr, needed: number, room: number, at: At): void {
+    if (needed > room)
+      this.fail(
+        "buffer-overflow",
+        `writing ${needed} bytes (including '\\0') into '${p.base?.label}', which has room for ${room} (buffer overflow; use a bigger array or strncpy with sizeof)`,
+        at,
+      );
+  }
+
+  /** Writes bytes into a char array at `offset` from the pointer, refusing to overflow it. */
+  private writeChars(v: Value | undefined, offset: number, bytes: string, at: At): Value {
+    const { p, cells } = this.destination(v, at);
+    this.checkRoom(p, offset + bytes.length, cells.length, at);
+    [...bytes].forEach((ch, k) => {
+      const cell = cells[offset + k] as Slot;
+      if (cell.isConst) this.fail("read-only", `cannot write into read-only '${cell.label}'`, at);
+      cell.n = convert(ch.charCodeAt(0), cell.type);
+      cell.init = true;
+    });
+    return p;
+  }
+
+  /** The scalar and pointer objects covering `n` bytes from a pointer, with their byte offsets. */
+  private region(
+    v: Value | undefined,
+    n: number,
+    at: At,
+    fn: string,
+  ): { slot: Slot; offset: number }[] {
+    const p = this.decay(v ?? VOID);
+    if (p.k !== "ptr") return this.fail("not-pointer", `${fn}() needs a pointer`, at);
+    if (!p.base)
+      return this.fail(
+        "null-dereference",
+        `${fn}() was given a NULL pointer (undefined behavior)`,
+        at,
+      );
+    this.live(p.base, at);
+    const { leaves, total } = this.leaves(
+      p.base.items && p.index === null ? [p.base] : this.cells(p),
+    );
+    if (n > total)
+      this.fail(
+        "buffer-overflow",
+        `${fn}() touches ${n} bytes from '${p.base.label}', which has ${total} (buffer overflow; compare the length with sizeof first)`,
+        at,
+      );
+    return leaves.filter((leaf) => leaf.offset < n);
+  }
+
+  /** The scalar and pointer objects inside `objects` laid end to end, with their byte offsets. */
+  private leaves(objects: Slot[]): { leaves: { slot: Slot; offset: number }[]; total: number } {
+    const leaves: { slot: Slot; offset: number }[] = [];
+    let total = 0;
+    const walk = (slot: Slot, offset: number) => {
+      const { type } = slot;
+      if (type.kind === "array")
+        for (const [i, item] of (slot.items ?? []).entries())
+          walk(item, offset + i * sizeOf(type.of));
+      else if (type.kind === "struct")
+        for (const f of type.fields) walk(slot.fields?.get(f.name) as Slot, offset + f.offset);
+      else leaves.push({ slot, offset });
+    };
+    for (const object of objects) {
+      walk(object, total);
+      total += sizeOf(object.type);
+    }
+    return { leaves, total };
+  }
+
+  /** Object bytes of a region; null marks an indeterminate byte or a pointer's address. */
+  private readBytes(leaves: { slot: Slot; offset: number }[], n: number): (number | null)[] {
+    const bytes = new Array<number | null>(n).fill(null);
+    for (const { slot, offset } of leaves) {
+      if (!slot.init || slot.type.kind === "pointer") continue;
+      encode(slot.type, slot.n).forEach((byte, k) => {
+        if (offset + k < n) bytes[offset + k] = byte;
+      });
+    }
+    return bytes;
+  }
+
+  /** Stores bytes over a region; a pointer is only copied whole from a pointer at the same offset. */
+  private writeBytes(
+    leaves: { slot: Slot; offset: number }[],
+    bytes: (number | null)[],
+    at: At,
+    from: { slot: Slot; offset: number }[] = [],
+  ): void {
+    for (const { slot, offset } of leaves) {
+      this.live(slot, at);
+      if (slot.isConst) this.fail("read-only", `cannot write into read-only '${slot.label}'`, at);
+      const size = sizeOf(slot.type);
+      const part = bytes.slice(offset, offset + size);
+      if (slot.type.kind === "pointer") {
+        const source = from.find(
+          (leaf) => leaf.offset === offset && leaf.slot.type.kind === "pointer",
+        );
+        if (source && part.length === size) copyInto(slot, source.slot);
+        else if (part.length === size && part.every((b) => b === 0)) {
+          slot.ref = null;
+          slot.init = true;
+        } else {
+          slot.ref = null;
+          slot.init = false;
+        }
+        continue;
+      }
+      const current = slot.init
+        ? encode(slot.type, slot.n)
+        : new Array<number | null>(size).fill(null);
+      const merged = current.map((byte, k) => (k < part.length ? (part[k] ?? null) : byte));
+      if (merged.every((b) => b !== null)) {
+        slot.n = decode(slot.type, merged as number[]);
+        slot.init = true;
+      } else slot.init = false;
+    }
   }
 
   /**
@@ -1051,9 +2108,8 @@ export class Machine {
   }
 
   private formatString(v: Value | undefined, at: At): string {
-    if (v?.k === "agg" && v.type.kind === "array")
-      return readCString({ k: "ptr", type: v.type, base: v.slot, index: 0 });
-    if (v?.k === "ptr") return readCString(v);
+    if ((v?.k === "agg" && v.type.kind === "array") || v?.k === "ptr")
+      return this.cString(v, at, "printf");
     return this.fail("format-not-string", "format argument is not a string literal", at);
   }
 
@@ -1080,7 +2136,7 @@ export class Machine {
 
   // ── scanf ──────────────────────────────────────────────────────────────────
 
-  private recordStdin(call: "scanf" | "getchar", before: number, at: At): void {
+  private recordStdin(call: "scanf" | "getchar" | "getch", before: number, at: At): void {
     this.result.stdinBufferSnapshots.push({
       step: this.result.steps.length - 1,
       line: at.line,
@@ -1210,13 +2266,14 @@ export class Machine {
     if (!ptr) this.fail("scanf-argument", "scanf argument must be the address of a variable", at);
     const target = scanTargetType(conv, length);
     const spec = `%${length}${conv}`;
+    // NULL, one-past-the-end, freed and out-of-scope targets are reported, never written.
+    const { base, index } = this.deref(ptr, at);
+    const firstSlot = (index === null ? base : base.items?.[index]) as Slot;
 
     if (typeof value === "string") {
       const bytes = conv === "s" ? `${value}\0` : value;
-      const base = ptr.index === null ? null : ptr.base;
-      const first = ptr.index ?? 0;
-      const capacity = base ? (base.items?.length ?? 0) - first : 1;
-      const firstSlot = pointee(ptr) as Slot;
+      const cells = this.cells({ ...ptr, base, index });
+      const capacity = cells.length;
       if (firstSlot.isConst) this.readOnlyScan(firstSlot, at);
       if (!isCharType(firstSlot.type)) {
         this.warn(
@@ -1233,14 +2290,14 @@ export class Machine {
         );
       }
       [...bytes].forEach((ch, k) => {
-        const slot = (base ? base.items?.[first + k] : firstSlot) as Slot;
+        const slot = cells[k] as Slot;
         slot.n = convert(ch.charCodeAt(0), slot.type);
         slot.init = true;
       });
       return;
     }
 
-    const slot = pointee(ptr) as Slot;
+    const slot = firstSlot;
     if (slot.isConst) this.readOnlyScan(slot, at);
     if (!isArithmetic(slot.type))
       this.fail("scanf-argument", `scanf '${spec}' cannot store into '${typeName(slot.type)}'`, at);

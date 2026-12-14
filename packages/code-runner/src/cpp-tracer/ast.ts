@@ -10,12 +10,14 @@ export type Expr = At &
     | { kind: "num"; value: number; type: CType }
     | { kind: "str"; value: string }
     | { kind: "ident"; name: string }
-    | { kind: "unary"; op: "-" | "+" | "!" | "~" | "&"; operand: Expr }
+    | { kind: "unary"; op: "-" | "+" | "!" | "~" | "&" | "*"; operand: Expr }
     | { kind: "update"; op: "++" | "--"; prefix: boolean; operand: Expr }
     | { kind: "binary"; op: string; left: Expr; right: Expr }
     | { kind: "assign"; op: string; target: Expr; value: Expr }
     | { kind: "ternary"; cond: Expr; then: Expr; otherwise: Expr }
-    | { kind: "call"; callee: string; args: Expr[] }
+    /** `callee` names a function, builtin or object method ("Serial.print"); `target` is the callee
+     *  expression when it may be a function pointer (`cb(x)` through a variable, `ops[i](a, b)`). */
+    | { kind: "call"; callee: string; args: Expr[]; target?: Expr }
     | { kind: "index"; target: Expr; index: Expr }
     | { kind: "member"; target: Expr; field: string }
     | { kind: "cast"; type: CType; operand: Expr }
@@ -29,6 +31,8 @@ export interface VarDecl extends At {
   name: string;
   type: CType;
   isConst: boolean;
+  /** A `static` local keeps one zero-initialized object across calls. */
+  isStatic?: boolean;
   /** Array length written as an expression (`int a[N]`); resolved when the declaration runs. */
   lengthExpr?: Expr;
   init?: Initializer;
@@ -68,7 +72,15 @@ export interface FunctionDef extends At {
   declLine: number;
 }
 
+/** A global `LiquidCrystal_I2C lcd(0x27, 16, 2);` object (Arduino sketches only). */
+export interface LcdDevice extends At {
+  address: number;
+  columns: number;
+  rows: number;
+}
+
 export interface Program {
   functions: Map<string, FunctionDef>;
   globals: VarDecl[];
+  lcds: Map<string, LcdDevice>;
 }

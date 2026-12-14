@@ -1,9 +1,10 @@
-// C object model for the ESP32 Xtensa LX6 ILP32 ABI: int/long/float/pointer 4 B, double 8 B, align = size.
-// shortcut: standard-c also uses ILP32 (long = 4 B), add an LP64 model when the Phase 2 clang parity suite lands
+// C object model for the ILP32 ABI shared by the ESP32 Xtensa LX6 and the Tier B @yowasp/clang
+// wasm32-wasi target: int/long/float/pointer 4 B, double 8 B, align = size, so both tiers agree.
 
 export type IntType = { kind: "int"; name: string; size: 1 | 2 | 4; signed: boolean };
 export type FloatType = { kind: "float"; name: "float" | "double"; size: 4 | 8 };
 export type ArrayType = { kind: "array"; of: CType; length: number };
+export type FunctionType = { kind: "fn"; ret: CType; params: CType[] };
 export type StructType = {
   kind: "struct";
   name: string;
@@ -18,7 +19,8 @@ export type CType =
   | FloatType
   | ArrayType
   | { kind: "pointer"; to: CType }
-  | StructType;
+  | StructType
+  | FunctionType;
 
 const int = (name: string, size: 1 | 2 | 4, signed: boolean): IntType => ({
   kind: "int",
@@ -35,6 +37,9 @@ export const T = {
   uint: int("unsigned int", 4, false),
   long: int("long", 4, true),
   ulong: int("unsigned long", 4, false),
+  uchar: int("unsigned char", 1, false),
+  uint8: int("uint8_t", 1, false),
+  uint16: int("uint16_t", 2, false),
   sizeT: int("size_t", 4, false),
   float: { kind: "float", name: "float", size: 4 } as FloatType,
   double: { kind: "float", name: "double", size: 8 } as FloatType,
@@ -47,7 +52,7 @@ export const NAMED_TYPES: ReadonlyMap<string, CType> = new Map<string, CType>([
   ["_Bool", T.bool],
   ["char", T.char],
   ["char signed", int("signed char", 1, true)],
-  ["char unsigned", int("unsigned char", 1, false)],
+  ["char unsigned", T.uchar],
   ["short", int("short", 2, true)],
   ["int short", int("short", 2, true)],
   ["short unsigned", int("unsigned short", 2, false)],
@@ -65,9 +70,9 @@ export const NAMED_TYPES: ReadonlyMap<string, CType> = new Map<string, CType>([
   ["float", T.float],
   ["double", T.double],
   ["int8_t", int("int8_t", 1, true)],
-  ["uint8_t", int("uint8_t", 1, false)],
+  ["uint8_t", T.uint8],
   ["int16_t", int("int16_t", 2, true)],
-  ["uint16_t", int("uint16_t", 2, false)],
+  ["uint16_t", T.uint16],
   ["int32_t", int("int32_t", 4, true)],
   ["uint32_t", int("uint32_t", 4, false)],
   ["size_t", T.sizeT],
@@ -76,8 +81,8 @@ export const NAMED_TYPES: ReadonlyMap<string, CType> = new Map<string, CType>([
 export function sizeOf(t: CType): number {
   switch (t.kind) {
     case "void":
-      return 1;
     case "bool":
+    case "fn":
       return 1;
     case "int":
     case "float":
@@ -122,7 +127,11 @@ export function typeName(t: CType): string {
     case "float":
       return t.name;
     case "pointer":
-      return `${typeName(t.to)} *`;
+      return t.to.kind === "fn"
+        ? `${typeName(t.to.ret)} (*)(${t.to.params.map(typeName).join(", ") || "void"})`
+        : `${typeName(t.to)} *`;
+    case "fn":
+      return `${typeName(t.ret)} (${t.params.map(typeName).join(", ") || "void"})`;
     case "array":
       return `${typeName(t.of)}[${t.length}]`;
     case "struct":

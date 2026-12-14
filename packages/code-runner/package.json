@@ -5,14 +5,17 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./worker": "./src/worker/runner.worker.ts"
+    "./worker": "./src/worker/runner.worker.ts",
+    "./wasm": "./src/wasm/index.ts",
+    "./clang-worker": "./src/worker/clang.worker.ts"
   },
   "scripts": {
     "typecheck": "tsc -p .",
     "test": "vitest run"
   },
   "dependencies": {
-    "@cp/curriculum-schema": "workspace:*"
+    "@cp/curriculum-schema": "workspace:*",
+    "@yowasp/clang": "22.0.0-git20695-13"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

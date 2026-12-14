@@ -10,14 +10,17 @@ export interface Slot {
   isConst: boolean;
   items: Slot[] | null;
   fields: Map<string, Slot> | null;
-  /** Target of a pointer object (array parameters). */
+  /** Target of a pointer object; null with `init` set is a NULL pointer, without it a wild one. */
   ref: { base: Slot; index: number | null } | null;
 }
 
-/** `ptr` addresses base itself (index null) or base.items[index] (array element). */
+/**
+ * `ptr` addresses base itself (index null) or base.items[index] (array element; index may be one
+ * past the end). A null base is the NULL pointer.
+ */
 export type Value =
   | { k: "num"; type: CType; n: number }
-  | { k: "ptr"; type: CType; base: Slot; index: number | null }
+  | { k: "ptr"; type: CType; base: Slot | null; index: number | null }
   | { k: "agg"; type: CType; slot: Slot }
   | { k: "void" };
 
@@ -63,11 +66,12 @@ export function copyInto(target: Slot, source: Slot): void {
 }
 
 export function pointee(p: Extract<Value, { k: "ptr" }>): Slot | undefined {
-  return p.index === null ? p.base : p.base.items?.[p.index];
+  return p.index === null ? (p.base ?? undefined) : p.base?.items?.[p.index];
 }
 
 /** Reads a NUL-terminated byte string starting at a char pointer. */
 export function readCString(p: Extract<Value, { k: "ptr" }>): string {
+  if (!p.base) return "(null)";
   if (p.index === null) return String.fromCharCode(p.base.n & 0xff);
   let out = "";
   for (let i = p.index; i < (p.base.items?.length ?? 0); i++) {
@@ -144,7 +148,7 @@ export function snapshotSlot(name: string, slot: Slot, offset?: number): Variabl
         ? ref.base.label
         : `${ref.base.label}[${ref.index}]`
       : "";
-    return { ...base, value: ref ? `&${target}` : "?", bytes: null };
+    return { ...base, value: ref ? `&${target}` : slot.init ? "NULL" : "?", bytes: null };
   }
   if (!slot.init) return { ...base, value: "?", bytes: null };
   return { ...base, value: formatNumber(type, slot.n), bytes: encode(type, slot.n) };

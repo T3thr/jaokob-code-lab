@@ -1,3 +1,4 @@
+import { NU_COMPAT, STRICT_REJECT } from "../core/nu-compat.ts";
 import type { DiagnosticItem } from "../core/port.ts";
 import type { Expr, Initializer, Param, Program, Stmt, VarDecl } from "./ast.ts";
 import type { Token } from "./lexer.ts";
@@ -17,21 +18,14 @@ const SPECIFIER_WORDS = new Set([
   "_Bool",
 ]);
 const QUALIFIERS = new Set(["const", "volatile"]);
-// shortcut: no static/enum/union/goto/pointers; add pointers with Stage 4, static and enum with Stage 5 (FSM state and named states), union with Stage 6 (protocol frames); goto stays out unless a lesson needs it
-const UNSUPPORTED = new Set([
-  "static",
-  "extern",
-  "enum",
-  "union",
-  "goto",
-  "register",
-  "auto",
-  "inline",
-]);
+// shortcut: no union or goto (DR-W5-005: no Stage 4–6 lesson or NU 303203 lab uses them), add union with a Phase 3+ protocol-frame lesson and goto only if a lesson teaches single-exit cleanup (goto fail)
+const UNSUPPORTED = new Set(["extern", "union", "goto", "register", "auto", "inline"]);
 const KEYWORDS = new Set([
   ...SPECIFIER_WORDS,
   ...QUALIFIERS,
   ...UNSUPPORTED,
+  "static",
+  "enum",
   "if",
   "else",
   "switch",
@@ -85,18 +79,41 @@ class ParseError extends Error {
 const describe = (token: Token) => (token.kind === "eof" ? "end of input" : `'${token.text}'`);
 
 /**
- * Recursive-descent parser for the Stage 0–3 C subset; stops at the first syntax error, gcc style.
+ * Recursive-descent parser for the Stage 0–6 C subset; stops at the first syntax error, gcc style.
  * `cxx` (Arduino sketches are C++) types 'A' as char and true/false as bool, where C uses int.
+ * `nuCompat` accepts the NU 303203 manual's implicit-int `main()` with a warning.
  */
 export function parse(
   tokens: Token[],
   diagnostics: DiagnosticItem[],
   cxx: boolean,
+  nuCompat = false,
 ): Program | null {
   let pos = 0;
   const typedefs = new Map<string, CType>();
   const structs = new Map<string, CType>();
-  const program: Program = { functions: new Map(), globals: [] };
+  const enums = new Map<string, CType>();
+  /** Ordinary identifiers per block: an enumerator's value, or null for a variable that shadows one. */
+  const scopes: Map<string, number | null>[] = [new Map()];
+  const declare = (name: string, value: number | null) => scopes.at(-1)?.set(name, value);
+  const enumerator = (name: string): number | undefined => {
+    for (let i = scopes.length - 1; i >= 0; i--) {
+      const scope = scopes[i] as Map<string, number | null>;
+      if (scope.has(name)) return scope.get(name) ?? undefined;
+    }
+    return undefined;
+  };
+  const scoped = <R>(body: () => R): R => {
+    scopes.push(new Map());
+    try {
+      return body();
+    } finally {
+      scopes.pop();
+    }
+  };
+  /** Structs named before their body, so `struct Node *next;` can point at the struct being defined. */
+  const incomplete = new Set<CType>();
+  const program: Program = { functions: new Map(), globals: [], lcds: new Map() };
 
   const peek = (offset = 0): Token => tokens[Math.min(pos + offset, tokens.length - 1)] as Token;
   const next = (): Token => {
@@ -157,6 +174,8 @@ export function parse(
     (SPECIFIER_WORDS.has(token.text) ||
       QUALIFIERS.has(token.text) ||
       token.text === "struct" ||
+      token.text === "enum" ||
+      token.text === "static" ||
       typedefs.has(token.text) ||
       (NAMED_TYPES.has(token.text) && !KEYWORDS.has(token.text)));
 
@@ -208,8 +227,9 @@ export function parse(
     }
   };
 
-  function parseTypeSpec(): { type: CType; isConst: boolean } {
+  function parseTypeSpec(): { type: CType; isConst: boolean; isStatic: boolean } {
     let isConst = false;
+    let isStatic = false;
     const words: string[] = [];
     let base: CType | undefined;
     const start = peek();
@@ -220,9 +240,15 @@ export function parse(
       if (QUALIFIERS.has(token.text)) {
         isConst ||= token.text === "const";
         next();
+      } else if (token.text === "static") {
+        isStatic = true;
+        next();
       } else if (token.text === "struct" && !base && words.length === 0) {
         next();
         base = parseStructSpec();
+      } else if (token.text === "enum" && !base && words.length === 0) {
+        next();
+        base = parseEnumSpec();
       } else if (SPECIFIER_WORDS.has(token.text) && !base) {
         words.push(next().text);
       } else if (
@@ -234,7 +260,7 @@ export function parse(
         next();
       } else break;
     }
-    if (base) return { type: base, isConst };
+    if (base) return { type: base, isConst, isStatic };
     if (words.length === 0) fail(`expected a type before ${describe(start)}`, start);
     if (words.filter((w) => w === "long").length > 1) {
       fail(
@@ -245,7 +271,7 @@ export function parse(
     }
     const type = NAMED_TYPES.get([...words].sort().join(" "));
     if (!type) fail(`invalid type '${words.join(" ")}'`, start);
-    return { type: type as CType, isConst };
+    return { type: type as CType, isConst, isStatic };
   }
 
   function parseStructSpec(): CType {
@@ -256,12 +282,21 @@ export function parse(
     const tagToken =
       peek().kind === "ident" && !isPunct("{") ? identifier("a struct name") : undefined;
     const tag = tagToken?.text;
+    const known = tag ? structs.get(tag) : undefined;
     if (!accept("{")) {
-      const known = tag ? structs.get(tag) : undefined;
-      if (!known)
-        fail(`unknown struct '${tag ?? ""}' (define its fields before using it)`, tagToken);
-      return known as CType;
+      if (known) return known;
+      if (!tag) return fail("expected '{' after 'struct'");
+      const forward = layoutStruct(tag, []);
+      structs.set(tag, forward);
+      incomplete.add(forward);
+      return forward;
     }
+    // A forward-declared struct is completed in place, so earlier pointers to it see the fields.
+    const struct = known && incomplete.has(known) ? known : layoutStruct(tag ?? "", []);
+    if (tag) structs.set(tag, struct);
+    // In C++ (Arduino sketches) the tag alone names the type: `Output OUTPUTS[]`.
+    if (tag && cxx) typedefs.set(tag, struct);
+    incomplete.add(struct);
     const members: Param[] = [];
     while (!accept("}")) {
       const { type } = parseTypeSpec();
@@ -272,20 +307,87 @@ export function parse(
       } while (accept(","));
       expect(";");
     }
-    const struct = layoutStruct(tag ?? "struct <anonymous>", members);
-    if (tag) structs.set(tag, struct);
+    Object.assign(struct, layoutStruct(tag ?? "struct <anonymous>", members));
+    incomplete.delete(struct);
     return struct;
   }
 
-  /** name plus array suffixes; `[]` stays length -1 until an initializer or parameter decides it. */
-  function parseDeclarator(base: CType, needsConstSize: boolean) {
-    if (isPunct("*"))
-      fail(
-        "pointer declarations arrive with Stage 4 (not supported by the Tier A tracer yet)",
-        peek(),
-        "unsupported",
-      );
-    const nameToken = identifier("an identifier");
+  function parseEnumSpec(): CType {
+    const tagToken =
+      peek().kind === "ident" && !isPunct("{") ? identifier("an enum name") : undefined;
+    const tag = tagToken?.text;
+    if (!accept("{")) {
+      const known = tag ? enums.get(tag) : undefined;
+      if (!known)
+        fail(`unknown enum '${tag ?? ""}' (define its constants before using it)`, tagToken);
+      return known as CType;
+    }
+    // C11 6.7.2.2: enumerators are int constants and an enum object is int-sized.
+    const type: CType = {
+      kind: "int",
+      name: `enum ${tag ?? "<anonymous>"}`,
+      size: 4,
+      signed: true,
+    };
+    let value = 0;
+    while (!accept("}")) {
+      const name = identifier("an enumerator name");
+      if (scopes.at(-1)?.has(name.text)) fail(`redeclaration of '${name.text}'`, name);
+      if (accept("=")) {
+        const at = peek();
+        const folded = constFold(parseTernary());
+        if (folded === undefined)
+          fail(`enumerator value for '${name.text}' is not an integer constant`, at);
+        value = folded as number;
+      }
+      declare(name.text, value++);
+      if (!accept(",")) {
+        expect("}");
+        break;
+      }
+    }
+    if (tag) enums.set(tag, type);
+    if (tag && cxx) typedefs.set(tag, type);
+    return type;
+  }
+
+  /**
+   * `*`s, name, array suffixes and the `(*name)(params)` form of function pointers; `[]` stays
+   * length -1 until an initializer or parameter decides it. `abstract` allows no name (casts,
+   * sizeof, unnamed parameters). `isConst` is the const of the object itself: after the last `*`
+   * for a pointer, from the specifiers otherwise.
+   */
+  // shortcut: const before a `*` (const char *s) does not stop writes through the pointer, track pointee const when a lesson checks it
+  function parseDeclarator(
+    base: CType,
+    needsConstSize: boolean,
+    abstract = false,
+    allowIncomplete = false,
+  ) {
+    let type = base;
+    let pointerConst: boolean | undefined;
+    const pointers = () => {
+      while (accept("*")) {
+        type = { kind: "pointer", to: type };
+        pointerConst = false;
+        while (isWord("const") || isWord("volatile")) {
+          // Consume every qualifier: a `||=` would skip next() once const is seen and loop forever.
+          const qualifier = next().text;
+          if (qualifier === "const") pointerConst = true;
+        }
+      }
+    };
+    pointers();
+    const group = isPunct("(") && isPunct("*", peek(1));
+    const ret = type;
+    if (group) {
+      next();
+      type = T.void;
+      pointers();
+    }
+    const named = peek().kind === "ident" && !KEYWORDS.has(peek().text);
+    const nameToken = abstract && !named ? peek() : identifier("an identifier");
+    const name = abstract && !named ? "" : nameToken.text;
     const dims: { length: number; expr?: Expr }[] = [];
     while (accept("[")) {
       if (accept("]")) {
@@ -299,13 +401,35 @@ export function parse(
       if (folded === undefined && (needsConstSize || dims.length > 0))
         fail("array size must be an integer constant", sizeToken);
       if (folded !== undefined && folded <= 0)
-        fail(`size of array '${nameToken.text}' must be greater than zero`, sizeToken);
+        fail(`size of array '${name}' must be greater than zero`, sizeToken);
       dims.push(folded === undefined ? { length: -1, expr } : { length: folded });
     }
-    let type = base;
+    if (group) {
+      // Inside the group `type` holds only the group's stars; rebuild them around the function.
+      expect(")");
+      const params = parseParams().map((p) => p.type);
+      let stars = type;
+      type = { kind: "fn", ret, params };
+      while (stars.kind === "pointer") {
+        type = { kind: "pointer", to: type };
+        stars = stars.to;
+      }
+    }
     for (let k = dims.length - 1; k >= 0; k--)
       type = { kind: "array", of: type, length: dims[k]?.length ?? -1 };
-    return { name: nameToken.text, type, nameToken, lengthExpr: dims[0]?.expr };
+    let object = type;
+    while (object.kind === "array") object = object.of;
+    if (!allowIncomplete && incomplete.has(object))
+      fail(`unknown struct '${typeName(object)}' (define its fields before using it)`, nameToken);
+    const isConst = pointerConst ?? false;
+    return {
+      name,
+      type,
+      nameToken,
+      lengthExpr: dims[0]?.expr,
+      isConst,
+      pointer: pointerConst !== undefined,
+    };
   }
 
   function parseInitializer(): Initializer {
@@ -326,20 +450,26 @@ export function parse(
     return { kind: "initList", items, line: open.line, col: open.col };
   }
 
-  function parseDeclarations(base: { type: CType; isConst: boolean }): VarDecl[] {
+  function parseDeclarations(base: {
+    type: CType;
+    isConst: boolean;
+    isStatic: boolean;
+  }): VarDecl[] {
     const decls: VarDecl[] = [];
     let declarator = parseDeclarator(base.type, false);
     for (;;) {
-      if (base.type.kind === "void")
+      if (declarator.type.kind === "void")
         fail(`variable '${declarator.name}' declared void`, declarator.nameToken);
       const decl: VarDecl = {
         name: declarator.name,
         type: declarator.type,
-        isConst: base.isConst,
+        isConst: declarator.pointer ? declarator.isConst : base.isConst,
         line: declarator.nameToken.line,
         col: declarator.nameToken.col,
       };
+      if (base.isStatic) decl.isStatic = true;
       if (declarator.lengthExpr) decl.lengthExpr = declarator.lengthExpr;
+      declare(decl.name, null);
       if (accept("=")) decl.init = parseInitializer();
       decls.push(decl);
       if (!accept(",")) break;
@@ -360,8 +490,7 @@ export function parse(
     const params: Param[] = [];
     do {
       const { type } = parseTypeSpec();
-      const named = peek().kind === "ident" && !KEYWORDS.has(peek().text);
-      const declarator = named ? parseDeclarator(type, false) : { name: "", type };
+      const declarator = parseDeclarator(type, false, true);
       // C adjusts an array parameter to a pointer to its element (C11 6.7.6.3).
       const adjusted: CType =
         declarator.type.kind === "array"
@@ -408,7 +537,10 @@ export function parse(
         nameToken,
       );
     }
-    const body = parseBlock();
+    const body = scoped(() => {
+      for (const param of params) declare(param.name, null);
+      return parseBlock();
+    });
     program.functions.set(nameToken.text, {
       name: nameToken.text,
       returnType,
@@ -423,7 +555,7 @@ export function parse(
 
   function parseTypedef(): void {
     const base = parseTypeSpec();
-    const declarator = parseDeclarator(base.type, true);
+    const declarator = parseDeclarator(base.type, true, false, true);
     typedefs.set(declarator.name, declarator.type);
     expect(";");
   }
@@ -433,19 +565,73 @@ export function parse(
       parseTypedef();
       return;
     }
-    const base = parseTypeSpec();
-    if (accept(";")) return;
-    if (isPunct("*")) parseDeclarator(base.type, false);
-    const nameToken = identifier("an identifier");
-    if (isPunct("(")) {
-      parseFunction(base.type, nameToken);
+    if (cxx && isWord("LiquidCrystal_I2C")) {
+      parseLcd();
       return;
     }
-    pos--;
+    if (isWord("main") && isPunct("(", peek(1))) {
+      const token = next();
+      if (!nuCompat) fail(STRICT_REJECT.implicitMain, token, "implicit-main");
+      diagnostics.push({
+        severity: "warning",
+        code: "nu-compat-implicit-main",
+        message: NU_COMPAT.implicitMain,
+        line: token.line,
+        column: token.col,
+      });
+      parseFunction(T.int, token);
+      return;
+    }
+    const base = parseTypeSpec();
+    if (accept(";")) return;
+    const declarators = pos;
+    let returnType = base.type;
+    while (accept("*")) returnType = { kind: "pointer", to: returnType };
+    if (peek().kind === "ident" && isPunct("(", peek(1))) {
+      parseFunction(returnType, identifier("an identifier"));
+      return;
+    }
+    pos = declarators;
     program.globals.push(...parseDeclarations(base));
   }
 
+  /** `LiquidCrystal_I2C lcd(0x27, 16, 2);`: the I2C backpack address, then columns and rows. */
+  function parseLcd(): void {
+    const typeToken = next();
+    const name = identifier("an object name");
+    expect("(");
+    const args: number[] = [];
+    if (!accept(")")) {
+      do {
+        const at = peek();
+        const value = constFold(parseAssignment());
+        if (value === undefined) fail("LiquidCrystal_I2C arguments must be integer constants", at);
+        args.push(value as number);
+      } while (accept(","));
+      expect(")");
+    }
+    expect(";");
+    if (args.length !== 3)
+      fail(
+        "LiquidCrystal_I2C needs (address, columns, rows), e.g. LiquidCrystal_I2C lcd(0x27, 16, 2);",
+        typeToken,
+      );
+    if (program.lcds.has(name.text)) fail(`redefinition of '${name.text}'`, name);
+    const [address = 0, columns = 0, rows = 0] = args;
+    program.lcds.set(name.text, {
+      address,
+      columns,
+      rows,
+      line: typeToken.line,
+      col: typeToken.col,
+    });
+  }
+
   function parseBlock(): Stmt[] {
+    return scoped(parseBlockBody);
+  }
+
+  function parseBlockBody(): Stmt[] {
     expect("{");
     const body: Stmt[] = [];
     while (!isPunct("}")) {
@@ -498,26 +684,8 @@ export function parse(
           expect(";");
           return { kind: "doWhile", body, cond, condLine: whileToken.line, ...at };
         }
-        case "for": {
-          next();
-          expect("(");
-          const stmt: Extract<Stmt, { kind: "for" }> = {
-            kind: "for",
-            body: { kind: "empty", ...at },
-            ...at,
-          };
-          if (!accept(";")) {
-            stmt.init = isTypeStart()
-              ? { kind: "decl", decls: parseDeclarations(parseTypeSpec()), ...at }
-              : { kind: "expr", expr: parseExprThen(";"), ...at };
-          }
-          if (!isPunct(";")) stmt.cond = parseExpr();
-          expect(";");
-          if (!isPunct(")")) stmt.update = parseExpr();
-          expect(")");
-          stmt.body = parseStatement();
-          return stmt;
-        }
+        case "for":
+          return scoped(() => parseFor(at));
         case "switch": {
           next();
           expect("(");
@@ -555,12 +723,39 @@ export function parse(
             "unsupported",
           );
       }
-      if (isTypeStart()) return { kind: "decl", decls: parseDeclarations(parseTypeSpec()), ...at };
+      if (isTypeStart()) {
+        const base = parseTypeSpec();
+        // `enum { A, B };` and `struct S { int x; };` declare only a type (C11 6.7p2).
+        if (accept(";")) return { kind: "empty", ...at };
+        return { kind: "decl", decls: parseDeclarations(base), ...at };
+      }
       if (!KEYWORDS.has(token.text) && peek(1).kind === "ident" && !KEYWORDS.has(peek(1).text)) {
         fail(`unknown type name '${token.text}'`, token);
       }
     }
     return { kind: "expr", expr: parseExprThen(";"), ...at };
+  }
+
+  /** `for` gets its own scope, so a declaration in its first clause ends with the loop. */
+  function parseFor(at: { line: number; col: number }): Stmt {
+    next();
+    expect("(");
+    const stmt: Extract<Stmt, { kind: "for" }> = {
+      kind: "for",
+      body: { kind: "empty", ...at },
+      ...at,
+    };
+    if (!accept(";")) {
+      stmt.init = isTypeStart()
+        ? { kind: "decl", decls: parseDeclarations(parseTypeSpec()), ...at }
+        : { kind: "expr", expr: parseExprThen(";"), ...at };
+    }
+    if (!isPunct(";")) stmt.cond = parseExpr();
+    expect(";");
+    if (!isPunct(")")) stmt.update = parseExpr();
+    expect(")");
+    stmt.body = parseStatement();
+    return stmt;
   }
 
   function parseExprThen(terminator: string): Expr {
@@ -581,7 +776,12 @@ export function parse(
     const target = parseTernary();
     const op = peek();
     if (op.kind !== "punct" || !ASSIGN_OPS.has(op.text)) return target;
-    if (target.kind !== "ident" && target.kind !== "index" && target.kind !== "member") {
+    if (
+      target.kind !== "ident" &&
+      target.kind !== "index" &&
+      target.kind !== "member" &&
+      !(target.kind === "unary" && target.op === "*")
+    ) {
       fail("lvalue required as left operand of assignment", op);
     }
     next();
@@ -640,21 +840,15 @@ export function parse(
         ...at,
       };
     }
-    if (isPunct("-") || isPunct("+") || isPunct("!") || isPunct("~") || isPunct("&")) {
+    if (["-", "+", "!", "~", "&", "*"].some((op) => isPunct(op))) {
       next();
       return {
         kind: "unary",
-        op: token.text as "-" | "+" | "!" | "~" | "&",
+        op: token.text as "-" | "+" | "!" | "~" | "&" | "*",
         operand: parseUnary(),
         ...at,
       };
     }
-    if (isPunct("*"))
-      fail(
-        "pointer dereference arrives with Stage 4 (not supported by the Tier A tracer yet)",
-        token,
-        "unsupported",
-      );
     if (isWord("sizeof")) {
       next();
       if (isPunct("(") && isTypeStart(peek(1))) {
@@ -675,14 +869,7 @@ export function parse(
   }
 
   function parseTypeName(): CType {
-    const { type } = parseTypeSpec();
-    if (isPunct("*"))
-      fail(
-        "pointer types arrive with Stage 4 (not supported by the Tier A tracer yet)",
-        peek(),
-        "unsupported",
-      );
-    return type;
+    return parseDeclarator(parseTypeSpec().type, true, true).type;
   }
 
   function parsePostfix(): Expr {
@@ -696,15 +883,17 @@ export function parse(
         expr = { kind: "index", target: expr, index, ...at };
       } else if (accept(".")) {
         expr = { kind: "member", target: expr, field: identifier("a member name").text, ...at };
-      } else if (isPunct("->")) {
-        fail("'->' needs pointers, which arrive with Stage 4", token, "unsupported");
+      } else if (accept("->")) {
+        // p->field is (*p).field (C11 6.5.2.3p4).
+        const target: Expr = { kind: "unary", op: "*", operand: expr, ...at };
+        expr = { kind: "member", target, field: identifier("a member name").text, ...at };
       } else if (isPunct("(")) {
         const callee =
           expr.kind === "ident"
             ? expr.name
             : expr.kind === "member" && expr.target.kind === "ident"
               ? `${expr.target.name}.${expr.field}`
-              : fail("called object is not a function", token);
+              : "";
         next();
         const args: Expr[] = [];
         if (!accept(")")) {
@@ -712,7 +901,9 @@ export function parse(
           while (accept(","));
           expect(")");
         }
-        expr = { kind: "call", callee, args, line: expr.line, col: expr.col };
+        const call: Expr = { kind: "call", callee, args, line: expr.line, col: expr.col };
+        if (expr.kind !== "ident") call.target = expr;
+        expr = call;
       } else if (isPunct("++") || isPunct("--")) {
         next();
         expr = {
@@ -751,6 +942,11 @@ export function parse(
         }
         if (KEYWORDS.has(token.text))
           return fail(`expected expression before '${token.text}'`, token);
+        {
+          // The innermost declaration wins, so a local variable shadows an outer enumerator.
+          const value = enumerator(token.text);
+          if (value !== undefined) return { kind: "num", value, type: T.int, ...at };
+        }
         return { kind: "ident", name: token.text, ...at };
       case "punct":
         if (token.text === "(") {
