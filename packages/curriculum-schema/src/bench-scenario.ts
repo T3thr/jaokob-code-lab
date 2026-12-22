@@ -11,15 +11,23 @@ export interface BenchScenario {
   startMillis?: number;
   pinLevels?: Record<number, Level>;
   pinEvents?: { atMs: number; pin: number; level: Level }[];
+  /** 12-bit ADC1 readings, e.g. { 34: 2048 } puts POT-1 at mid-scale. */
+  analogLevels?: Record<number, number>;
 }
 
 /** Bench Tier 1 BTN1 (hardware map §3.1): the only button a scenario can press. */
 const BTN1_GPIO = 4;
+/** Bench Tier 2 ADC1 inputs a scenario can set: POT-1 on GPIO 34, LDR on GPIO 35. */
+const ADC_GPIO: ReadonlyMap<string, number> = new Map([
+  ["adc34", 34],
+  ["adc35", 35],
+]);
 const MILLIS_SPAN = 2 ** 32;
 
 /**
  * HardwareInputs for a code-and-circuit check, read from its id (content/languages/_template/README.md §4.1):
- * loops-<n> (required), tick-<ms>, btn1-held, btn1-tap-<press>-<release>, wrap-<ms>. Throws on a malformed id.
+ * loops-<n> (required), tick-<ms>, btn1-held, btn1-tap-<press>-<release>, wrap-<ms>,
+ * adc34-<raw> and adc35-<raw> (0 to 4095). Throws on a malformed id.
  */
 export function parseBenchScenario(checkId: string): BenchScenario {
   const tokens = checkId.split("-");
@@ -37,12 +45,20 @@ export function parseBenchScenario(checkId: string): BenchScenario {
     scenario[key] = value;
   };
   for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i];
+    const token = tokens[i] ?? "";
+    const adcGpio = ADC_GPIO.get(token);
     if (token === "loops") set("maxLoopIterations", number(++i, "loops", 1, 5000));
     else if (token === "tick") set("loopTickMs", number(++i, "tick", 1, 1000));
     else if (token === "wrap")
       set("startMillis", MILLIS_SPAN - number(++i, "wrap", 1, MILLIS_SPAN - 1));
-    else if (token === "btn1" && tokens[i + 1] === "held") {
+    else if (adcGpio !== undefined) {
+      if (scenario.analogLevels && adcGpio in scenario.analogLevels)
+        throw new Error(`more than one "${token}" token`);
+      scenario.analogLevels = {
+        ...scenario.analogLevels,
+        [adcGpio]: number(++i, token, 0, 4095),
+      };
+    } else if (token === "btn1" && tokens[i + 1] === "held") {
       set("pinLevels", { [BTN1_GPIO]: "LOW" });
       i++;
     } else if (token === "btn1" && tokens[i + 1] === "tap") {

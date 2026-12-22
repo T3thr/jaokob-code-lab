@@ -144,14 +144,15 @@ export const grantTier = (current: LessonProgress["unlockedHintTier"], requested
 
 /**
  * Reruns the lesson checks on the submitted code with the inline tracer (bounded by its step and
- * loop guards) and, on a circuit lesson, replays every run's pin commands on the bench.
+ * loop guards) and, on a circuit lesson, replays every run's pins and peripherals on its bench tier.
  */
 export async function trustedChecks(bundle: LessonBundle, code: string) {
   const { outcomes, results } = await runChecks(inlineCppRunner, bundle.lesson, code);
   const alerts = new Map<string, CircuitAlert>();
   if (bundle.lesson.workbenchMode === "code-and-circuit") {
-    for (const result of results)
-      for (const alert of simulateBench(result.pinCommands).alerts)
+    const tier = bundle.lesson.layers.guidedLab.benchTier;
+    for (const { pinCommands, hardwareEvents } of results)
+      for (const alert of simulateBench(pinCommands, { tier, hardwareEvents }).alerts)
         alerts.set(`${alert.code}:${alert.gpio}:${alert.partId ?? ""}`, alert);
   }
   return {

@@ -1,13 +1,44 @@
 import { z } from "zod";
 import { uniqueIds } from "./common.ts";
 
-// shortcut: Bench Tier 1 part types only, extend when Stage 4–6 actuators (potentiometer, LDR, relay, LCD) land in Phase 2
+/** `wokwi-*` parts exist in @wokwi/elements 1.9.2; `cp-*` are JaoKob modules Wokwi has no part for (DR-W6-001). */
 export const WokwiPartTypeSchema = z.enum([
   "board-esp32-devkit-c-v4",
   "wokwi-led",
   "wokwi-resistor",
   "wokwi-pushbutton",
+  "wokwi-potentiometer",
+  "wokwi-photoresistor-sensor",
+  "wokwi-lcd1602",
+  "wokwi-lcd2004",
+  "wokwi-ks2e-m-dc5",
+  "cp-opto-relay",
+  "cp-diode-1n4007",
+  "cp-l298n",
+  "cp-dc-motor",
 ]);
+
+/** GPIOs whose board-esp32-devkit-c-v4 pin is not named by its number (wokwi-boards board.json). */
+const WOKWI_NAMED_PINS: Readonly<Record<number, string>> = {
+  1: "TX",
+  3: "RX",
+  6: "CLK",
+  7: "D0",
+  8: "D1",
+  9: "D2",
+  10: "D3",
+  11: "CMD",
+  36: "VP",
+  39: "VN",
+};
+const WOKWI_NUMBERED_PINS: readonly number[] = [
+  0, 2, 4, 5, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33, 34, 35,
+];
+
+/** Pin name of a GPIO in "esp:<pin>" (23 → "23", 1 → "TX"), or null when the 38-pin header has no such GPIO. */
+export function wokwiPinForGpio(gpio: number): string | null {
+  return WOKWI_NAMED_PINS[gpio] ?? (WOKWI_NUMBERED_PINS.includes(gpio) ? String(gpio) : null);
+}
 
 /** Wokwi treats top/left as 0 and attrs as {} when omitted. */
 export const WokwiPartSchema = z.strictObject({

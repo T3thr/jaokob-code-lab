@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { join, posix, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
-import { JSON_SCHEMAS, parseBenchScenario } from "@cp/curriculum-schema";
+import { JSON_SCHEMAS, parseBenchScenario, wokwiPinForGpio } from "@cp/curriculum-schema";
 import { parse } from "yaml";
 import { REPO_ROOT } from "../lib/docs.mjs";
 
@@ -153,9 +153,9 @@ function checkLesson(root, ctx, lessonRel, lesson) {
         .map((part) => part.id);
       // biome-ignore lint/complexity/noFlatMapIdentity: each connection is a [from, to, color, route] 4-tuple, so .flat() would add color and route
       const wired = new Set(diagram.connections.flatMap(([from, to]) => [from, to]));
-      // shortcut: numeric Wokwi pin names cover every Bench Tier 1 GPIO; map TX/RX/VP/VN through the circuit-sim pinout if a lesson ever requires GPIO 1, 3, 36 or 39
       lab.requiredPins.forEach((gpio, i) => {
-        if (!boards.some((board) => wired.has(`${board}:${gpio}`))) {
+        const pin = wokwiPinForGpio(gpio);
+        if (pin === null || !boards.some((board) => wired.has(`${board}:${pin}`))) {
           fail(`layers.guidedLab.requiredPins.${i}: GPIO ${gpio} is not wired in ${diagramRel}`);
         }
       });

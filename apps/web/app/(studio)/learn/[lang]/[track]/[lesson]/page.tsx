@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import type { ComponentProps } from "react";
 import { notFound } from "next/navigation";
 import { contentAnchor } from "@/components/ContentAnchor";
+import { MentalModelSlot } from "@/components/studio/explorables";
 import { Studio } from "@/components/studio/Studio";
 import { toClientLesson } from "@/components/studio/types";
 import { WarmupSlot } from "@/components/studio/Warmup";
@@ -32,6 +33,8 @@ export default async function LessonPage({ params }: Props) {
   const { body: Body, toc } = await entry.load();
   // Predict and Parsons sit where the lesson authors them, after the history and mental model.
   const warmupInBody = toc.some((item) => item.url === "#primm-predict");
+  const mentalModelId = lesson.layers.mentalModel.mdxSectionId;
+  const mentalModelInBody = toc.some((item) => item.url === `#${mentalModelId}`);
   const H2 = defaultMdxComponents.h2;
   const tracks = language.trackIds.map((id) => {
     const other = loadTrack(language.id, id).track;
@@ -56,21 +59,20 @@ export default async function LessonPage({ params }: Props) {
       tracks={tracks}
       cardsTotal={loadCards(language.id).length}
       warmupInBody={warmupInBody}
+      mentalModelInBody={mentalModelInBody}
     >
       {/* The Studio header is the page h1 (lesson.yaml titleTh); the MDX "# title" line repeats it. */}
       <Body
         components={{
           ...defaultMdxComponents,
           h1: () => null,
-          h2: (props: ComponentProps<"h2">) =>
-            props.id === "primm-predict" ? (
-              <>
-                <H2 {...props} />
-                <WarmupSlot />
-              </>
-            ) : (
+          h2: (props: ComponentProps<"h2">) => (
+            <>
               <H2 {...props} />
-            ),
+              {props.id === mentalModelId && <MentalModelSlot />}
+              {props.id === "primm-predict" && <WarmupSlot />}
+            </>
+          ),
           a: contentAnchor(bundle.mdxPath),
         }}
       />

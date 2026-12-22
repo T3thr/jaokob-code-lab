@@ -30,8 +30,17 @@ vi.mock("@/lib/runner", () => ({
 }));
 // A plain textarea stands in for CodeMirror: these tests are about when edits and runs happen.
 vi.mock("./CodeEditor", () => ({
-  CodeEditor: (props: { initialCode: string; onChange: (code: string) => void }) => (
-    <textarea aria-label="code" defaultValue={props.initialCode} onChange={(e) => props.onChange(e.target.value)} />
+  CodeEditor: (props: {
+    initialCode: string;
+    onChange: (code: string) => void;
+    activeLine?: number | null;
+  }) => (
+    <textarea
+      aria-label="code"
+      data-line={props.activeLine ?? "none"}
+      defaultValue={props.initialCode}
+      onChange={(e) => props.onChange(e.target.value)}
+    />
   ),
 }));
 
@@ -139,6 +148,150 @@ describe("<Workbench /> BTN1 during an in-flight run (W4-04)", () => {
     await act(async () => finish());
     expect(runner.run).toHaveBeenCalledTimes(2);
     expect(runner.run.mock.calls[1]?.[0].hardwareInputs?.pinLevels).toEqual({ 4: "LOW" });
+  });
+});
+
+describe("<Workbench /> Bench Tier 2 sensors (DR-W6-003)", () => {
+  let batched = () => {};
+  /** No shipped lesson uses Tier 2 before Wave 7, so an existing one is lifted to it. */
+  async function mountTier2(lessonKey = "c-cpp/iot/tier2") {
+    const { lesson, starterCode } = loadLesson("c-cpp", "iot", "stage-02-operators-and-bitwise");
+    if (lesson.workbenchMode !== "code-and-circuit") throw new Error("not a circuit lesson");
+    lesson.layers.guidedLab.benchTier = 2;
+    const element = (key: string) => (
+      // biome-ignore lint/a11y/noStaticElementInteractions: a double-click here runs `batched` in one React event
+      <div data-batch onDoubleClick={() => batched()}>
+        <Workbench
+          lessonKey={key}
+          lesson={toClientLesson(lesson)}
+          starterCode={starterCode}
+          onCodeChange={() => {}}
+          onResult={() => {}}
+          onChecked={() => {}}
+          focusPin={null}
+        />
+      </div>
+    );
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => root?.render(element(lessonKey)));
+    return { host, switchTo: (key: string) => act(async () => root?.render(element(key))) };
+  }
+  function move(host: HTMLElement, gpio: number, value: number) {
+    const input = host.querySelector<HTMLInputElement>(
+      `input[type="range"][aria-label$="GPIO ${gpio}"]`,
+    );
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+      input,
+      String(value),
+    );
+    input?.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  const slide = (host: HTMLElement, gpio: number, value: number) =>
+    act(async () => move(host, gpio, value));
+  const levels = (call: number) => runner.run.mock.calls[call]?.[0].hardwareInputs?.analogLevels;
+
+  it("sends the slider levels with a run, and none on a Tier 1 lesson", async () => {
+    runner.run.mockImplementation(async (request) => emptyResult(request));
+    const { host } = await mountTier2();
+    await act(async () => button(host, /^รัน/).click());
+    expect(levels(0)).toEqual({ 34: 2048, 35: 2048 });
+    await slide(host, 34, 4095);
+    expect(levels(1)).toEqual({ 34: 4095, 35: 2048 });
+    expect(host.textContent).toContain("4095 จาก 4095 · 3.30 V");
+    act(() => root?.unmount());
+    const tier1 = await mount("iot", "stage-02-operators-and-bitwise");
+    await act(async () => button(tier1, /^รัน/).click());
+    expect(levels(2)).toBeUndefined();
+    expect(tier1.querySelector('input[type="range"]')).toBeNull();
+  });
+
+  it("queues moves made mid-run and reruns once with the last value and the held button", async () => {
+    let finish: () => void = () => {};
+    runner.run
+      .mockImplementationOnce(
+        (request) => new Promise((resolve) => (finish = () => resolve(emptyResult(request)))),
+      )
+      .mockImplementation(async (request) => emptyResult(request));
+    const { host } = await mountTier2();
+    await act(async () => button(host, /^รัน/).click());
+    await slide(host, 34, 100);
+    await slide(host, 35, 200);
+    await slide(host, 34, 300);
+    act(() => {
+      button(host, /^BTN1/).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    });
+    expect(runner.run).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(runner.run).toHaveBeenCalledTimes(2);
+    expect(runner.run.mock.calls[1]?.[0].hardwareInputs).toMatchObject({
+      analogLevels: { 34: 300, 35: 200 },
+      pinLevels: { 4: "LOW" },
+    });
+  });
+
+  it("drops a queued move when the learner leaves the lesson", async () => {
+    let finish: () => void = () => {};
+    runner.run.mockImplementation(
+      (request) => new Promise((resolve) => (finish = () => resolve(emptyResult(request)))),
+    );
+    const { host, switchTo } = await mountTier2();
+    await act(async () => button(host, /^รัน/).click());
+    await slide(host, 34, 100);
+    await switchTo("c-cpp/iot/other");
+    await act(async () => finish());
+    expect(runner.run).toHaveBeenCalledTimes(1);
+    await act(async () => button(host, /^รัน/).click());
+    await act(async () => finish());
+    expect(runner.run).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps both sliders when two moves land before the next render", async () => {
+    let finish: () => void = () => {};
+    runner.run
+      .mockImplementationOnce(
+        (request) =>
+          new Promise((resolve) => {
+            finish = () => resolve(emptyResult(request));
+          }),
+      )
+      .mockImplementation(async (request) => emptyResult(request));
+    const { host } = await mountTier2();
+    await act(async () => button(host, /^รัน/).click());
+    // React batches everything inside one of its events, so the second move sees the first render's `analog`.
+    batched = () => {
+      move(host, 34, 100);
+      move(host, 35, 200);
+    };
+    await act(async () =>
+      host.querySelector("[data-batch]")?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })),
+    );
+    await act(async () => finish());
+    expect(levels(1)).toEqual({ 34: 100, 35: 200 });
+  });
+
+  it("starts every lesson from its own sensor levels, never the last lesson's", async () => {
+    runner.run.mockImplementation(async (request) => emptyResult(request));
+    const { host, switchTo } = await mountTier2();
+    await slide(host, 34, 4000);
+    expect(levels(0)).toEqual({ 34: 4000, 35: 2048 });
+    await switchTo("c-cpp/iot/other");
+    expect(host.textContent).not.toContain("4000 จาก 4095");
+    await act(async () => button(host, /^รัน/).click());
+    expect(levels(1)).toEqual({ 34: 2048, 35: 2048 });
+  });
+
+  it("does not rerun code that failed to compile while a slider is dragged", async () => {
+    runner.run.mockImplementation(async (request) => ({
+      ...emptyResult(request),
+      diagnostics: [{ severity: "error", code: "x", message: "x", line: 1, column: 1 }],
+    }));
+    const { host } = await mountTier2();
+    await act(async () => button(host, /^รัน/).click());
+    await slide(host, 34, 1);
+    await slide(host, 34, 2);
+    expect(runner.run).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -264,5 +417,107 @@ describe("<Workbench /> DR-W5-007 run lifecycle and honest status", () => {
     act(() => control(host, /Tier A/).click());
     expect(host.textContent).toContain(note);
     expect(host.textContent).not.toContain("เหลือในบัฟเฟอร์");
+  });
+});
+
+describe("<Workbench /> step debugger line", () => {
+  /** A trace that visits `lines` in order, one step each. */
+  const traced = (request: RunRequest, ...lines: number[]): RunResult => ({
+    ...emptyResult(request),
+    steps: lines.map((line, index) => ({
+      index,
+      line,
+      event: "statement",
+      function: "main",
+      depth: 1,
+      clockMs: 0,
+    })),
+    memorySnapshots: lines.map((line, step) => ({
+      step,
+      callStack: [{ function: "main", line, locals: [] }],
+      globals: [],
+    })),
+  });
+  const line = (host: HTMLElement) =>
+    host.querySelector<HTMLElement>('textarea[aria-label="code"]')?.dataset.line;
+  const press = (host: HTMLElement, label: RegExp) =>
+    act(async () => button(host, label).click());
+
+  it.each([
+    ["university-c", "stage-00-binary-ascii-stdio", /^หน่วยความจำ$/, /^คอนโซล$/],
+    ["iot", "stage-02-operators-and-bitwise", /^หน่วยความจำและบิต$/, /^บอร์ด ESP32$/],
+  ])("on %s follows the stepper only while its memory tab is open", async (track, module, memory, other) => {
+    runner.run.mockImplementation(async (request) => traced(request, 3, 5));
+    const host = await mount(track, module);
+    await press(host, /^รัน/);
+    expect(line(host)).toBe("none");
+    await press(host, memory);
+    expect(line(host)).toBe("3");
+    await press(host, /^ถัดไป$/);
+    expect(line(host)).toBe("5");
+    await press(host, other);
+    expect(line(host)).toBe("none");
+    await press(host, memory);
+    expect(line(host)).toBe("5");
+  });
+
+  it("clears on an edit, and never marks a line of code the trace did not run", async () => {
+    runner.run.mockImplementation(async (request) => traced(request, 3, 5, 6));
+    const host = await mount("university-c", "stage-00-binary-ascii-stdio");
+    type(host, "int main(void) { return 1; }");
+    await press(host, /^รัน/);
+    await press(host, /^หน่วยความจำ$/);
+    expect(line(host)).toBe("3");
+    type(host, "// one line more\nint main(void) { return 1; }");
+    expect(line(host)).toBe("none");
+    await press(host, /^ถัดไป$/);
+    expect(line(host)).toBe("none");
+    // Undoing the edit makes the trace true again.
+    type(host, "int main(void) { return 1; }");
+    await press(host, /^ถัดไป$/);
+    expect(line(host)).toBe("6");
+  });
+
+  it("clears when a run starts and marks the new trace even if it opens on the same line", async () => {
+    let finish: () => void = () => {};
+    runner.run
+      .mockImplementationOnce(async (request) => traced(request, 3, 5))
+      .mockImplementationOnce(
+        (request) =>
+          new Promise((resolve) => {
+            finish = () => resolve(traced(request, 3, 5));
+          }),
+      );
+    const host = await mount("university-c", "stage-00-binary-ascii-stdio");
+    await press(host, /^รัน/);
+    await press(host, /^หน่วยความจำ$/);
+    expect(line(host)).toBe("3");
+    await press(host, /^รัน/);
+    expect(line(host)).toBe("none");
+    await act(async () => finish());
+    expect(line(host)).toBe("3");
+  });
+
+  it("clears when the lesson changes", async () => {
+    runner.run.mockImplementation(async (request) => traced(request, 3));
+    const host = await mount("university-c", "stage-00-binary-ascii-stdio");
+    await press(host, /^รัน/);
+    await press(host, /^หน่วยความจำ$/);
+    expect(line(host)).toBe("3");
+    const next = loadLesson("c-cpp", "university-c", "stage-01-types-memory-buffer");
+    await act(async () =>
+      root?.render(
+        <Workbench
+          lessonKey="c-cpp/university-c/stage-01-types-memory-buffer"
+          lesson={toClientLesson(next.lesson)}
+          starterCode={next.starterCode}
+          onCodeChange={() => {}}
+          onResult={() => {}}
+          onChecked={() => {}}
+          focusPin={null}
+        />,
+      ),
+    );
+    expect(line(host)).toBe("none");
   });
 });

@@ -125,6 +125,34 @@ test("Stage 2 running light flips under the Active-Low GPIO 4 button", async ({ 
   await expect(led(page, 33)).toContainText("ติด");
 });
 
+test("Stage 2 explorable shifts, inverts and masks bits, and the trace marks the running line", async ({ page }) => {
+  await page.goto(IOT_STAGE2);
+  const lamps = page.getByRole("region", { name: "ไฟวิ่ง 4 ดวงกับปุ่ม BTN1" });
+  await expect(lamps).toHaveCount(1);
+  await expect(
+    page.locator("#mental-model-bitwise-leds + div").getByRole("region", { name: "ไฟวิ่ง 4 ดวงกับปุ่ม BTN1" }),
+  ).toBeVisible();
+  const status = lamps.getByRole("status");
+  await expect(status).toContainText("1 << 1 = 0010");
+  // The radios are visually hidden inside their labels, so the learner clicks the label.
+  await lamps.getByRole("group", { name: /^step/ }).locator("label").filter({ hasText: /^3$/ }).click();
+  await expect(status).toContainText("1 << 3 = 1000");
+  await lamps.getByRole("button", { name: /^กด BTN1 ค้าง/ }).click();
+  await expect(status).toContainText("1000 ^ 1111 = 0111");
+  await expect(lamps.getByRole("img")).toHaveAccessibleName(/GPIO 25, GPIO 27, GPIO 26 .*LOW/);
+
+  await setCode(page, sketch("stage-02-operators-and-bitwise"));
+  const workbench = page.locator("#workbench");
+  await workbench.getByRole("button", { name: /^รัน/ }).click();
+  await workbench.getByRole("tab", { name: "หน่วยความจำและบิต" }).click();
+  const marked = page.locator(".cm-stepLine");
+  await expect(marked).toHaveCount(1);
+  const first = await marked.textContent();
+  await workbench.getByRole("button", { name: "ถัดไป" }).click();
+  await expect(marked).not.toHaveText(first ?? "");
+  await expect(marked).toHaveCount(1);
+});
+
 for (const [module, line] of [
   ["stage-01-types-and-memory", "sizeof(struct_message) = 44"],
   ["stage-03-control-flow-and-millis", "t=200 step=1 OFF"],
@@ -139,3 +167,108 @@ for (const [module, line] of [
     await expect(page.getByText(/^ผ่าน (\d+)\/\1 กรณี · E3$/)).toBeVisible();
   });
 }
+
+// FR-P2-SER-001: a scripted port stands in for the USB board, on the real Web Serial API surface.
+test.describe("real board tab (E1)", () => {
+  /** Overrides navigator.serial and reports what the page did to the port. */
+  async function mockSerial(page: Page) {
+    await page.addInitScript(() => {
+      const log: string[] = [];
+      let stream: ReadableStream<Uint8Array> | null = null;
+      const port = {
+        get readable() {
+          return stream;
+        },
+        writable: null,
+        async open(options: { baudRate: number }) {
+          log.push(`open:${options.baudRate}`);
+          stream = new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode("Boot OK\r\nTemp 25.4\r\n"));
+            },
+          });
+        },
+        async close() {
+          if (stream?.locked) throw new Error("port closed while its reader held the lock");
+          stream = null;
+          log.push("close");
+        },
+      };
+      Object.defineProperty(navigator, "serial", { configurable: true, value: { requestPort: async () => port } });
+      Object.defineProperty(navigator, "userAgentData", {
+        configurable: true,
+        value: { mobile: false, brands: [{ brand: "Chromium", version: "140" }] },
+      });
+      Object.assign(window, { serialLog: log });
+    });
+  }
+  const serialLog = (page: Page) =>
+    page.evaluate(() => (window as unknown as { serialLog: string[] }).serialLog);
+  const openTab = async (page: Page) => {
+    await page.getByRole("tab", { name: "บอร์ดจริง (E1)" }).click();
+    return page.getByRole("tabpanel", { name: "บอร์ดจริง (E1)" });
+  };
+
+  test("monitors a board, frees the port, and rejects a file that is not ESP32 firmware", async ({ page }) => {
+    await mockSerial(page);
+    await page.goto(IOT_STAGE0);
+    const panel = await openTab(page);
+    for (const tier of ["E1", "E3", "E4"]) await expect(panel.getByText(tier, { exact: true })).toBeVisible();
+
+    await panel.getByRole("button", { name: "เชื่อมต่อบอร์ด" }).click();
+    await expect(panel.getByRole("log")).toContainText("Temp 25.4");
+    await expect(panel.getByText("E1 · กำลังอ่านจากบอร์ดจริง")).toBeVisible();
+    const file = { name: "notes.bin", mimeType: "application/octet-stream", buffer: Buffer.from("not firmware") };
+    await panel.getByLabel(/^ไฟล์ .bin/).setInputFiles(file);
+    await expect(panel.getByText(/SHA-256 [0-9a-f]{64}/)).toBeVisible();
+    const flash = panel.getByRole("button", { name: "แฟลชลงบอร์ด" });
+    await expect(flash).toBeDisabled();
+
+    await panel.getByRole("button", { name: "ตัดการเชื่อมต่อ" }).click();
+    await expect(panel.getByRole("button", { name: "เชื่อมต่อบอร์ด" })).toBeEnabled();
+    expect(await serialLog(page)).toEqual(["open:115200", "close"]);
+    await flash.click();
+    await expect(panel.getByRole("status")).toContainText("0xE9");
+    expect(await serialLog(page)).toEqual(["open:115200", "close"]);
+
+    const small = await panel.locator("button, input, select").evaluateAll((nodes) =>
+      nodes.filter((node) => node.getBoundingClientRect().height < 44).map((node) => node.outerHTML),
+    );
+    expect(small).toEqual([]);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  test("frees the port when the learner moves to another lesson", async ({ page }) => {
+    await mockSerial(page);
+    await page.goto(IOT_STAGE0);
+    const panel = await openTab(page);
+    await panel.getByRole("button", { name: "เชื่อมต่อบอร์ด" }).click();
+    await expect(panel.getByRole("log")).toContainText("Boot OK");
+    // A client-side navigation keeps this document, so the log below is the same one.
+    await page.evaluate((href) => {
+      const link = [...document.querySelectorAll("a")].find((a) => a.getAttribute("href") === href);
+      if (!link) throw new Error(`no link to ${href}`);
+      link.click();
+    }, IOT_STAGE2);
+    await expect(page).toHaveURL(IOT_STAGE2);
+    await expect.poll(() => serialLog(page)).toEqual(["open:115200", "close"]);
+  });
+
+  test("explains itself where Web Serial is missing, and loads no esptool-js", async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "serial", { configurable: true, value: undefined });
+    });
+    const scripts: Promise<string>[] = [];
+    page.on("response", (response) => {
+      if (response.url().endsWith(".js")) scripts.push(response.text().catch(() => ""));
+    });
+    await page.goto(IOT_STAGE0);
+    const panel = await openTab(page);
+    await expect(panel.getByRole("status")).toContainText(/Web Serial|คอมพิวเตอร์/);
+    await expect(panel.getByRole("button")).toHaveCount(0);
+    await expect(panel).toContainText("arduino-cli");
+    await page.waitForLoadState("networkidle");
+    expect((await Promise.all(scripts)).some((code) => code.includes("Hard resetting via RTS pin"))).toBe(false);
+  });
+});

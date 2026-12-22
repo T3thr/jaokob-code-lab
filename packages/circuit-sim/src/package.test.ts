@@ -54,6 +54,15 @@ describe("@cp/circuit-sim headless root (DR-W2-002)", () => {
     }
   });
 
+  it("keeps esptool-js and Web Serial behind the ./serial subpath (DR-W6-004)", () => {
+    const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    expect(manifest.dependencies["esptool-js"]).toBe("0.7.1");
+    expect(manifest.exports["./serial"]).toBe("./src/serial/index.ts");
+    const react = importGraph(new URL("./elements/index.ts", import.meta.url).pathname);
+    for (const [file, text] of [...graph, ...react])
+      expect(text, file).not.toMatch(/esptool-js|\/serial\/|navigator\.serial/);
+  });
+
   it("never embeds a Wokwi iframe anywhere in the package", () => {
     const ui = readFileSync(new URL("./elements/Esp32Breadboard.tsx", import.meta.url), "utf8");
     expect(ui).not.toMatch(/<iframe|wokwi\.com\/projects|embed/i);

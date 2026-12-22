@@ -31,10 +31,13 @@
 
 /* next/font serves the families under hashed names (variables set on <html>), so every stack leads with them. */
 :root {
-  --cp-font-sans: var(--font-plex-thai), "IBM Plex Sans Thai", "IBM Plex Sans", system-ui, sans-serif;
-  --cp-font-looped: var(--font-noto-looped), "Noto Sans Thai Looped", var(--font-plex-thai), sans-serif;
+  --cp-font-sans:
+    var(--font-plex-thai), "IBM Plex Sans Thai", "IBM Plex Sans", system-ui, sans-serif;
+  --cp-font-looped:
+    var(--font-noto-looped), "Noto Sans Thai Looped", var(--font-plex-thai), sans-serif;
   /* JetBrains Mono has no Thai glyphs: Thai inside meta and pin tags falls through to the looped face. */
-  --cp-font-mono: var(--font-jetbrains), "JetBrains Mono", var(--font-noto-looped), ui-monospace, monospace;
+  --cp-font-mono:
+    var(--font-jetbrains), "JetBrains Mono", var(--font-noto-looped), ui-monospace, monospace;
 }
 
 @theme inline {
@@ -68,6 +71,61 @@ body {
     min-width: 44px;
     min-height: 44px;
   }
+  /* The copy button floats over the first line: room past the longest line lets it scroll clear. */
+  .prose figure pre {
+    padding-right: 56px;
+  }
+}
+
+/* Lesson and docs reading rhythm. JetBrains Mono ligatures would merge != <= >> into one glyph a beginner cannot read apart. */
+.prose code {
+  font-variant-ligatures: none;
+}
+/* A chip that wraps keeps its border and corners on both lines; one longer than the line breaks instead of overflowing. */
+.prose :not(pre) > code {
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  overflow-wrap: anywhere;
+}
+/* In tables a chip that breaks anywhere would let its column shrink to one letter: the table scrolls in its own box instead. */
+.prose table code {
+  overflow-wrap: normal;
+}
+.prose :is(th, td) {
+  min-width: 80px;
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
+}
+.prose th {
+  vertical-align: bottom;
+}
+.prose td {
+  vertical-align: top;
+}
+.prose figure pre {
+  line-height: 22px;
+}
+/* Callouts, authored as > quotes or <Callout>: a surface step with an accent edge, upright and without quote marks. */
+.prose blockquote {
+  padding: 12px 16px;
+  border: 1px solid var(--color-border-hairline);
+  border-left: 2px solid var(--color-accent-primary);
+  border-radius: 4px 8px 8px 4px;
+  background: var(--color-bg-surface);
+  color: var(--color-text-secondary);
+  font-style: normal;
+  font-weight: 400;
+}
+.prose blockquote p {
+  margin: 0;
+  quotes: none;
+}
+.prose blockquote p + p {
+  margin-top: 8px;
+}
+.prose [style*="--callout-color"] {
+  line-height: 24px;
+  overflow-wrap: anywhere;
 }
 
 /*

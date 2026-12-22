@@ -11,6 +11,7 @@ import {
   LessonManifestSchema,
   LexiconFileSchema,
   TrackManifestSchema,
+  wokwiPinForGpio,
 } from "./index.ts";
 
 type Obj = Record<string, unknown>;
@@ -395,6 +396,40 @@ describe("CircuitDiagramSchema", () => {
     ["no parts", (d: Draft) => (d.parts = [])],
     ["other editor", (d: Draft) => (d.editor = "fritzing")],
   ])("rejects a diagram with %s", (_, edit) => bad(CircuitDiagramSchema, variant(lab01, edit)));
+
+  it.each([
+    "wokwi-potentiometer",
+    "wokwi-photoresistor-sensor",
+    "wokwi-lcd1602",
+    "wokwi-lcd2004",
+    "wokwi-ks2e-m-dc5",
+    "cp-opto-relay",
+    "cp-diode-1n4007",
+    "cp-l298n",
+    "cp-dc-motor",
+  ])("accepts the Bench Tier 2 part %s (DR-W6-001)", (type) =>
+    ok(
+      CircuitDiagramSchema,
+      variant(lab01, (d) => d.parts.push({ type, id: "tier2" })),
+    ),
+  );
+});
+
+describe("wokwiPinForGpio (one alias map for the verifier, HAL and exporter)", () => {
+  it("names UART0, input-only and flash pins as Wokwi does, and the rest by number", () => {
+    const named = { 1: "TX", 3: "RX", 36: "VP", 39: "VN", 6: "CLK", 7: "D0", 8: "D1", 9: "D2" };
+    for (const [gpio, pin] of Object.entries({ ...named, 10: "D3", 11: "CMD" }))
+      expect(wokwiPinForGpio(Number(gpio))).toBe(pin);
+    for (const gpio of [0, 4, 21, 23, 34, 35]) expect(wokwiPinForGpio(gpio)).toBe(String(gpio));
+  });
+
+  it("covers the 32 header GPIOs once each and nothing else", () => {
+    const pins = Array.from({ length: 48 }, (_, gpio) => wokwiPinForGpio(gpio)).filter(Boolean);
+    expect(pins).toHaveLength(32);
+    expect(new Set(pins).size).toBe(32);
+    for (const gpio of [-1, 20, 24, 28, 37, 38, 40, 1.5, Number.NaN])
+      expect(wokwiPinForGpio(gpio)).toBeNull();
+  });
 });
 
 describe("IngestionLedgerSchema", () => {

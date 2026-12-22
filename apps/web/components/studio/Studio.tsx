@@ -24,6 +24,7 @@ import type { CheckOutcome } from "@/lib/checks";
 import { type LessonProgress, learnerStore } from "@/lib/db";
 import { readSse } from "@/lib/sse";
 import { type DefenseGradeView, DefensePanel } from "./DefensePanel";
+import { MentalModelContext, MentalModelExplorer } from "./explorables";
 import { LessonNav, type NavLesson, type TrackLink } from "./LessonNav";
 import { LexiconTerm } from "./LexiconTerm";
 import type { ClientLesson } from "./types";
@@ -44,6 +45,8 @@ export interface StudioProps {
   cardsTotal: number;
   /** The lesson body places the warm-up under its #primm-predict heading; false keeps it after the body. */
   warmupInBody: boolean;
+  /** The same for the explorable under the lesson's mental-model heading. */
+  mentalModelInBody: boolean;
   /** The compiled lesson.mdx, rendered on the server. */
   children: ReactNode;
 }
@@ -73,8 +76,8 @@ const subscribeNever = () => () => {};
 const desktopAtLoad = () => window.matchMedia(DESKTOP).matches;
 
 /** Danger alerts the bench raises for a run (5 V, SPI flash, missing resistor...), by GPIO. */
-function hazardPins(result: RunResult): number[] {
-  const pins = simulateBench(result.pinCommands)
+function hazardPins({ pinCommands, hardwareEvents }: RunResult, tier: 1 | 2 | 3): number[] {
+  const pins = simulateBench(pinCommands, { tier, hardwareEvents })
     .alerts.filter((alert) => alert.severity === "danger" && alert.gpio !== null)
     .map((alert) => alert.gpio as number);
   return [...new Set(pins)];
@@ -179,7 +182,8 @@ export function Studio(props: StudioProps) {
       ? errorStreak.current + 1
       : 0;
     if (!circuit) return;
-    const pins = hazardPins(result);
+    const { guidedLab } = lesson.layers;
+    const pins = hazardPins(result, "benchTier" in guidedLab ? guidedLab.benchTier : 1);
     if (pins.length) {
       setAlertPins(pins);
       dispatch({ type: "HAZARD" });
@@ -376,6 +380,7 @@ export function Studio(props: StudioProps) {
       onParsonsDone={() => void update({ parsonsDone: true })}
     />
   );
+  const explorer = <MentalModelExplorer kind={layers.mentalModel.visualizerKind} />;
   // Lesson titles are authored as "Stage N: …"; the meta line already names the stage.
   const bare = (title: string) => title.replace(/^Stage \d+:\s*/, "");
 
@@ -494,9 +499,12 @@ export function Studio(props: StudioProps) {
             </ul>
           </section>
 
-          <WarmupContext value={warmup}>
-            <div className="prose mt-8 max-w-none min-w-0">{props.children}</div>
-          </WarmupContext>
+          <MentalModelContext value={explorer}>
+            <WarmupContext value={warmup}>
+              <div className="prose mt-8 max-w-none min-w-0">{props.children}</div>
+            </WarmupContext>
+          </MentalModelContext>
+          {!props.mentalModelInBody && <div className="mt-8">{explorer}</div>}
           {!props.warmupInBody && <div className="mt-8 border-t border-hairline pt-6">{warmup}</div>}
 
           <section id="professor-defense-cta" aria-labelledby="defense-cta" className="mt-12 grid gap-3 border-t border-hairline pt-6">

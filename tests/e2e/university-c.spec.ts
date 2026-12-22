@@ -161,3 +161,85 @@ for (const [module, ext, output] of [
     await expect(page.getByText(/^ผ่าน (\d+)\/\1 กรณี · E3$/)).toBeVisible();
   });
 }
+
+test("the Stage 0 bit switches sit under the mental-model heading and answer clicks", async ({ page }) => {
+  await page.goto(UNI_C_STAGE0);
+  const panel = page.getByRole("region", { name: "แผงสวิตช์ 8 บิต" });
+  // Exactly one, placed by the authored heading and not by the fallback after the body.
+  await expect(panel).toHaveCount(1);
+  const underHeading = page.locator("#mental-model-bits-ascii + div").getByRole("region", { name: "แผงสวิตช์ 8 บิต" });
+  await expect(underHeading).toBeVisible();
+
+  const status = panel.getByRole("status");
+  await expect(status).toContainText("64 + 1 = 65");
+  const bit5 = panel.getByRole("button", { name: "บิต 5 น้ำหนัก 32" });
+  await expect(bit5).toHaveAttribute("aria-pressed", "false");
+  await bit5.click();
+  await expect(bit5).toHaveAttribute("aria-pressed", "true");
+  await expect(status).toContainText("64 + 32 + 1 = 97");
+  await expect(status).toContainText("'a'");
+  await expect(panel.getByRole("img")).toHaveAccessibleName(/01100001/);
+});
+
+test("a step and its editor line land in the same paint, scrolled into view", async ({ page }) => {
+  await page.goto(UNI_C_STAGE0);
+  const workbench = page.locator("#workbench");
+  await expect(page.locator(".cm-content")).toBeVisible();
+  await workbench.getByRole("button", { name: /^รัน/ }).click();
+  await workbench.getByRole("tab", { name: "หน่วยความจำ" }).click();
+  await expect(page.locator(".cm-stepLine")).toHaveCount(1);
+  // React applies the click in a microtask; no paint can happen before the read that follows it, so a mark
+  // that needs another task still shows the last step here.
+  const steps = await page.evaluate(async () => {
+    const next = [...document.querySelectorAll<HTMLElement>("#workbench button")].find((b) => b.textContent === "ถัดไป");
+    const code = [...document.querySelectorAll(".cm-line")].map((line) => line.textContent);
+    const seen: { line: number; expected?: string | null; marked?: string | null }[] = [];
+    for (let i = 0; i < 4; i++) {
+      next?.click();
+      await Promise.resolve();
+      const line = Number(/บรรทัด (\d+) ·/.exec(document.querySelector("#workbench")?.textContent ?? "")?.[1]);
+      const mark = document.querySelector(".cm-stepLine");
+      seen.push({ line, expected: code[line - 1], marked: mark?.textContent });
+    }
+    return seen;
+  });
+  expect(new Set(steps.map(({ line }) => line)).size, "every click moved to another line").toBe(4);
+  for (const { line, expected, marked } of steps) expect(marked, `line ${line}`).toBe(expected);
+  // The starter's later steps sit below the fold of the editor.
+  for (let i = 0; i < 6; i++) await workbench.getByRole("button", { name: "ถัดไป" }).click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const mark = document.querySelector(".cm-stepLine")?.getBoundingClientRect();
+        const box = document.querySelector(".cm-scroller")?.getBoundingClientRect();
+        return Boolean(mark && box && mark.top >= box.top && mark.bottom <= box.bottom);
+      }),
+    )
+    .toBe(true);
+  expect(await page.locator(".cm-scroller").evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});
+
+test("stepping the memory view marks the running line in the editor until the code changes", async ({ page }) => {
+  await page.goto(UNI_C_STAGE0);
+  await setCode(page, "int main(void) {\n  int a = 1;\n  a = 2;\n  return a;\n}\n");
+  const workbench = page.locator("#workbench");
+  const marked = page.locator(".cm-stepLine");
+  await workbench.getByRole("button", { name: /^รัน/ }).click();
+  await expect(page.getByText(/^รันเสร็จ \d+ ขั้น$/)).toBeAttached();
+  await expect(marked).toHaveCount(0);
+
+  await workbench.getByRole("tab", { name: "หน่วยความจำ" }).click();
+  await expect(marked).toHaveText("  int a = 1;");
+  await workbench.getByRole("button", { name: "ถัดไป" }).click();
+  await expect(marked).toHaveText("  a = 2;");
+  await workbench.getByRole("button", { name: "ถอย" }).click();
+  await expect(marked).toHaveText("  int a = 1;");
+
+  await workbench.getByRole("tab", { name: "คอนโซล" }).click();
+  await expect(marked).toHaveCount(0);
+  await workbench.getByRole("tab", { name: "หน่วยความจำ" }).click();
+  await expect(marked).toHaveCount(1);
+  await page.locator(".cm-content").click();
+  await page.keyboard.insertText(" ");
+  await expect(marked).toHaveCount(0);
+});

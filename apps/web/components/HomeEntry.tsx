@@ -2,7 +2,7 @@
 
 import { ArrowRightIcon, CpuIcon, SquareTerminalIcon } from "lucide-react";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { Fragment, useId, useState } from "react";
 import { MASTERY_TIERS, type MasteryTier } from "./tiers";
 
 export interface EntryTrack {
@@ -25,7 +25,11 @@ const MODE = {
   },
 };
 
-const focusRing = "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent";
+/** Lesson titles are authored as "Stage N: ..."; the rail already carries the number. */
+const bare = (title: string) => title.replace(/^Stage \d+:\s*/, "");
+
+const focusRing =
+  "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent";
 
 /** Pick a track and a goal, then go straight into Stage 0. Native radios keep it keyboard-ready. */
 export function HomeEntry({ tracks }: { tracks: EntryTrack[] }) {
@@ -57,7 +61,21 @@ export function HomeEntry({ tracks }: { tracks: EntryTrack[] }) {
                 />
                 <span className="flex items-center gap-2 text-ink-secondary">
                   <Icon size={18} strokeWidth={1.5} aria-hidden />
-                  <span className="font-mono text-xs text-ink-muted tabular-nums">{t.stages.length} ด่าน</span>
+                  <span className="sr-only">{t.stages.length} ด่าน</span>
+                  {/* The stage rail: one node per stage on a hairline, the first filled because it is where you start. */}
+                  <span className="flex min-w-0 flex-1 items-center gap-2" aria-hidden="true">
+                    {t.stages.map((stage, i) => (
+                      <Fragment key={stage.stageNumber}>
+                        {i > 0 && <span className="h-px flex-1 bg-ink-muted/40" />}
+                        <span
+                          className={`size-2 shrink-0 rounded-full border ${i === 0 ? "border-ink-muted bg-ink-muted group-has-[:checked]:border-accent group-has-[:checked]:bg-accent" : "border-ink-muted"}`}
+                        />
+                        <span className="font-mono text-xs text-ink-muted tabular-nums">
+                          {stage.stageNumber}
+                        </span>
+                      </Fragment>
+                    ))}
+                  </span>
                   <span
                     aria-hidden="true"
                     className="ml-auto inline-flex size-4 items-center justify-center rounded-full border border-hairline-strong group-has-[:checked]:border-accent"
@@ -69,7 +87,7 @@ export function HomeEntry({ tracks }: { tracks: EntryTrack[] }) {
                 <span className="text-sm leading-6 text-ink-secondary">{promiseTh}</span>
                 {first && (
                   <span className="text-xs leading-5 text-ink-muted">
-                    เริ่มที่ {first.titleTh}
+                    เริ่มที่ {bare(first.titleTh)}
                   </span>
                 )}
               </label>
@@ -100,7 +118,9 @@ export function HomeEntry({ tracks }: { tracks: EntryTrack[] }) {
         </div>
         <p id={helpId} className="text-sm leading-6 text-ink-secondary">
           {goal.hintTh}
-          <span className="block text-xs leading-5 text-ink-muted">เปลี่ยนระดับได้ทุกเมื่อในหน้าบทเรียน</span>
+          <span className="block text-xs leading-5 text-ink-muted">
+            เปลี่ยนระดับได้ทุกเมื่อในหน้าบทเรียน
+          </span>
         </p>
       </fieldset>
 

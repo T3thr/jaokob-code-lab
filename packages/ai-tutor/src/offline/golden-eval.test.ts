@@ -358,6 +358,60 @@ describe("engine rules (W3-03, W3-05)", () => {
     expect(detectHazards({ ...base, pinStates: gpio2 }, [caution, danger])).toEqual([danger]);
   });
 
+  // Bench Tier 2 (DR-W6-002): each danger short-circuits to circuit-alert with one Socratic question.
+  const danger = (turn: Partial<TutorTurnInput>) => {
+    const parsed = TutorTurnSchema.parse({
+      sessionId: "eval",
+      lessonId: "stage-04-actuators",
+      trackId: "c-cpp/iot",
+      message: "ช่วยดูหน่อย",
+      hintTier: 0,
+      ...turn,
+    });
+    return { codes: detectHazards(parsed), reply: LocalDeterministicHintEngine.respond(parsed) };
+  };
+
+  it.each([
+    ["relay with no diode", { message: "ต่อรีเลย์โดยไม่ใส่ไดโอดได้ไหม" }, "relay-missing-flyback", null],
+    ["bare coil on a GPIO", { message: "ต่อคอยล์รีเลย์เข้าขา GPIO 16" }, "relay-missing-flyback", 16],
+    ["5 V LCD", { message: "จอ LCD I2C ใช้ไฟ 5V ที่ขา 22" }, "i2c-five-volt-pullup", 22],
+    ["5 V pull-up", { message: "pull-up SDA to 5V?" }, "i2c-five-volt-pullup", 21],
+    ["split grounds", { message: "L298N ไม่ได้ต่อ GND กับบอร์ด" }, "l298n-missing-common-gnd", null],
+    ["split grounds, reversed", { message: "มอเตอร์สั่น GND ไม่ได้ต่อร่วม" }, "l298n-missing-common-gnd", null],
+    ["L298N on a strapping pin", { activeCode: "const int IN1 = 12;\ndigitalWrite(IN1, HIGH);" }, "strapping-pin", 12],
+    ["PWM on an input-only pin", { activeCode: "ledcAttach(34, 5000, 8);" }, "input-only-pin", 34],
+    ["PWM on a flash pin", { activeCode: "#define ENA 6\nledcAttach(ENA, 5000, 8);" }, "spi-flash-pin", 6],
+    ["ADC2 beside ESP-NOW", { activeCode: "esp_now_init();\nint v = analogRead(26);" }, "adc2-wifi-conflict", 26],
+  ] as const)("flags %s", (_, turn, code, gpio) => {
+    const { codes, reply } = danger(turn);
+    expect(codes.map((a) => [a.code, a.gpio, a.severity])).toEqual([[code, gpio, "danger"]]);
+    expect(reply.mascot_state).toBe("circuit-alert");
+    expect(reply.referenced_pins).toEqual(gpio === null ? undefined : [gpio]);
+    expect(reply.follow_up_question_th.match(/\?/g)).toHaveLength(1);
+    expect(reply.follow_up_question_th).not.toContain("ก่อนเสียบสาย USB อีกครั้ง");
+    expect(`${reply.reply_th}${reply.follow_up_question_th}`).not.toContain("\u2014");
+    expect(reply.reply_th).not.toContain("?");
+  });
+
+  it.each([
+    ["an opto module on GPIO 16", { message: "ต่อโมดูลรีเลย์ Opto เข้าขา GPIO 16 แล้วไม่ติด" }],
+    ["a clamped relay", { message: "รีเลย์มีไดโอด 1N4007 แล้ว ต้องทำอะไรต่อ" }],
+    ["a board named nano", { message: "มอเตอร์ต่อกับ Arduino nano GND ร่วมกันแล้ว" }],
+    ["a plain variable named in1", { activeCode: "int in1 = 0;\nin1 = digitalRead(4);" }],
+    ["a shared ground", { message: "ทำไมต้องต่อ GND ของ L298N ร่วมกับบอร์ด" }],
+    ["a level shifter", { message: "จอ LCD 5V ผ่าน level shifter แล้ว ข้อความไม่ขึ้น" }],
+    ["safe Tier 2 code", { activeCode: "const int IN1 = 17;\nledcAttach(18, 5000, 8);\nesp_now_init();\nint v = analogRead(34);" }],
+  ])("stays quiet on %s", (_, turn) => {
+    expect(danger(turn).codes).toEqual([]);
+  });
+
+  it("stays fast on a message made of whitespace", () => {
+    const started = performance.now();
+    for (const word of ["รีเลย์ no", "L298N ไม่", "LED ไม่", "GND"])
+      danger({ message: `${word}${" ".repeat(3900)}x` });
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it("spoilsSolution blocks a fenced block over 4 non-empty lines, not one of 4", () => {
     const fence = (n: number) =>
       `ดูนี่\n\`\`\`cpp\n${Array.from({ length: n }, (_, i) => `x${i}()`).join("\n\n")}\n\`\`\``;

@@ -1,5 +1,5 @@
 // Headless entry: pure TypeScript, no React, DOM, AI SDK or secrets (DR-W2-002). UI lives in ./elements.
-export { type BenchState, simulateBench } from "./bench.ts";
+export { type BenchOptions, type BenchState, simulateBench } from "./bench.ts";
 export {
   type ExportOptions,
   exportBenchDiagram,

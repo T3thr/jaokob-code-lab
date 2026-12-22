@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import type { HalPinCommand } from "../hal/esp32-hal.ts";
+import {
+  BENCH_TIER2_PINS,
+  type HalHardwareEvent,
+  type HalPinCommand,
+} from "../hal/esp32-hal.ts";
 import { loadWokwiElements } from "./Esp32Breadboard.tsx";
 import { Esp32Breadboard } from "./index.ts";
 
@@ -100,5 +104,103 @@ describe("<Esp32Breadboard /> review fixes", () => {
     expect(
       renderToStaticMarkup(<Esp32Breadboard pinCommands={blinkHigh} elapsedMs={1001} />),
     ).toContain("millis() = 1001");
+  });
+});
+
+describe("<Esp32Breadboard benchTier={2} /> (DR-W6-003)", () => {
+  const drive = (pin: number, level: "HIGH" | "LOW"): HalPinCommand[] => [
+    { op: "pinMode", pin, mode: "OUTPUT" },
+    { op: "digitalWrite", pin, level },
+  ];
+  const events: HalHardwareEvent[] = [
+    { device: "ledc", op: "attach", pin: 18, frequency: 5000, resolutionBits: 8 },
+    { device: "ledc", op: "write", pin: 18, duty: 191 },
+    { device: "lcd", op: "init", address: 0x27 },
+    { device: "lcd", op: "backlight", address: 0x27 },
+    { device: "lcd", op: "print", address: 0x27, text: "Temp 25" },
+  ];
+  const running = renderToStaticMarkup(
+    <Esp32Breadboard
+      benchTier={2}
+      pinCommands={[...drive(16, "LOW"), ...drive(17, "HIGH"), ...drive(19, "LOW")]}
+      hardwareEvents={events}
+      analogLevels={{ 34: 4095 }}
+    />,
+  );
+  const idle = renderToStaticMarkup(<Esp32Breadboard benchTier={2} />);
+
+  it("adds nothing to the default bench", () => {
+    const html = renderToStaticMarkup(<Esp32Breadboard pinCommands={blinkHigh} />);
+    expect(html).toBe(renderToStaticMarkup(<Esp32Breadboard benchTier={1} pinCommands={blinkHigh} />));
+    expect(html).not.toMatch(/Bench Tier 2|type="range"|wokwi-(?:potentiometer|photoresistor|lcd)/);
+  });
+
+  it("reads the sensors, LCD, relay and motor out as text", () => {
+    for (const text of [
+      "4095 จาก 4095 · 3.30 V",
+      "2048 จาก 4095 · 1.65 V",
+      "LCD 16×2 แบบ I2C",
+      "0x27 · ไฟหลังจอเปิด",
+      `Temp 25${" ".repeat(9)}\n${" ".repeat(16)}`,
+      "ทำงาน (IN เป็น LOW) · COM ต่อกับ NO",
+      "หมุนตามเข็มนาฬิกา · ความเร็ว 75%",
+      "PWM 75%",
+      "ส่งออก diagram.json (Bench Tier 2)",
+    ])
+      expect(running).toContain(text);
+    expect(idle).toContain("ไม่ทำงาน · COM ต่อกับ NC");
+    expect(idle).toContain("จอยังว่าง เริ่มด้วย lcd.init() ที่ 0x27 หรือ 0x3F");
+    expect(idle).not.toContain('role="alert"');
+  });
+
+  it("offers labelled 0–4095 sliders at least 44 px tall for GPIO 34 and 35", () => {
+    const sliders = idle.match(/<input type="range"[^>]*>/g) ?? [];
+    expect(sliders).toHaveLength(2);
+    for (const [i, gpio] of [34, 35].entries()) {
+      expect(sliders[i]).toContain('min="0" max="4095" step="1"');
+      expect(sliders[i]).toMatch(new RegExp(`aria-label="[^"]*GPIO ${gpio}"`));
+      expect(sliders[i]).toContain("aria-valuetext=");
+      expect(sliders[i]).toContain("min-height:44px");
+    }
+  });
+
+  it("hides the Wokwi drawings from assistive tech and the tab order", () => {
+    for (const tag of ["wokwi-potentiometer", "wokwi-photoresistor-sensor", "wokwi-lcd1602"])
+      expect(idle).toMatch(new RegExp(`<(?:span|div) aria-hidden="true" inert=""[^>]*><${tag} `));
+  });
+
+  it("tags the Tier 2 pins on the board and keeps every SVG label at 11 px, inside its drawing", () => {
+    for (const gpio of BENCH_TIER2_PINS)
+      expect(idle).toMatch(new RegExp(`font-size="11"[^>]*>GPIO ${gpio}</text>`));
+    const drawings = idle.match(/<svg [\s\S]*?<\/svg>/g) ?? [];
+    expect(drawings).toHaveLength(3);
+    for (const svg of drawings) {
+      const limit = Number(/viewBox="0 0 (\d+)/.exec(svg)?.[1]);
+      expect(svg).toContain(`width="${limit}"`);
+      const labels = [
+        ...svg.matchAll(
+          /<text x="([\d.]+)" y="[\d.]+" text-anchor="(start|middle|end)" font-size="(\d+)"[^>]*>([^<]+)</g,
+        ),
+      ];
+      expect(labels).toHaveLength(svg.match(/<text /g)?.length ?? 0);
+      for (const [, x, anchor, size, text = ""] of labels) {
+        expect(Number(size)).toBeGreaterThanOrEqual(11);
+        const width = text.length * 0.6 * Number(size);
+        const left = Number(x) - (anchor === "end" ? width : anchor === "middle" ? width / 2 : 0);
+        expect(left, text).toBeGreaterThanOrEqual(0);
+        expect(left + width, text).toBeLessThanOrEqual(limit);
+      }
+    }
+  });
+
+  it("titles each drawing uniquely and uses design tokens only", () => {
+    const ids = [...idle.matchAll(/<title id="([^"]+)"/g)].map((m) => m[1]);
+    expect(ids).toHaveLength(3);
+    expect(new Set(ids).size).toBe(3);
+    for (const html of [idle, running]) {
+      expect(html).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|[Gg]radient|filter|box-shadow|<animate|\u2014/);
+    }
+    for (const file of ["./Tier2Devices.tsx", "./styles.ts"])
+      expect(readFileSync(new URL(file, import.meta.url), "utf8")).not.toMatch(/#[0-9a-fA-F]{3,8}\b|<iframe/);
   });
 });

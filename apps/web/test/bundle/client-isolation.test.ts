@@ -89,6 +89,27 @@ describe("production client bundle (DR-W4-001)", () => {
     }
   });
 
+  it("loads esptool-js in a chunk of its own, never with a page (DR-W6-004)", () => {
+    // Strings from inside esptool-js 0.7.1 that no code of ours contains.
+    const ESPTOOL = ["Hard resetting via RTS pin", "ESP_FLASH_DEFL_BEGIN"];
+    const chunks = files(join(STATIC, "chunks")).filter((f) => f.endsWith(".js"));
+    for (const needle of ESPTOOL)
+      expect(chunks.filter((f) => text(f).includes(needle)), needle).toHaveLength(1);
+    // The panel is in the lesson bundle, so its absence from that bundle would make this test meaningless.
+    expect(chunks.some((f) => text(f).includes("requestPort") && !text(f).includes(ESPTOOL[0] ?? ""))).toBe(true);
+
+    for (const page of files(join(NEXT, "server/app")).filter((f) => f.endsWith(".html"))) {
+      const initial = [...text(page).matchAll(/\/_next\/(static\/chunks\/[^"\\]+\.js)/g)].map((m) => m[1] ?? "");
+      expect(initial.length, page).toBeGreaterThan(0);
+      for (const chunk of initial)
+        for (const needle of ESPTOOL)
+          expect(text(join(NEXT, chunk)).includes(needle), `${needle} in ${chunk} on ${page}`).toBe(false);
+    }
+    // Workers run learner code and must not reach the board either.
+    for (const chunk of workerGroups().flat())
+      expect(text(join(NEXT, chunk)).includes(ESPTOOL[1] ?? ""), chunk).toBe(false);
+  });
+
   it("server-rendered JaoKob sprites use the same /_next/static/media URLs the client renders", () => {
     const client = clientCode().map(text).join("\n");
     // The lesson dock and the home hero (<JaoKobPortrait /> beside the Stage 0 bench).

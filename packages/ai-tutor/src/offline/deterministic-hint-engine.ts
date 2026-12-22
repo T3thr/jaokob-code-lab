@@ -1,6 +1,17 @@
 // LocalDeterministicHintEngine (FR-AI-002): answers with 0 network when offline, rate limited,
 // on HTTP 429/503 or without GEMINI_API_KEY. Covers the 5 jaokob-tutor-eval buckets with fixed rules.
-import { alert, type CircuitAlert, checkAnalogRead, checkPinMode } from "@cp/circuit-sim";
+import {
+  alert,
+  type CircuitAlert,
+  checkAnalogRead,
+  checkLedcAttach,
+  checkPinMode,
+  i2cFiveVoltAlert,
+  l298nGroundAlert,
+  l298nStrappingAlert,
+  relayFlybackAlert,
+  STRAPPING_PINS,
+} from "@cp/circuit-sim";
 import type { TutorResponse, TutorTurn } from "../schema.ts";
 
 export const OFFLINE_NOTICE_TH = "โหมดออฟไลน์: กบดึงบันทึกภาคสนามที่เตรียมไว้มาช่วยก่อนนะ";
@@ -13,6 +24,18 @@ const gpioIn = (text: string) => {
 
 const NO_RESISTOR =
   /(?:ไม่(?:ได้)?(?:ใส่|ใช้|ต่อ|มี)|ไม่ต้อง(?:ใส่|ใช้)?|ถอด|ตัด|without|no)\s*(?:ตัว)?\s*(?:ต้านทาน|resistor)/i;
+
+/** A sketch constant that names an L298N control input, e.g. IN1, MOTOR_IN2 or ENA_PIN. */
+const L298N_NAME = /^(?:(?:L298N|MOTOR)_?)?(?:IN[1-4]|EN[AB])(?:_?PIN)?$/i;
+const NEGATED = "(?:ไม่(?:ได้|ต้อง|มี)?|ขาด|แยก|\\bwithout|\\bno)";
+const NO_FLYBACK = new RegExp(
+  `${NEGATED}\\s*(?:ใส่|ใช้|ต่อ|มี)?\\s*(?:ตัว|an?\\s|the\\s)?\\s*(?:ไดโอด|diode|flyback|1N4007)`,
+  "i",
+);
+const NO_COMMON_GND = new RegExp(
+  `${NEGATED}\\s*(?:ต่อ|รวม|ใช้|ร่วม|common|shared)?\\s*(?:สาย)?\\s*(?:GND|กราวด์|ground)|(?:GND|กราวด์)\\s*(?:ไม่ได้|ยังไม่ได้?|ไม่)\\s*(?:ต่อ|รวม|ร่วม)`,
+  "i",
+);
 
 /**
  * Rule-based Hardware Safety Override from the sketch, the pin telemetry, the learner's words and
@@ -40,7 +63,20 @@ export function detectHazards(
     if (gpio !== undefined)
       alerts.push(...checkPinMode(gpio, mode as "INPUT" | "OUTPUT" | "INPUT_PULLUP"));
   }
-  const wifi = /\bWiFi\.begin\s*\(/.test(code);
+  for (const [, token = ""] of code.matchAll(/\bledcAttach(?:Pin|Channel)?\s*\(\s*(\w+)\s*,/g)) {
+    const gpio = pin(token);
+    if (gpio !== undefined) alerts.push(...checkLedcAttach(gpio));
+  }
+  // The name must be driven as a pin: `int in1 = 0;` alone is just a variable.
+  for (const [, name = ""] of code.matchAll(
+    /\b(?:pinMode|digitalWrite|ledcAttach|ledcWrite)\s*\(\s*(\w+)/g,
+  )) {
+    const gpio = names.get(name);
+    if (gpio !== undefined && L298N_NAME.test(name) && STRAPPING_PINS.includes(gpio))
+      alerts.push(l298nStrappingAlert(gpio));
+  }
+  // ESP-NOW runs on the same radio as Wi-Fi, so it takes ADC2 away too.
+  const wifi = /\b(?:WiFi\.begin|esp_now_init)\s*\(/.test(code);
   for (const [, token = ""] of code.matchAll(/analogRead\s*\(\s*(\w+)\s*\)/g)) {
     const gpio = pin(token);
     if (gpio !== undefined) alerts.push(...checkAnalogRead(gpio, wifi));
@@ -61,10 +97,21 @@ export function detectHazards(
   }
   alerts.push(...trustedCircuitAlerts);
 
-  const text = turn.message;
+  // One space per gap keeps the optional-word patterns linear on a message full of whitespace.
+  const text = turn.message.replace(/\s+/g, " ");
   const gpio = gpioIn(text);
   const where = gpio === null ? "ขา GPIO ของ ESP32" : `GPIO ${gpio}`;
-  if (/\b5\s*V\b/i.test(text) && /GPIO|ขา/i.test(text))
+  const fiveVolts = /\b5\s*V\b/i.test(text);
+  if (/รีเลย์|relay/i.test(text)) {
+    const bareCoil = /(?:คอยล์|coil)/i.test(text) && /GPIO|ขา/i.test(text);
+    const module = /โมดูล|module|opto|ออปโต/i.test(text);
+    if (NO_FLYBACK.test(text) || (bareCoil && !module)) alerts.push(relayFlybackAlert(gpio));
+  }
+  if (/L298N|H-?bridge|มอเตอร์|motor/i.test(text) && NO_COMMON_GND.test(text))
+    alerts.push(l298nGroundAlert(gpio));
+  if (fiveVolts && /I2C|SDA|SCL|LCD/i.test(text)) {
+    if (!/level.?shift|แปลงระดับ/i.test(text)) alerts.push(i2cFiveVoltAlert(gpio ?? 21));
+  } else if (fiveVolts && /GPIO|ขา/i.test(text))
     alerts.push(
       alert(
         "five-volt-on-gpio",
@@ -113,6 +160,12 @@ const HAZARD_QUESTION: Partial<Record<CircuitAlert["code"], string>> = {
     "ถ้า LED สีแดงตกคร่อมราว 2.0 V กับไฟ 3.3 V และอยากได้กระแสราว 6 mA ต้องใช้ตัวต้านทานกี่โอห์ม?",
   "adc2-wifi-conflict": "ขา ADC1 ขาไหนบนบอร์ดที่เธอย้ายตัวต้านทานปรับค่าไปต่อแทนได้?",
   "input-only-pin": "ถ้าต้องการขาที่ส่งสัญญาณออกได้ เธอจะย้ายไปใช้ GPIO ขาไหนแทน?",
+  "relay-missing-flyback": "ตอนตัดไฟรีเลย์ ถ้าไม่มีไดโอด 1N4007 พลังงานที่ค้างในคอยล์จะไหลไปทางไหน?",
+  "i2c-five-volt-pullup":
+    "ถ้าตัวต้านทาน Pull-up ของสาย SDA ต่อกับ 5 V ตอนที่บัสว่าง GPIO 21 จะเจอแรงดันกี่โวลต์?",
+  "l298n-missing-common-gnd":
+    "ถ้า GND ของสองบอร์ดไม่ได้ต่อถึงกัน L298N จะเทียบ 3.3 V ที่ขา IN1 กับจุดไหน?",
+  "strapping-pin": "ตอนชิปเพิ่งรีเซ็ตและ setup() ยังไม่ทำงาน อะไรเป็นตัวกำหนดระดับแรงดันที่ขานี้?",
   "spi-flash-pin": "ขา GPIO ที่ว่างและปลอดภัยบนบอร์ดของเธอมีขาไหนบ้างที่ใช้แทนได้?",
 };
 

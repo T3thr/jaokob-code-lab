@@ -5,7 +5,17 @@ import {
   type LogicLevel,
   type PinMode,
 } from "../hal/esp32-hal.ts";
-import { alert, type CircuitAlert, MAX_GPIO_CURRENT_MA, SPI_FLASH_PINS } from "./safety-guards.ts";
+import {
+  alert,
+  type CircuitAlert,
+  i2cFiveVoltAlert,
+  l298nGroundAlert,
+  l298nStrappingAlert,
+  MAX_GPIO_CURRENT_MA,
+  relayFlybackAlert,
+  SPI_FLASH_PINS,
+  STRAPPING_PINS,
+} from "./safety-guards.ts";
 
 /** Modeled (E3) red/green/yellow LED drop; real parts sit between 1.8 and 2.2 V (hardware map §3.2). */
 export const LED_FORWARD_VOLTS = 2.0;
@@ -95,7 +105,7 @@ function boardTerminal(pin: string): { gpio: number } | { rail: "GND" | "3V3" | 
 }
 
 /**
- * DC nodal analysis for Bench Tier 1: wires and closed switches merge endpoints into nodes, resistors
+ * DC nodal analysis and wiring guards for the bench: wires and closed switches merge endpoints into nodes, resistors
  * join nodes in series, and each LED branch is solved from its anode node back to a driven source.
  * `pressed` lists pushbutton part ids that are currently held down.
  */
@@ -128,13 +138,15 @@ export function solveCircuit(
     gpios: Set<number>;
     rails: Set<"GND" | "3V3" | "5V">;
     resistors: { id: string; other: string; ohms: number }[];
+    /** Nodes joined through a sensor's internal divider; they define a level but feed no LED branch. */
+    dividers: string[];
   }
   const nodes = new Map<string, Node>();
   const node = (endpoint: string): Node => {
     const key = find(endpoint);
     let n = nodes.get(key);
     if (!n) {
-      n = { gpios: new Set(), rails: new Set(), resistors: [] };
+      n = { gpios: new Set(), rails: new Set(), resistors: [], dividers: [] };
       nodes.set(key, n);
     }
     return n;
@@ -174,6 +186,22 @@ export function solveCircuit(
     node(b).resistors.push({ id: part.id, other: find(a), ohms });
   }
 
+  for (const part of diagram.parts) {
+    const out =
+      part.type === "wokwi-potentiometer"
+        ? "SIG"
+        : part.type === "wokwi-photoresistor-sensor"
+          ? "AO"
+          : null;
+    if (!out) continue;
+    const signal = find(`${part.id}:${out}`);
+    for (const supply of ["VCC", "GND"]) {
+      const rail = find(`${part.id}:${supply}`);
+      node(signal).dividers.push(rail);
+      node(rail).dividers.push(signal);
+    }
+  }
+
   type Source = { gpio: number | null; volts: number; worstVolts: number };
   const sourceOf = (n: Node): Source | null => {
     const [gpio] = n.gpios;
@@ -203,13 +231,19 @@ export function solveCircuit(
     }
     return { key, ids, ohms };
   };
-  /** Every node joined to `start` by wires or resistors; an LED below V_f does not conduct, so it stops here. */
+  /**
+   * Every node joined to `start` by wires, resistors or a sensor divider. A rail holds its own voltage, so
+   * the search records it but never crosses it; an LED below V_f does not conduct, so it stops there too.
+   */
   const reach = (start: string): Node[] => {
-    const keys = [start];
-    for (const key of keys) {
-      for (const r of node(key).resistors) if (!keys.includes(r.other)) keys.push(r.other);
+    const seen = new Set([start]);
+    for (const key of seen) {
+      const n = node(key);
+      if (n.rails.size > 0) continue;
+      for (const r of n.resistors) seen.add(r.other);
+      for (const other of n.dividers) seen.add(other);
     }
-    return keys.map(node);
+    return [...seen].map(node);
   };
 
   const branches: LedBranch[] = [];
@@ -339,5 +373,83 @@ export function solveCircuit(
       );
     }
   }
+  alerts.push(...tier2Alerts(diagram, { endpoints, find, node, reach, gpioKeys }));
   return { branches, alerts };
+}
+
+/** The solved wiring graph the Tier 2 guards read. */
+interface Wiring {
+  /** Every endpoint a connection names. */
+  endpoints: ReadonlySet<string>;
+  find: (endpoint: string) => string;
+  node: (endpoint: string) => { gpios: ReadonlySet<number>; rails: ReadonlySet<string> };
+  reach: (key: string) => { gpios: ReadonlySet<number>; rails: ReadonlySet<string> }[];
+  gpioKeys: ReadonlyMap<number, string>;
+}
+
+const I2C_PINS = [21, 22] as const;
+const L298N_CONTROLS = ["IN1", "IN2", "IN3", "IN4", "ENA", "ENB"] as const;
+
+/** Relay flyback, 5 V on the I2C bus, and L298N ground and strapping guards (DR-W6-002). */
+function tier2Alerts(diagram: CircuitDiagram, wiring: Wiring): CircuitAlert[] {
+  const { endpoints, find, node, reach, gpioKeys } = wiring;
+  const alerts: CircuitAlert[] = [];
+  const ofType = (type: CircuitDiagram["parts"][number]["type"]) =>
+    diagram.parts.filter((part) => part.type === type);
+  /** First GPIO that drives an endpoint through wires or resistors. */
+  const gpioAt = (endpoint: string): number | null =>
+    endpoints.has(endpoint)
+      ? (reach(find(endpoint)).flatMap((n) => [...n.gpios])[0] ?? null)
+      : null;
+
+  for (const relay of ofType("wokwi-ks2e-m-dc5")) {
+    const [coil1, coil2] = [`${relay.id}:COIL1`, `${relay.id}:COIL2`];
+    if (!endpoints.has(coil1) && !endpoints.has(coil2)) continue;
+    const gpio = gpioAt(coil1) ?? gpioAt(coil2);
+    // COIL1 is the positive side unless the supplies say the coil is wired the other way round.
+    const positive = (endpoint: string) => {
+      const { rails } = node(endpoint);
+      return rails.has("5V") || rails.has("3V3");
+    };
+    const swapped = !positive(coil1) && (positive(coil2) || node(coil1).rails.has("GND"));
+    const [plus, minus] = swapped ? [coil2, coil1] : [coil1, coil2];
+    // Reverse-biased: the cathode (K, or C as Wokwi names it) sits on the positive side of the coil.
+    const clamped = ofType("cp-diode-1n4007").some(
+      ({ id }) =>
+        find(`${id}:A`) === find(minus) &&
+        [`${id}:K`, `${id}:C`].some((cathode) => find(cathode) === find(plus)),
+    );
+    if (gpio !== null || !clamped) alerts.push(relayFlybackAlert(gpio, relay.id));
+  }
+  for (const relay of ofType("cp-opto-relay")) {
+    if (relay.attrs?.flybackDiode === "none")
+      alerts.push(relayFlybackAlert(gpioAt(`${relay.id}:IN`), relay.id));
+  }
+
+  for (const lcd of [...ofType("wokwi-lcd1602"), ...ofType("wokwi-lcd2004")]) {
+    if (!node(`${lcd.id}:VCC`).rails.has("5V")) continue;
+    const gpio = I2C_PINS.find((pin) =>
+      ["SDA", "SCL"].some((line) => node(`${lcd.id}:${line}`).gpios.has(pin)),
+    );
+    if (gpio !== undefined) alerts.push(i2cFiveVoltAlert(gpio, lcd.id));
+  }
+  for (const gpio of I2C_PINS) {
+    const key = gpioKeys.get(gpio);
+    // A direct 5 V wire is already five-volt-on-gpio; this one is the pull-up resistor.
+    if (key === undefined || node(key).rails.has("5V")) continue;
+    if (reach(key).some((n) => n.rails.has("5V"))) alerts.push(i2cFiveVoltAlert(gpio));
+  }
+
+  for (const driver of ofType("cp-l298n")) {
+    const controls = [
+      ...new Set(
+        L298N_CONTROLS.map((name) => gpioAt(`${driver.id}:${name}`)).filter((g) => g !== null),
+      ),
+    ];
+    if (controls.length && !node(`${driver.id}:GND`).rails.has("GND"))
+      alerts.push(l298nGroundAlert(controls[0] ?? null, driver.id));
+    for (const gpio of controls)
+      if (STRAPPING_PINS.includes(gpio)) alerts.push(l298nStrappingAlert(gpio, driver.id));
+  }
+  return alerts;
 }

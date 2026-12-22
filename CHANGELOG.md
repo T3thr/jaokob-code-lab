@@ -1,19 +1,31 @@
 ---
 title: "CHANGELOG"
-timestamp: "2026-12-15T01:13:49+07:00"
+timestamp: "2026-12-22T19:54:17+07:00"
 created_at: "2026-12-04T03:40:27+07:00"
-updated_at: "2026-12-15T01:13:49+07:00"
-version: "2.0.0-wave5"
+updated_at: "2026-12-22T19:54:17+07:00"
+version: "2.1.0-wave6"
 status: "active"
 owner: "main-director"
 assembly_source: "docs/changelog/YYYY-MM/"
 generator: "tools/docs/assemble-changelog.mjs"
-source_sha256: "28e02ee9b2c4e19885d6b9cd3c0abb9b4d70d8fd97774c634fbde52a44768d1b"
+source_sha256: "e80b822a5be05b913df285dc8a8aa67a122f1e6828e55abf7d1586e78b3c1d81"
 ---
 
 # Changelog
 
 บันทึกการเปลี่ยนแปลงระดับ Release / Milestone ของคลัง `computer-programming/` ประกอบอัตโนมัติด้วย `pnpm docs:sync` จาก Change Record ใน `docs/changelog/YYYY-MM/` (เรียงใหม่ → เก่าตาม `timestamp`, โซนเวลา `+07:00`) ห้ามแก้ไฟล์นี้ด้วยมือ ให้เพิ่ม Change Record ฉบับใหม่ตาม `docs/changelog/README.md` แทน (บันทึกฉบับเต็มเป็นเอกสารส่วนตัวใน `.gitignore` จึงแสดงเป็นพาธ ไม่ใช่ลิงก์)
+
+## [2.1.0-wave6] - 2026-12-22T19:54:17+07:00 (Wave 6: Bench Tier 2 Simulator, Tier 2 Safety Guards, Web Serial E1 (esptool-js 0.7.1) & 8 Interactive Mental-Model Explorables)
+
+- **Record ID:** `CR-20261222-1954`
+- **Phase:** Phase 2 / Wave 6 + Batch 6.5 (Bench Tier 2, Web Serial E1 & 8 Interactive Explorables)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-22-1954-wave-6-circuit-sim-tier2-webserial-explorables.md`
+
+ปิด Wave 6 และ Batch 6.5 ของ Phase 2 ครบ 100% (DR-W6-001 ถึง DR-W6-006): ขยาย CircuitDiagramSchema และ wokwiPinForGpio พร้อมปิด 3 shortcuts เดิม (circuit.ts:4, verify-schema.mjs:156, esp32-hal.ts:40 + แก้สลับขา GND.2/GND.3 ตรง Wokwi board), สร้างระบบจำลอง Bench Tier 2 (ADC1 POT/LDR GPIO 34/35, LEDC Core 3.x PWM, HD44780 I2C LCD 0x27/0x3F, Active-Low Opto-Relay + 1N4007, L298N H-Bridge + DC Motor) คู่กับ 5 Tier 2 Safety Guards (relay-missing-flyback, i2c-five-volt-pullup, l298n-missing-common-gnd, L298N strapping, LEDC input-only/SPI-flash, ADC2 + Wi-Fi/ESP-NOW) เชื่อมครบถึง @cp/ai-tutor และ BFF, แยก subpath @cp/circuit-sim/serial ด้วย lazy esptool-js 0.7.1 พร้อม Web Serial Monitor 115200 baud และ Verified .bin Flasher (E1 vs E3/E4), เพิ่ม 8 Interactive Mental-Model Explorables + Step Debugger เชื่อม Active Line ใน CodeMirror 6 (@codemirror/view 6.44.3), ผ่าน Director Independent Review (0 P0/P1/P2, 0 new shortcuts), Local 912/912 Vitest x2 + 6/6 bundle isolation + 136/136 Playwright E2E, Disposable Public-Only Clone (326 files), และ Live Chrome DevTools MCP Audit (0 console errors)
+
+---
 
 ## [2.0.0-wave5] - 2026-12-15T01:13:49+07:00 (Wave 5: Step 0.5 NU 303203 Ingestion, Code Runner Tier A Stage 4–6, NU Legacy Compat & Lazy @yowasp/clang WASM Worker)
 

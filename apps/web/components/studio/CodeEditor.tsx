@@ -2,9 +2,10 @@
 
 import { cpp } from "@codemirror/lang-cpp";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
+import { Decoration } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { basicSetup, EditorView } from "codemirror";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 
 /** Syntax colors are design tokens, so both themes keep their WCAG contrast. */
 const highlight = HighlightStyle.define([
@@ -39,8 +40,15 @@ const theme = EditorView.theme({
   ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": {
     backgroundColor: "var(--color-accent-tint)",
   },
+  // The debugger's line: the accent bar tells it apart from the caret line, which shares the tint.
+  ".cm-stepLine": {
+    backgroundColor: "var(--color-accent-tint)",
+    boxShadow: "inset 2px 0 0 var(--color-accent-primary)",
+  },
   ".cm-cursor": { borderLeftColor: "var(--color-text-primary)" },
 });
+
+const stepMark = Decoration.line({ class: "cm-stepLine" });
 
 export interface CodeEditorProps {
   /** Initial document; later changes come from the learner, so this is read once per key. */
@@ -49,11 +57,21 @@ export interface CodeEditorProps {
   onChange: (code: string) => void;
   /** Ctrl+Enter or Cmd+Enter. */
   onRun: () => void;
+  /** 1-based line the step debugger stands on; null, undefined or a line past the end marks nothing. */
+  activeLine?: number | null;
 }
 
 /** CodeMirror 6 with C/C++ highlighting; Ctrl/Cmd+Enter runs instead of inserting a line. */
-export function CodeEditor({ initialCode, label, onChange, onRun }: CodeEditorProps) {
+export function CodeEditor({
+  initialCode,
+  label,
+  onChange,
+  onRun,
+  activeLine = null,
+}: CodeEditorProps) {
   const host = useRef<HTMLDivElement>(null);
+  const editor = useRef<EditorView>(null);
+  const stepLine = useRef<number | null>(null);
   const change = useEffectEvent(onChange);
   const run = useEffectEvent(onRun);
 
@@ -78,14 +96,45 @@ export function CodeEditor({ initialCode, label, onChange, onRun }: CodeEditorPr
         cpp(),
         syntaxHighlighting(highlight),
         theme,
-        EditorView.contentAttributes.of({ "aria-label": label, "aria-keyshortcuts": "Control+Enter Meta+Enter" }),
+        EditorView.contentAttributes.of({
+          "aria-label": label,
+          "aria-keyshortcuts": "Control+Enter Meta+Enter",
+        }),
+        EditorView.decorations.of(({ state }) => {
+          const line = stepLine.current;
+          if (line === null || line < 1 || line > state.doc.lines) return Decoration.none;
+          return Decoration.set(stepMark.range(state.doc.line(line).from));
+        }),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) change(update.state.doc.toString());
         }),
       ],
     });
-    return () => view.destroy();
+    editor.current = view;
+    return () => {
+      editor.current = null;
+      view.destroy();
+    };
   }, []);
 
-  return <div ref={host} className="h-full min-h-[320px] overflow-hidden rounded-[8px] border border-hairline" />;
+  // Before paint, like MemoryView's report: a step and its marked line never show a frame apart.
+  useLayoutEffect(() => {
+    stepLine.current = activeLine;
+    const view = editor.current;
+    if (!view) return;
+    view.dispatch({});
+    if (activeLine === null || activeLine < 1 || activeLine > view.state.doc.lines) return;
+    // Scrolls the editor only: EditorView.scrollIntoView would also move the page under the learner.
+    const { top, bottom } = view.lineBlockAt(view.state.doc.line(activeLine).from);
+    const { scrollTop, clientHeight } = view.scrollDOM;
+    if (top < scrollTop || bottom > scrollTop + clientHeight)
+      view.scrollDOM.scrollTop = Math.max(0, (top + bottom - clientHeight) / 2);
+  }, [activeLine]);
+
+  return (
+    <div
+      ref={host}
+      className="h-full min-h-[320px] overflow-hidden rounded-[8px] border border-hairline"
+    />
+  );
 }

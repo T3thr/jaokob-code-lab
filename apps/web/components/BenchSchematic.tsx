@@ -14,23 +14,52 @@ export function BenchSchematic() {
   return (
     <figure className="overflow-hidden rounded-[16px] border border-hairline bg-surface">
       <div className="grid gap-3 p-4 md:p-6">
-        <svg viewBox="0 0 400 272" role="img" aria-labelledby="bench-title" className="w-full font-mono [font-variant-ligatures:none]">
+        <svg
+          viewBox="0 0 400 272"
+          role="img"
+          aria-labelledby="bench-title"
+          className="w-full font-mono [font-variant-ligatures:none]"
+        >
           <title id="bench-title">
-            วงจร Stage 0: ขา GPIO 23 ของ ESP32 ต่อผ่านตัวต้านทาน 220 โอห์มไปยัง LED1 แล้วลงกราวด์ กระแสราว 5.91
-            มิลลิแอมป์ ใต้วงจรเป็นสัญญาณลอจิกที่สลับ HIGH และ LOW ทุก 500 มิลลิวินาที
+            วงจร Stage 0: ขา GPIO 23 ของ ESP32 ต่อผ่านตัวต้านทาน 220 โอห์มไปยัง LED1 แล้วลงกราวด์ กระแสราว
+            5.91 มิลลิแอมป์ ใต้วงจรเป็นสัญญาณลอจิกที่สลับ HIGH และ LOW ทุก 500 มิลลิวินาที
           </title>
-          <rect x={12} y={24} width={104} height={124} rx={8} fill="var(--color-bg-raised)" stroke="var(--color-border-strong)" />
+          <rect
+            x={12}
+            y={24}
+            width={104}
+            height={124}
+            rx={8}
+            fill="var(--color-bg-raised)"
+            stroke="var(--color-border-strong)"
+          />
           <rect x={32} y={60} width={64} height={48} rx={4} fill="var(--color-bg-deepest)" />
           <text x={64} y={89} textAnchor="middle" fontSize={14} fill={muted}>
             ESP32
           </text>
-          <rect x={124} y={28} width={80} height={24} rx={4} fill="none" stroke="var(--color-accent-primary)" />
+          <rect
+            x={124}
+            y={28}
+            width={80}
+            height={24}
+            rx={4}
+            fill="none"
+            stroke="var(--color-accent-primary)"
+          />
           <text x={164} y={45} textAnchor="middle" fontSize={14} fill="var(--color-accent-ink)">
             GPIO 23
           </text>
           <path d="M116 64 H196" stroke={high} strokeWidth={2} fill="none" />
           <circle cx={116} cy={64} r={4} fill={high} />
-          <rect x={196} y={54} width={64} height={20} rx={6} fill="var(--color-bg-raised)" stroke="var(--color-border-strong)" />
+          <rect
+            x={196}
+            y={54}
+            width={64}
+            height={20}
+            rx={6}
+            fill="var(--color-bg-raised)"
+            stroke="var(--color-border-strong)"
+          />
           <rect x={206} y={54} width={6} height={20} fill="var(--color-semantic-error)" />
           <rect x={218} y={54} width={6} height={20} fill="var(--color-semantic-error)" />
           <rect x={230} y={54} width={6} height={20} fill={high} />
@@ -42,7 +71,12 @@ export function BenchSchematic() {
           <path d="M300 52 L300 76 L324 64 Z" fill={high} />
           <path d="M324 52 V76" stroke={high} strokeWidth={2} />
           {/* Two light rays: the LED is on, drawn as a schematic symbol, not as a glow. */}
-          <path d="M310 44 L318 36 M318 48 L326 40" stroke={high} strokeWidth={1.5} strokeLinecap="round" />
+          <path
+            d="M310 44 L318 36 M318 48 L326 40"
+            stroke={high}
+            strokeWidth={1.5}
+            strokeLinecap="round"
+          />
           <text x={312} y={96} textAnchor="middle" fontSize={14} fill={ink}>
             LED1
           </text>

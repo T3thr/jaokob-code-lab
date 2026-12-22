@@ -23,12 +23,66 @@ describe("<CodeEditor /> run shortcut", () => {
     const host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
-    act(() => root?.render(<CodeEditor initialCode="int main(void) {}" label="main.c" onChange={onChange} onRun={onRun} />));
+    act(() =>
+      root?.render(
+        <CodeEditor
+          initialCode="int main(void) {}"
+          label="main.c"
+          onChange={onChange}
+          onRun={onRun}
+        />,
+      ),
+    );
 
     const content = host.querySelector<HTMLElement>(".cm-content");
-    content?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...modifier }));
+    content?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...modifier }),
+    );
 
     expect(onRun).toHaveBeenCalledOnce();
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("<CodeEditor /> activeLine", () => {
+  const code = "int main(void) {\n  int a = 1;\n  return a;\n}";
+  function mount() {
+    const onChange = vi.fn();
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const show = (activeLine?: number | null) =>
+      act(() =>
+        root?.render(
+          <CodeEditor
+            initialCode={code}
+            label="main.c"
+            onChange={onChange}
+            onRun={() => {}}
+            activeLine={activeLine}
+          />,
+        ),
+      );
+    const marked = () => [...host.querySelectorAll(".cm-stepLine")].map((el) => el.textContent);
+    return { show, marked, onChange, host };
+  }
+
+  it("marks the 1-based line, moves with the prop and clears on null", () => {
+    const { show, marked, onChange, host } = mount();
+    show(2);
+    expect(marked()).toEqual(["  int a = 1;"]);
+    // The caret line keeps its own decoration: the debugger never moves the learner's cursor.
+    expect(host.querySelector(".cm-activeLine")?.textContent).toBe("int main(void) {");
+    show(3);
+    expect(marked()).toEqual(["  return a;"]);
+    show(null);
+    expect(marked()).toEqual([]);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, 0, 5, 999])("marks nothing for %s", (line) => {
+    const { show, marked } = mount();
+    show(line);
+    expect(marked()).toEqual([]);
   });
 });

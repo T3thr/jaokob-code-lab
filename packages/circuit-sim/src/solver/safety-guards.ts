@@ -9,7 +9,10 @@ export type CircuitAlertCode =
   | "over-current"
   | "missing-series-resistor"
   | "invalid-resistance"
-  | "floating-input";
+  | "floating-input"
+  | "relay-missing-flyback"
+  | "i2c-five-volt-pullup"
+  | "l298n-missing-common-gnd";
 
 export interface CircuitAlert {
   type: "circuit-alert";
@@ -106,3 +109,56 @@ export function checkAnalogRead(gpio: number, wifiActive: boolean): CircuitAlert
     ),
   ];
 }
+
+/** ledcAttach() needs an output driver, which flash pins 6–11 and input-only pins 34–39 do not have. */
+export function checkLedcAttach(gpio: number): CircuitAlert[] {
+  if (!INPUT_ONLY_PINS.includes(gpio)) return checkPinMode(gpio, "OUTPUT");
+  return [
+    alert(
+      "input-only-pin",
+      "danger",
+      gpio,
+      `GPIO ${gpio} รับสัญญาณเข้าได้อย่างเดียว ledcAttach() จึงสร้าง PWM ที่ขานี้ไม่ได้ ให้ย้ายไปขาที่ส่งออกได้ เช่น GPIO 18`,
+    ),
+  ];
+}
+
+/** A relay coil on a bare GPIO, or one with no reverse-biased diode to absorb its turn-off spike. */
+export const relayFlybackAlert = (gpio: number | null, partId?: string): CircuitAlert =>
+  alert(
+    "relay-missing-flyback",
+    "danger",
+    gpio,
+    `${gpio === null ? "คอยล์รีเลย์" : `คอยล์รีเลย์ที่ GPIO ${gpio} สั่งงาน`} ยังขาดวงจรขับหรือไดโอดป้องกัน ตอนตัดกระแส คอยล์จะสร้างแรงดัน V = -L × (dI ÷ dt) ที่สูงพอจะทำให้ขา ESP32 พัง ให้ใช้โมดูลรีเลย์แบบ Opto หรือขับผ่านทรานซิสเตอร์ แล้วต่อไดโอด 1N4007 คร่อมคอยล์โดยหันแคโทดไปทางไฟบวก`,
+    partId,
+  );
+
+/** The I2C bus pulled up to 5 V, by a resistor or by a 5 V-powered LCD backpack. */
+export const i2cFiveVoltAlert = (gpio: number, partId?: string): CircuitAlert =>
+  alert(
+    "i2c-five-volt-pullup",
+    "danger",
+    gpio,
+    `บัส I2C ที่ GPIO ${gpio} ถูกดึงขึ้น 5 V แต่ขา ESP32 รับได้ไม่เกิน 3.3 V ให้ต่อไฟเลี้ยงโมดูล LCD และตัวต้านทาน Pull-up เข้ากับ 3V3 หรือใช้วงจรแปลงระดับแรงดันคั่น`,
+    partId,
+  );
+
+/** Control signals have no return path unless the L298N and the ESP32 share a ground. */
+export const l298nGroundAlert = (gpio: number | null, partId?: string): CircuitAlert =>
+  alert(
+    "l298n-missing-common-gnd",
+    "danger",
+    gpio,
+    "GND ของ L298N ยังไม่ได้ต่อร่วมกับ GND ของ ESP32 สัญญาณควบคุมจึงไม่มีระดับอ้างอิง มอเตอร์อาจหมุนเองหรือมีกระแสไหลย้อนเข้าขา GPIO ให้ต่อ GND ของทั้งสองบอร์ดถึงกันก่อนจ่ายไฟมอเตอร์",
+    partId,
+  );
+
+/** Strapping pins float or pulse during reset, so a motor driver on one can move before setup() runs. */
+export const l298nStrappingAlert = (gpio: number, partId?: string): CircuitAlert =>
+  alert(
+    "strapping-pin",
+    "danger",
+    gpio,
+    `ขาควบคุม L298N ต่ออยู่กับ GPIO ${gpio} ซึ่งเป็นขา Strapping ตอนรีเซ็ตมอเตอร์อาจกระตุกหรือบอร์ดบูตไม่ขึ้น ให้ย้ายไป GPIO 17, 18 หรือ 19`,
+    partId,
+  );

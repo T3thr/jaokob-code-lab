@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, IOT_STAGE0, test, UNI_C_STAGE0 } from "./fixtures.ts";
+import { expect, IOT_STAGE0, IOT_STAGE2, test, UNI_C_STAGE0 } from "./fixtures.ts";
 
 // NFR-A11Y-001 · FR-UI-001 · FR-MAS-002: every page at 1440×900, 768×1024 and 390×844.
 const PAGES = ["/", UNI_C_STAGE0, IOT_STAGE0, "/cards", "/docs", "/docs/design-system"];
@@ -24,6 +24,33 @@ for (const path of PAGES) {
     if (path === "/" || path.startsWith("/learn/")) {
       expect(sources.some((src) => src.includes("childhood-neutral-left"))).toBe(true);
     }
+  });
+}
+
+/** Every authored lesson: each one mounts a different explorable. */
+const LESSONS = [
+  UNI_C_STAGE0,
+  "/learn/c-cpp/university-c/stage-01-types-memory-buffer",
+  "/learn/c-cpp/university-c/stage-02-operators-branching",
+  "/learn/c-cpp/university-c/stage-03-loops-and-modular-atm",
+  IOT_STAGE0,
+  "/learn/c-cpp/iot/stage-01-types-and-memory",
+  IOT_STAGE2,
+  "/learn/c-cpp/iot/stage-03-control-flow-and-millis",
+];
+
+for (const path of LESSONS) {
+  test(`${path} fits its explorable: no overflow, 44 px controls`, async ({ page }) => {
+    await page.goto(path);
+    const explorable = page.locator('[id^="mental-model-"] + div > section');
+    await expect(explorable).toHaveCount(1);
+    await expect(explorable).toBeVisible();
+    expect(await smallTargets(explorable)).toEqual([]);
+    const overflow = await explorable.evaluate((section) => ({
+      page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      explorable: section.scrollWidth - section.clientWidth,
+    }));
+    expect(overflow).toEqual({ page: 0, explorable: 0 });
   });
 }
 

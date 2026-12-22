@@ -1,6 +1,7 @@
 "use client";
 
 import type { RunRequest, RunResult } from "@cp/code-runner";
+import { BENCH_TIER2_ANALOG } from "@cp/circuit-sim";
 import { Esp32Breadboard } from "@cp/circuit-sim/react";
 import { parseBenchScenario } from "@cp/curriculum-schema";
 import { ListChecksIcon, PlayIcon } from "lucide-react";
@@ -12,6 +13,7 @@ import { browserRunner, clangRunner } from "@/lib/runner";
 import { CodeEditor } from "./CodeEditor";
 import { MemoryView } from "./MemoryView";
 import type { ClientLesson } from "./types";
+import { WebSerialPanel } from "./WebSerialPanel";
 
 type Tab = { id: string; label: string };
 const MEMORY_TABS: Tab[] = [
@@ -23,6 +25,7 @@ const CIRCUIT_TABS: Tab[] = [
   { id: "bench", label: "บอร์ด ESP32" },
   { id: "trace", label: "หน่วยความจำและบิต" },
   { id: "checks", label: "Serial และผลตรวจ" },
+  { id: "board", label: "บอร์ดจริง (E1)" },
 ];
 
 type Engine = "tracer" | "clang";
@@ -148,7 +151,7 @@ export interface WorkbenchProps {
 /**
  * The adaptive workbench (DR-W4-003): code-and-memory shows the stdin/stdout console, the stdin
  * buffer queue and the memory visualizer with no breadboard; code-and-circuit shows the Virtual
- * ESP32 Bench, the memory/bitwise trace and the Serial monitor.
+ * ESP32 Bench, the memory/bitwise trace, the Serial monitor and the real board over USB (E1).
  */
 export function Workbench(props: WorkbenchProps) {
   const { lesson, lessonKey } = props;
@@ -177,10 +180,25 @@ export function Workbench(props: WorkbenchProps) {
   const dirty = useRef(false);
   /** A BTN1 change made while a run or check is in flight; the latest one reruns when it ends. */
   const pendingHeld = useRef<boolean | null>(null);
+  /** Same for the Tier 2 sensor sliders. */
+  const pendingAnalog = useRef<Readonly<Record<number, number>> | null>(null);
   const panels = useRef<HTMLDivElement>(null);
   const baseId = useId();
   const firstCheck = lesson.layers.guidedLab.deterministicChecks[0];
   const scenario = circuit && firstCheck ? parseBenchScenario(firstCheck.id) : undefined;
+  const benchTier = "benchTier" in lesson.layers.guidedLab ? lesson.layers.guidedLab.benchTier : 1;
+  const lessonAnalog = { ...BENCH_TIER2_ANALOG, ...scenario?.analogLevels };
+  const [analog, setAnalog] = useState<Readonly<Record<number, number>>>(lessonAnalog);
+  /** Source line of the memory stepper's current step, for the editor; null marks nothing. */
+  const [stepLine, setStepLine] = useState<number | null>(null);
+  /** The code `result` came from: once the editor differs, the trace's line numbers mean nothing in it. */
+  const tracedCode = useRef<string | null>(null);
+  const [shownLesson, setShownLesson] = useState(lessonKey);
+  if (shownLesson !== lessonKey) {
+    setShownLesson(lessonKey);
+    setAnalog(lessonAnalog);
+    setStepLine(null);
+  }
 
   // The saved draft wins over the starter; the editor mounts once it is known.
   // biome-ignore lint/correctness/useExhaustiveDependencies: load once per lesson, later prop changes must not reset the editor
@@ -206,6 +224,8 @@ export function Workbench(props: WorkbenchProps) {
       flush();
       // Leaving the lesson stops a run still in flight (its worker is terminated).
       generation.current++;
+      pendingHeld.current = null;
+      pendingAnalog.current = null;
       inFlight.current?.abort();
     };
   }, [lessonKey]);
@@ -224,12 +244,23 @@ export function Workbench(props: WorkbenchProps) {
     save.current = setTimeout(flush, 400);
   };
 
-  /** Reruns once with the last BTN1 state queued while the bench was busy, so the LEDs match it. */
-  function drainButton() {
+  /** Reruns once with the last BTN1 and slider values queued while the bench was busy, so it matches them. */
+  function drainInputs(usedHeld: boolean, usedAnalog: typeof analog) {
     const held = pendingHeld.current;
-    if (held === null) return;
+    const levels = pendingAnalog.current;
+    if (held === null && levels === null) return;
     pendingHeld.current = null;
-    void run(held);
+    pendingAnalog.current = null;
+    void run(held ?? usedHeld, levels ?? usedAnalog);
+  }
+
+  function changeAnalog(gpio: number, raw: number) {
+    // Two moves can land in one render, where `analog` is still the older one.
+    const levels = { ...(pendingAnalog.current ?? analog), [gpio]: raw };
+    setAnalog(levels);
+    if (busy) pendingAnalog.current = levels;
+    // A drag fires many changes; rerunning code that does not compile would only pile up errors.
+    else if (!result?.diagnostics.some((d) => d.severity === "error")) void run(buttonHeld, levels);
   }
 
   useEffect(() => {
@@ -242,6 +273,9 @@ export function Workbench(props: WorkbenchProps) {
     });
   }, [props.focusPin]);
 
+  const markStep = (line: number | null) =>
+    setStepLine(code.current === tracedCode.current ? line : null);
+
   /** Starts an abortable run tied to this lesson; `current()` is false once the learner leaves it. */
   function begin() {
     const session = generation.current;
@@ -250,9 +284,10 @@ export function Workbench(props: WorkbenchProps) {
     return { signal: controller.signal, current: () => session === generation.current };
   }
 
-  async function run(held = buttonHeld) {
+  async function run(held = buttonHeld, levels = analog) {
     if (busy) return;
     setBusy("run");
+    setStepLine(null);
     const { signal, current } = begin();
     const used: Engine = !circuit && engine === "clang" ? "clang" : "tracer";
     const request: RunRequest = circuit
@@ -264,6 +299,7 @@ export function Workbench(props: WorkbenchProps) {
             loopTickMs: scenario?.loopTickMs,
             startMillis: scenario?.startMillis,
             pinLevels: held ? { 4: "LOW" } : undefined,
+            analogLevels: benchTier > 1 ? levels : undefined,
           },
         }
       : {
@@ -285,6 +321,7 @@ export function Workbench(props: WorkbenchProps) {
     setLoading(null);
     setBusy(null);
     if (!current()) return;
+    tracedCode.current = request.sourceCode;
     setResult(next);
     setResultEngine(used);
     props.onResult(next);
@@ -293,7 +330,7 @@ export function Workbench(props: WorkbenchProps) {
         ? "รันไม่สำเร็จ ดูข้อความจากตัวแปลภาษา"
         : `รันเสร็จ ${next.steps.length} ขั้น`,
     );
-    drainButton();
+    drainInputs(held, levels);
   }
 
   async function check() {
@@ -308,7 +345,7 @@ export function Workbench(props: WorkbenchProps) {
     setTab("checks");
     props.onChecked(next);
     setAnnounce(`ผ่าน ${next.filter((o) => o.passed).length} จาก ${next.length} กรณี`);
-    drainButton();
+    drainInputs(buttonHeld, analog);
   }
 
   function onTabKey(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -333,7 +370,7 @@ export function Workbench(props: WorkbenchProps) {
         </h2>
         <p className="text-xs leading-5 text-ink-muted">
           {circuit
-            ? "ทุกค่าที่เห็นมาจากบอร์ดจำลองในเบราว์เซอร์ (หลักฐาน E3) ยังไม่ใช่การวัดบนบอร์ด ESP32 จริง"
+            ? "ผลรันและผลตรวจมาจากบอร์ดจำลองในเบราว์เซอร์ (หลักฐาน E3) ส่วนแท็บบอร์ดจริงอ่านจาก ESP32 ที่เสียบสาย USB (หลักฐาน E1)"
             : engine === "clang"
               ? "โค้ดคอมไพล์ด้วย clang 22 แล้วรันเป็น WebAssembly ในเบราว์เซอร์ (หลักฐาน E3) ยังไม่ได้ทดสอบบนเครื่องจริง"
               : "โค้ดรันในเครื่องจำลองบนเบราว์เซอร์ (หลักฐาน E3) ยังไม่ได้คอมไพล์ด้วย gcc บนเครื่องจริง"}
@@ -348,10 +385,12 @@ export function Workbench(props: WorkbenchProps) {
             label={circuit ? "สเก็ตช์ ESP32 (.ino)" : "โปรแกรมภาษา C (main.c)"}
             onChange={(value) => {
               code.current = value;
+              setStepLine(null);
               props.onCodeChange(value);
               persist();
             }}
             onRun={() => void run()}
+            activeLine={tab === "memory" || tab === "trace" ? stepLine : null}
           />
         ) : (
           <div className="h-full rounded-[8px] border border-hairline bg-surface" aria-busy="true" />
@@ -470,6 +509,10 @@ export function Workbench(props: WorkbenchProps) {
                   startMillis={scenario?.startMillis}
                   elapsedMs={result?.steps.at(-1)?.clockMs}
                   author={BRAND_CONFIG.name}
+                  benchTier={benchTier}
+                  hardwareEvents={result?.hardwareEvents}
+                  analogLevels={benchTier > 1 ? analog : undefined}
+                  onAnalogChange={changeAnalog}
                   onButtonChange={(pressed) => {
                     setButtonHeld(pressed);
                     if (busy) pendingHeld.current = pressed;
@@ -484,7 +527,7 @@ export function Workbench(props: WorkbenchProps) {
                 hidden={tab !== "trace"}
                 className="grid gap-4"
               >
-                <MemoryView result={result} bits />
+                <MemoryView result={result} bits onStepLineChange={markStep} />
                 {result?.pinCommands.length ? (
                   <ol className="grid gap-1 font-mono text-xs tabular-nums" aria-label="ลำดับคำสั่งที่ขา GPIO">
                     {result.pinCommands.map((c, i) => (
@@ -578,7 +621,7 @@ export function Workbench(props: WorkbenchProps) {
                 {result && resultEngine === "clang" ? (
                   <p className="text-sm leading-6 text-ink-secondary">{CLANG_NO_TRACE}</p>
                 ) : (
-                  <MemoryView result={result} />
+                  <MemoryView result={result} onStepLineChange={markStep} />
                 )}
               </div>
             </>
@@ -601,6 +644,18 @@ export function Workbench(props: WorkbenchProps) {
             )}
             <Checks outcomes={outcomes} />
           </div>
+          {circuit && (
+            <div
+              role="tabpanel"
+              id={`${baseId}-panel-board`}
+              aria-labelledby={`${baseId}-tab-board`}
+              hidden={tab !== "board"}
+              className="min-w-0"
+            >
+              {/* Keyed so a lesson switch closes the old session and frees its port. */}
+              <WebSerialPanel key={lessonKey} />
+            </div>
+          )}
         </div>
       </div>
     </section>

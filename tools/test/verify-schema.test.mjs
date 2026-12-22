@@ -339,6 +339,21 @@ describe("verify-schema CLI", () => {
     expect(out).toContain(`${LANG}/lexicon/core-cpp.yaml: languageId "python" must be "c-cpp"`);
   });
 
+  it("resolves named Wokwi pins, so requiredPins 1 and 36 match esp:TX and esp:VP (DR-W6-001)", () => {
+    const circuit = `${IOT}/circuits/tier1-led-btn.diagram.json`;
+    const diagram = JSON.parse(CONTENT[circuit]);
+    diagram.connections.push(["esp:TX", "r1:1", "green", []], ["esp:VP", "r1:2", "green", []]);
+    const lesson = (requiredPins) => ({ [`${MODULE}/lesson.yaml`]: labWith({ requiredPins }) });
+    const wired = repo({ ...lesson([23, 1, 36]), [circuit]: JSON.stringify(diagram) });
+    expect(runScript(SCRIPT, [wired]).code).toBe(0);
+
+    // GPIO 20 has no header pin, and an unwired RX is still reported.
+    const { code, out } = runScript(SCRIPT, [repo(lesson([23, 3, 20]))]);
+    expect(code).toBe(1);
+    expect(out).toContain(`requiredPins.1: GPIO 3 is not wired in ${circuit}`);
+    expect(out).toContain(`requiredPins.2: GPIO 20 is not wired in ${circuit}`);
+  });
+
   it("requires the starter and solution to match the track's execution profile", () => {
     const root = repo({ [`${MODULE}/lesson.yaml`]: labWith({ starterCodePath: "starter.c" }) });
     writeFileSync(join(root, `${MODULE}/starter.c`), "int main(void) { return 0; }\n");

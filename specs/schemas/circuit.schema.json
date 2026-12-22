@@ -25,7 +25,16 @@
               "board-esp32-devkit-c-v4",
               "wokwi-led",
               "wokwi-resistor",
-              "wokwi-pushbutton"
+              "wokwi-pushbutton",
+              "wokwi-potentiometer",
+              "wokwi-photoresistor-sensor",
+              "wokwi-lcd1602",
+              "wokwi-lcd2004",
+              "wokwi-ks2e-m-dc5",
+              "cp-opto-relay",
+              "cp-diode-1n4007",
+              "cp-l298n",
+              "cp-dc-motor"
             ]
           },
           "id": {
