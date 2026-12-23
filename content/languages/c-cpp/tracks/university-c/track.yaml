@@ -13,3 +13,6 @@ moduleIds:
   - stage-01-types-memory-buffer
   - stage-02-operators-branching
   - stage-03-loops-and-modular-atm
+  - stage-04-arrays-strings-pointers
+  - stage-05-heap-recursion-files
+  - stage-06-linked-list-stack-queue

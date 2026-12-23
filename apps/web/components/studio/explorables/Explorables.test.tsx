@@ -109,9 +109,9 @@ describe("bits-and-ascii", () => {
 
   it("flips A and a with bit 5, and names what is not a letter", () => {
     mount("bits-and-ascii");
-    press("A ↔ a (+32)");
+    press("สลับตัวพิมพ์ใหญ่-เล็ก (บิต 32)");
     expect(status()).toContain("= 97");
-    press("A ↔ a (+32)");
+    press("สลับตัวพิมพ์ใหญ่-เล็ก (บิต 32)");
     expect(status()).toContain("= 65");
     press("ตั้งค่าเป็น '\\n'");
     expect(page()).toContain("0x0A");

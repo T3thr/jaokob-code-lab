@@ -93,6 +93,8 @@ export function CodeEditor({
           },
         }),
         basicSetup,
+        // A phone shows about 37 columns: a wrapped comment still reads, a clipped one does not.
+        EditorView.lineWrapping,
         cpp(),
         syntaxHighlighting(highlight),
         theme,

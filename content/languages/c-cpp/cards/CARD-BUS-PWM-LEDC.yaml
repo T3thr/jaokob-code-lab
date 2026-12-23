@@ -1,0 +1,20 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 6 Track iot
+schemaVersion: "1.0.0"
+id: CARD-BUS-PWM-LEDC
+titleEn: LEDC PWM (Arduino-ESP32 Core 3.x)
+titleTh: PWM ด้วย LEDC บน Core 3.x
+stageNumber: 6
+trackIds:
+  - iot
+evidenceTier: E3
+visualKind: waveform
+summaryTh: >-
+  ledcAttach(pin, freq, resolution) ใน setup() แล้ว ledcWrite(pin, duty) · 5000 Hz → คาบ 200 µs · 8 บิต duty
+  0–255 เช่น 64 ≈ 25%, 128 ≈ 50%, 191 ≈ 75% · แรงดันเฉลี่ย ≈ duty ÷ 255 × 3.3 V · ความถี่กับความละเอียดแลกกัน
+  ความถี่สูงสุด = 80 MHz ÷ 2ⁿ เช่น 10 บิต ≈ 78 kHz · Core 3.x ตัด ledcSetup และ ledcAttachPin ของรุ่นเก่าออกแล้ว
+  · ledcAttach คืน false เมื่อค่าที่ขอทำไม่ได้ จึงควรตรวจ
+review:
+  questionTh: >-
+    แปลงค่า ADC 0–4095 เป็น duty 0–255 ด้วย raw / 16 ได้ค่าสูงสุดเท่าไร?
+  answerTh: >-
+    4095 / 16 = 255 พอดีเพราะเป็นการหารจำนวนเต็ม ใช้ map(raw, 0, 4095, 0, 255) ก็ได้ค่าสูงสุด 255 เท่ากัน

@@ -1,8 +1,11 @@
 /*
- * Stage 2 · Operators & Bitwise: ไฟวิ่ง 4 ดวงด้วย 1 << step + ปุ่ม Active-Low · โค้ดตั้งต้น
- * Track iot · executionProfile arduino-esp32 · Bench Tier 1 (circuits/tier1-4led-shift.diagram.json)
+ * Stage 2 · Operators & Bitwise · โค้ดตั้งต้น
+ * ไฟวิ่ง 4 ดวงด้วย 1 << step + ปุ่ม Active-Low
+ * Track iot · executionProfile arduino-esp32
+ * วงจร: circuits/tier1-4led-shift.diagram.json
  *
- * รันแล้วดู Serial Monitor: ยังไม่กดปุ่มเลย แต่โปรแกรมกลับบอกว่า pressed=1
+ * รันแล้วดู Serial Monitor: ยังไม่กดปุ่มเลย
+ * แต่โปรแกรมกลับบอกว่า pressed=1
  * ตามหาว่าบรรทัดไหนเข้าใจขา INPUT_PULLUP ผิด
  */
 const int LED2_PIN = 26;
@@ -24,10 +27,14 @@ void setup() {
 }
 
 void loop() {
-  bool pressed = (digitalRead(BUTTON_PIN) == HIGH); // กับดัก: INPUT_PULLUP ตอนกดอ่านได้อะไร?
+  // กับดัก: ขา INPUT_PULLUP ตอนกดอ่านได้อะไร?
+  bool pressed = (digitalRead(BUTTON_PIN) == HIGH);
   uint8_t bits = 1 << step;
-  // TODO 1: ถ้ากดปุ่ม ให้กลับทุกบิตของ bits ด้วย XOR กับ ALL_FOUR
-  // TODO 2: สั่ง LED2 ถึง LED5 ตามบิต 0 ถึง 3 ด้วย (bits & 0b0001) ? HIGH : LOW และมาสก์ของบิตอื่น
+  // TODO 1: ถ้ากดปุ่ม ให้กลับทุกบิตของ bits
+  //   ด้วย XOR กับ ALL_FOUR
+  // TODO 2: สั่ง LED2 ถึง LED5 ตามบิต 0 ถึง 3
+  //   LED2 ใช้ (bits & 0b0001) ? HIGH : LOW
+  //   ดวงอื่นเปลี่ยนมาสก์ตามบิตของตัวเอง
   Serial.print("step=");
   Serial.print(step);
   Serial.print(" bits=");

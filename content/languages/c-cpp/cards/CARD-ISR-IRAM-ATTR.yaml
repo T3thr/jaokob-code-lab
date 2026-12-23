@@ -1,0 +1,20 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 5 Track iot
+schemaVersion: "1.0.0"
+id: CARD-ISR-IRAM-ATTR
+titleEn: IRAM_ATTR Handler Rules
+titleTh: กติกาของ ISR และ IRAM_ATTR
+stageNumber: 5
+trackIds:
+  - iot
+evidenceTier: E3
+visualKind: code-snippet
+summaryTh: >-
+  void IRAM_ATTR onPress() วางโค้ดของ ISR ไว้ในแรมภายใน จึงทำงานได้แม้ชิปปิดแคชของแฟลชอยู่ · ลายเซ็นต้องเป็น
+  void(void) · ผูกด้วย attachInterrupt(digitalPinToInterrupt(4), onPress, FALLING); · ข้างในทำแค่อ่านเวลา กรอง
+  และตั้งธง · ห้าม delay(), Serial.print(), malloc() และงานที่ใช้เวลานาน · ISR ที่ค้างนานเกินไปโดน Interrupt
+  Watchdog รีเซ็ตบอร์ด
+review:
+  questionTh: >-
+    ทำไมปุ่มแบบ INPUT_PULLUP จึงใช้ FALLING แทน RISING?
+  answerTh: >-
+    ตอนปล่อยขาเป็น HIGH ตอนกดปุ่มดึงขาลง GND สัญญาณจึงตกจาก HIGH เป็น LOW ที่จังหวะกด ส่วน RISING คือจังหวะปล่อย

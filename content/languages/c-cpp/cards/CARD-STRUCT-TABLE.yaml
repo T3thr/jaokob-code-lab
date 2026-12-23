@@ -1,0 +1,21 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 4 Track iot และ university-c
+schemaVersion: "1.0.0"
+id: CARD-STRUCT-TABLE
+titleEn: Table-Driven struct Array
+titleTh: ตารางข้อมูลด้วยอาร์เรย์ของ struct
+stageNumber: 4
+trackIds:
+  - iot
+  - university-c
+evidenceTier: E3
+visualKind: code-snippet
+summaryTh: >-
+  struct Output { uint8_t pin; const char *name; bool on; }; แล้ว struct Output OUTPUTS[] = { {26, "LED2",
+  false}, ... }; · จำนวนแถว = sizeof(OUTPUTS) / sizeof(OUTPUTS[0]) ใช้ได้เฉพาะในขอบเขตที่ประกาศอาร์เรย์
+  ส่งเข้าฟังก์ชันแล้วกลายเป็นพอยน์เตอร์ · หนึ่งแถวบน ESP32 = 1 + 3 (padding) + 4 + 1 + 3 (padding) = 12 ไบต์ 4
+  แถว = 48 ไบต์ · เพิ่มอุปกรณ์ = เพิ่มแถว ไม่ต้องเพิ่ม if
+review:
+  questionTh: >-
+    ส่ง OUTPUTS เข้าฟังก์ชัน void show(struct Output *t) แล้วใช้ sizeof(t) / sizeof(t[0]) หาจำนวนแถวได้ไหม?
+  answerTh: >-
+    ไม่ได้ t เป็นพอยน์เตอร์ขนาด 4 ไบต์ จึงได้ 4 / 12 = 0 ต้องส่งจำนวนแถวเข้าไปเป็นพารามิเตอร์อีกตัว

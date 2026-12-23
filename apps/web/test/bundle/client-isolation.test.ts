@@ -110,6 +110,12 @@ describe("production client bundle (DR-W4-001)", () => {
       expect(text(join(NEXT, chunk)).includes(ESPTOOL[1] ?? ""), chunk).toBe(false);
   });
 
+  it("ships a hashed 256 and 512 WebP for each of the 7 portraits", () => {
+    const media = readdirSync(join(STATIC, "media"));
+    for (const size of [256, 512])
+      expect(media.filter((f) => new RegExp(`^(?:adult|childhood)-[a-z-]+-${size}\\.[\\w-]+\\.webp$`).test(f))).toHaveLength(7);
+  });
+
   it("server-rendered JaoKob sprites use the same /_next/static/media URLs the client renders", () => {
     const client = clientCode().map(text).join("\n");
     // The lesson dock and the home hero (<JaoKobPortrait /> beside the Stage 0 bench).
@@ -121,6 +127,9 @@ describe("production client bundle (DR-W4-001)", () => {
         expect(client.includes(url), `${url} missing from client chunks`).toBe(true);
         expect(existsSync(join(STATIC, "media", url.split("/").at(-1) ?? ""))).toBe(true);
       }
+      // The responsive renders (FR-P2-HRD-001) are in the server HTML too, so the URL checks above cover them.
+      for (const size of ["-256.", "-512."])
+        expect(urls.some((url) => url.includes(size)), `no ${size} sprite in ${page}`).toBe(true);
     }
   });
 });

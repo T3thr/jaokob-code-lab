@@ -17,11 +17,11 @@ export interface EntryTrack {
 const MODE = {
   "code-and-memory": {
     Icon: SquareTerminalIcon,
-    promiseTh: "เขียนโปรแกรมบนคอนโซล ป้อนค่าผ่าน stdin แล้วไล่ดูว่าตัวแปรแต่ละตัวอยู่ตรงไหนในหน่วยความจำ",
+    promiseTh: "เขียนโปรแกรมที่ถามแล้วตอบกลับเป็นข้อความบนหน้าจอ แล้วเปิดดูว่าคอมพิวเตอร์จำค่าแต่ละตัวไว้ตรงไหน",
   },
   "code-and-circuit": {
     Icon: CpuIcon,
-    promiseTh: "เขียนสเก็ตช์ Arduino สั่งขา GPIO บนบอร์ด ESP32 จำลอง แล้วดูไฟ LED ติดดับตามโค้ดของคุณ",
+    promiseTh: "เขียนโค้ดสั่งหลอดไฟดวงเล็กบนบอร์ดจำลองให้ติดและดับ ไม่ต้องมีอุปกรณ์จริงก็เริ่มได้",
   },
 };
 
@@ -63,7 +63,7 @@ export function HomeEntry({ tracks }: { tracks: EntryTrack[] }) {
                   <Icon size={18} strokeWidth={1.5} aria-hidden />
                   <span className="sr-only">{t.stages.length} ด่าน</span>
                   {/* The stage rail: one node per stage on a hairline, the first filled because it is where you start. */}
-                  <span className="flex min-w-0 flex-1 items-center gap-2" aria-hidden="true">
+                  <span className="flex min-w-0 flex-1 items-center gap-1" aria-hidden="true">
                     {t.stages.map((stage, i) => (
                       <Fragment key={stage.stageNumber}>
                         {i > 0 && <span className="h-px flex-1 bg-ink-muted/40" />}
@@ -76,14 +76,16 @@ export function HomeEntry({ tracks }: { tracks: EntryTrack[] }) {
                       </Fragment>
                     ))}
                   </span>
+                </span>
+                <span className="flex items-start justify-between gap-2">
+                  <span className="min-w-0 text-base leading-6 font-medium">{t.titleTh}</span>
                   <span
                     aria-hidden="true"
-                    className="ml-auto inline-flex size-4 items-center justify-center rounded-full border border-hairline-strong group-has-[:checked]:border-accent"
+                    className="mt-1 inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-hairline-strong group-has-[:checked]:border-accent"
                   >
                     <span className="size-2 rounded-full group-has-[:checked]:bg-accent" />
                   </span>
                 </span>
-                <span className="text-base leading-6 font-medium">{t.titleTh}</span>
                 <span className="text-sm leading-6 text-ink-secondary">{promiseTh}</span>
                 {first && (
                   <span className="text-xs leading-5 text-ink-muted">

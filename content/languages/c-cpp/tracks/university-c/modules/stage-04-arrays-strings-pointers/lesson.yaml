@@ -1,0 +1,199 @@
+# Lesson manifest · LessonManifestSchema (code-and-memory) · หลักสูตร SSOT §3.2 Stage 4 + NU 303203 Lab04-4, Lab04-5
+schemaVersion: "1.0.0"
+id: university-c-stage-04-arrays-strings-pointers
+languageId: c-cpp
+trackId: university-c
+moduleId: stage-04-arrays-strings-pointers
+stageNumber: 4
+titleTh: "Stage 4: อาร์เรย์ สตริง พอยน์เตอร์ และ struct"
+titleEn: "Stage 4: Arrays, Strings, Pointers & Structs"
+createdAt: "2026-12-22T23:50:16+07:00"
+updatedAt: "2026-12-22T23:50:16+07:00"
+workbenchMode: code-and-memory
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      ประกาศและเดินอาร์เรย์ 1 มิติกับ 2 มิติได้โดยไม่เลยขอบ บอกได้ว่าสตริงต้องมี '\0' ปิดท้าย และอ่านเครื่องหมาย & กับ *
+      ออกว่าตัวไหนคือที่อยู่ ตัวไหนคือค่าที่ปลายทาง
+    passCriteriaTh: >-
+      ทาย Predict ได้ถูกทั้งสองบรรทัด เรียง Parsons ฟังก์ชันสลับค่าได้ และเติมขั้น 1 จนคะแนนของนิสิตไม่เป็นศูนย์
+  tier2:
+    objectiveTh: >-
+      เขียนสมุดคะแนนห้องเรียนด้วยอาร์เรย์ของ struct รับค่าผ่านพอยน์เตอร์ คัดลอกชื่อด้วย strncpy อย่างปลอดภัย
+      รวมคะแนนด้วย Pointer Arithmetic และคืนที่อยู่ของแถวที่ได้คะแนนสูงสุด
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเชิงกำหนดครบ 5 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษา แล้วปลดล็อกการ์ด CARD-MEM-SAFE-COPY,
+      CARD-STRUCT-TABLE และ CARD-PTR-CALLBACK
+  tier3:
+    objectiveTh: >-
+      อธิบายได้ว่าอาร์เรย์ต่างจากพอยน์เตอร์อย่างไร ทำไม sizeof ในฟังก์ชันจึงให้ผลไม่เหมือนใน main ทำไมการเขียนเลยขอบเป็น
+      Undefined Behavior และเทียบวิธีส่งข้อมูลเข้าฟังก์ชันของ C กับ Python, Java และ Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      #include <stdio.h>
+      #include <string.h>
+
+      int main(void) {
+          int a[3] = {10, 20, 30};
+          int *p = a;
+          char word[] = "NU";
+          p = p + 1;
+          *p = 99;
+          printf("%d %d %d\n", a[0], a[1], a[2]);
+          printf("%zu %zu\n", strlen(word), sizeof(word));
+          return 0;
+      }
+    questionTh: >-
+      ทายว่าหลัง *p = 99; ช่องไหนของอาร์เรย์ a เปลี่ยน และ strlen กับ sizeof ของคำว่า NU ให้เลขเดียวกันหรือไม่?
+    expectedAnswer: |-
+      10 99 30
+      2 3
+    explanationTh: >-
+      p เริ่มที่ a[0] พอบวก 1 ที่อยู่ขยับไป 4 ไบต์ตามขนาดของ int จึงชี้ a[1] แล้ว *p = 99 เขียนทับ 20 ส่วน word มี 3 ไบต์
+      คือ 'N', 'U' และ '\0' strlen นับถึงก่อน '\0' จึงได้ 2 แต่ sizeof นับทั้งกล่องจึงได้ 3
+  parsons:
+    promptTh: >-
+      เรียง 5 บรรทัดนี้เป็นฟังก์ชัน swap ที่สลับค่าของตัวแปรสองตัวใน main ได้จริง เมื่อเรียกด้วย swap(&a, &b);
+    solutionLines:
+      - "void swap(int *x, int *y) {"
+      - "    int keep = *x;"
+      - "    *x = *y;"
+      - "    *y = keep;"
+      - "}"
+misconceptions:
+  - id: MC-S4-01
+    wrongBeliefTh: >-
+      `int a[5]` ใช้ได้ตั้งแต่ `a[1]` ถึง `a[5]`
+    detectionSignal: >-
+      ลูปใช้ `i <= 5` หรืออ่านเขียน `a[5]` (นอกขอบเขต, Undefined Behavior)
+    socraticCounterQuestionTh: >-
+      ถ้าช่องแรกอยู่ห่างจากจุดเริ่ม 0 ก้าว ช่องที่ห้าจะอยู่ห่างกี่ก้าว? แล้วก้าวที่ 5 ตกอยู่ในกล่องของเราหรือกล่องของคนอื่น?
+  - id: MC-S4-02
+    wrongBeliefTh: >-
+      `strncpy(dst, src, sizeof(dst))` ปลอดภัยแล้ว เพราะกำหนดจำนวนไบต์ให้แล้ว
+    detectionSignal: >-
+      คัดลอกชื่อยาวแล้วไม่ได้ตั้ง `dst[sizeof(dst) - 1] = '\0'` ข้อความที่พิมพ์มีอักขระแปลกต่อท้าย
+    socraticCounterQuestionTh: >-
+      ชื่อ 11 ตัวอักษรลงกล่อง 8 ช่องเต็มพอดี แล้ว printf จะรู้ได้อย่างไรว่าต้องหยุดที่ช่องไหน?
+  - id: MC-S4-03
+    wrongBeliefTh: >-
+      พอยน์เตอร์คือชื่อเล่นของตัวแปร แก้ `outMid = 30;` แล้วตัวแปรใน `main` จะเปลี่ยนตาม
+    detectionSignal: >-
+      ลืม `*` หน้าพอยน์เตอร์ หรืออ่านค่าลงสำเนาในฟังก์ชัน คะแนนใน `main` จึงยังเป็น 0
+    socraticCounterQuestionTh: >-
+      ในมือเธอคือกระดาษจดที่อยู่บ้าน ถ้าเธอขีดฆ่าที่อยู่บนกระดาษแล้วเขียนเลขใหม่ ของในบ้านหลังเดิมจะเปลี่ยนไหม?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "list + len() + multiple return values"
+    contrastTh: >-
+      list ของ Python จำความยาวของตัวเองและโยน IndexError เมื่ออ่านเลยขอบ ฟังก์ชันคืนหลายค่าเป็น tuple ได้เลย เช่น
+      mid, final = get_scores() จึงไม่ต้องส่งที่อยู่เข้าไป ส่วน C ต้องส่งความยาวไปเองและรับหลายค่าผ่านพอยน์เตอร์
+  - languageId: java
+    idiom: "int[] scores; scores.length; class Student"
+    contrastTh: >-
+      อาร์เรย์ของ Java เป็นวัตถุที่รู้ความยาวของตัวเอง อ่านเลยขอบจะโยน ArrayIndexOutOfBoundsException Java ส่งค่าอ้างอิงแบบ
+      pass-by-value จึงแก้ฟิลด์ของวัตถุได้ แต่สลับตัวแปร int สองตัวของผู้เรียกแบบ swap ใน C ไม่ได้
+  - languageId: rust
+    idiom: "&[i32], &mut i32, String"
+    contrastTh: >-
+      slice ของ Rust พกความยาวไปกับที่อยู่ และแยกการยืมอ่าน (&T) กับยืมแก้ (&mut T) ชัดเจน คอมไพเลอร์ปฏิเสธโค้ดที่คืน
+      ที่อยู่ของตัวแปรซึ่งหมดอายุแล้ว ส่วน C ยอมให้คอมไพล์ผ่านและอย่างมากก็แค่เตือน
+layers:
+  history:
+    eraLabel: "1964–1989 · จากพอยน์เตอร์ใน PL/I ถึงกฎอาร์เรย์ของภาษา C"
+    mdxSectionId: history-pointers
+    sourceRefs:
+      - "Ritchie, D. M. (1993). The Development of the C Language. ACM HOPL-II, SIGPLAN Notices 28(3)."
+      - "Kernighan, B. W. & Ritchie, D. M. (1988). The C Programming Language, 2nd ed., Chapter 5 and Chapter 6."
+      - "ISO/IEC 9899:2018 §6.5.6 (Additive operators), §6.3.2.1 (Array to pointer conversion), §7.24.2.4 (strncpy)."
+      - "NU 303203 Computer Programming Lab Manual, Lab 4 (Lab04-4, Lab04-5), pp. 34-38."
+  lexicon:
+    - array
+    - null-terminator
+    - pointer
+    - address-of
+    - dereference
+    - struct
+    - function-pointer
+    - callback
+    - alignment
+  mentalModel:
+    visualizerKind: stack-heap
+    mdxSectionId: mental-model-stack-heap
+  guidedLab:
+    starterCodePath: starter.c
+    unlockCardIds:
+      - CARD-MEM-SAFE-COPY
+      - CARD-STRUCT-TABLE
+      - CARD-PTR-CALLBACK
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        พอยน์เตอร์เหมือนกระดาษจดเลขที่ตู้ล็อกเกอร์ ถ้าถ่ายสำเนาของในตู้มาแก้ ของจริงในตู้ก็ยังเหมือนเดิม ต้องเดินไปที่ตู้ตามเลข
+        แล้วเปลี่ยนของข้างในเอง ลองดูว่าฟังก์ชันแรกกำลังแก้ของในตู้หรือแก้สำเนา
+      tier2PinpointTh: >-
+        ใน getScores ตัวแปร mid กับ final เป็นสำเนา ส่ง outMid กับ outFinal ให้ scanf ตรง ๆ ได้เลยเพราะเป็นที่อยู่อยู่แล้ว
+        ส่วน setName ต้องมีสองบรรทัด คือ strncpy ไม่เกิน NAME_SIZE - 1 แล้วปิดด้วย '\0' ที่ช่องสุดท้าย
+      tier3MinimalSnippetTh: |-
+        return scanf("%d %d", outMid, outFinal) == 2;
+        strncpy(s->name, src, NAME_SIZE - 1);
+        s->name[NAME_SIZE - 1] = '\0';
+        for (const int *p = first; p < first + count; p++) sum += *p;
+    deterministicChecks:
+      - id: two-students
+        descriptionTh: >-
+          นิสิตสองคน Somchai ยาว 7 ตัวอักษรพอดีกล่อง ค่าเฉลี่ยต้องเป็น 34.00 กับ 47.50 และ Malee
+          ได้คะแนนสูงสุด 88
+        allowedEvidenceTiers:
+          - E3
+        stdin: "2\nSomchai 30 45\nMalee 38 50\n"
+        expectedStdout: "Students (1-4): Name Mid Final: Name Mid Final: \nNo Name    Mid Fin Total\n1  Somchai  30  45    75\n2  Malee    38  50    88\nAverage mid: 34.00\nAverage final: 47.50\nTop: Malee (88)\n"
+      - id: long-name-is-cut-and-terminated
+        descriptionTh: >-
+          ชื่อยาว 11 ตัวอักษรต้องเหลือแค่ Rattana และปิดด้วย '\0' โดยไม่มีอักขระอื่นต่อท้าย
+        allowedEvidenceTiers:
+          - E3
+        stdin: "1\nRattanaporn 20 33\n"
+        expectedStdout: "Students (1-4): Name Mid Final: \nNo Name    Mid Fin Total\n1  Rattana  20  33    53\nAverage mid: 20.00\nAverage final: 33.00\nTop: Rattana (53)\n"
+      - id: tie-keeps-the-first-student
+        descriptionTh: >-
+          Anan กับ Boon ได้ 70 เท่ากัน ต้องรายงาน Anan ซึ่งมาก่อน จึงต้องเทียบด้วย > ไม่ใช่ >=
+        allowedEvidenceTiers:
+          - E3
+        stdin: "3\nAnan 30 40\nBoon 40 30\nChai 25 25\n"
+        expectedStdout: "Students (1-4): Name Mid Final: Name Mid Final: Name Mid Final: \nNo Name    Mid Fin Total\n1  Anan     30  40    70\n2  Boon     40  30    70\n3  Chai     25  25    50\nAverage mid: 31.67\nAverage final: 31.67\nTop: Anan (70)\n"
+      - id: class-size-out-of-range
+        descriptionTh: >-
+          ขอ 9 คนทั้งที่อาร์เรย์มี 4 แถว โปรแกรมต้องหยุดก่อนเขียนเลยขอบ
+        allowedEvidenceTiers:
+          - E3
+        stdin: "9\n"
+        expectedStdout: "Students (1-4): \nInput error: need 1 to 4 students\n"
+      - id: missing-final-score
+        descriptionTh: >-
+          แถวที่สองมีคะแนนไม่ครบ getScores ต้องคืน 0 แล้วโปรแกรมแจ้งแถวที่ผิดโดยไม่พิมพ์ตาราง
+        allowedEvidenceTiers:
+          - E3
+        stdin: "2\nSomchai 30 45\nMalee 38\n"
+        expectedStdout: "Students (1-4): Name Mid Final: Name Mid Final: \nInput error: row 2 is incomplete\n"
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่าเมื่อ main เรียก getScores(&room[i].score[0], &room[i].score[1]) ส่งอะไรเข้าไปบ้าง
+      แล้วทำไมคะแนนใน room จึงเปลี่ยนได้ ทั้งที่ภาษา C ส่งทุกอย่างแบบ pass-by-value
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไม scanf("%d %d", outMid, outFinal) จึงไม่มี & ทั้งที่ใน main ต้องเขียน &count? และถ้าเผลอเขียน &outMid
+        ค่าที่อ่านได้จะไปลงที่ไหน?
+      edgeCaseProbeTh: >-
+        ถ้าลบบรรทัด s->name[NAME_SIZE - 1] = '\0'; ออก ชื่อ Rattanaporn จะพิมพ์อย่างไร? ทำไมในโปรแกรมนี้อาจดูเหมือนยังถูกอยู่
+        แล้วเมื่อไรจึงจะพัง?
+      memoryTraceProbeTh: >-
+        วาดผังไบต์ของ struct Student หนึ่งก้อน บอก offset ของ name, score[0], score[1] และ total แล้วคำนวณว่า &room[2].total
+        อยู่ห่างจากจุดเริ่มของ room กี่ไบต์
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8

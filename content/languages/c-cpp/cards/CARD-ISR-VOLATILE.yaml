@@ -1,0 +1,21 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 5 Track iot
+schemaVersion: "1.0.0"
+id: CARD-ISR-VOLATILE
+titleEn: volatile Flag Between ISR and loop()
+titleTh: ธง volatile ระหว่าง ISR กับ loop()
+stageNumber: 5
+trackIds:
+  - iot
+evidenceTier: E3
+visualKind: code-snippet
+summaryTh: >-
+  volatile bool pressed = false; ทำให้ loop() อ่านค่าจาก RAM จริงทุกครั้ง ไม่ใช้สำเนาในรีจิสเตอร์ · ISR ตั้งธง
+  loop() อ่านแล้วล้างธง · volatile ไม่ใช่ atomic เพราะ count++ คืออ่าน บวก เขียน 3 จังหวะ ถ้า ISR
+  แทรกกลางทางค่าจะหาย · ข้อมูลหลายตัวที่ต้องตรงกันให้คัดลอกใน critical section ด้วย portENTER_CRITICAL(&mux) และ
+  portEXIT_CRITICAL(&mux) ฝั่ง ISR ใช้ portENTER_CRITICAL_ISR
+review:
+  questionTh: >-
+    ใส่ volatile ให้ count แล้ว loop() กับ ISR เรียก count++ ทั้งคู่ ปลอดภัยหรือยัง?
+  answerTh: >-
+    ยัง volatile รับประกันแค่ว่าอ่านและเขียน RAM จริง แต่ count++ มีหลายจังหวะ ISR
+    แทรกกลางได้และค่าหนึ่งครั้งจะหายไป ต้องให้ฝั่งเดียวเป็นคนเขียน หรือครอบด้วย critical section

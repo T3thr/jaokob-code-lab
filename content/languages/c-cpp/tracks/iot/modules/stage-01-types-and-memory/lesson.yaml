@@ -9,7 +9,7 @@ stageNumber: 1
 titleTh: "Stage 1: ชนิดข้อมูลและหน่วยความจำบน Xtensa: พิสูจน์ struct_message 44 ไบต์"
 titleEn: "Stage 1: Types & Memory on Xtensa: Proving the 44-Byte struct_message"
 createdAt: "2026-12-10T17:56:38+07:00"
-updatedAt: "2026-12-10T22:51:32+07:00"
+updatedAt: "2026-12-22T23:38:25+07:00"
 workbenchMode: code-and-circuit
 masteryTiers:
   tier1:
@@ -17,13 +17,13 @@ masteryTiers:
       เลือกชนิดข้อมูล int, uint8_t, uint32_t, float, double, char และ bool ให้เหมาะกับช่วงค่าและหน่วยความจำของ ESP32
       ทำนายการวนรอบของ uint8_t (255 + 1 = 0) และอธิบายว่า bool true กลายเป็น HIGH ได้อย่างไร
     passCriteriaTh: >-
-      ทาย Predict ได้ "0 และ 44" พร้อมเหตุผล และเรียง Parsons การประกาศ struct กับการพิมพ์ sizeof ได้ถูก
+      ทายผลก่อนรันได้ "0 และ 44" พร้อมเหตุผล และเรียงโค้ดประกาศ struct กับการพิมพ์ sizeof ได้ครบ
   tier2:
     objectiveTh: >-
       เขียนสเก็ตช์ที่รายงานขนาดชนิดข้อมูลบน Xtensa พิสูจน์ sizeof(struct_message) == 44 ด้วยผลรวมฟิลด์และ padding ที่คำนวณจาก
       sizeof ทั้งหมด และอัปเดตแพ็กเก็ต Telemetry ทุกวินาทีโดยให้ bool คุม LED1
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 3 เคส (E3) ด้วย Diagnostics เป็น 0 แล้วปลดล็อก CARD-OP-SIZEOF และ CARD-MEM-ALIGNMENT-44B
+      ผ่านชุดตรวจเชิงกำหนดครบ 3 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว แล้วปลดล็อก CARD-OP-SIZEOF และ CARD-MEM-ALIGNMENT-44B
   tier3:
     objectiveTh: >-
       อธิบาย Integer Promotion ของ uint8_t ความต่างระหว่าง unsigned wrap-around กับ signed overflow (Undefined Behavior)
@@ -55,12 +55,12 @@ primmWarmup:
       0
       44
     explanationTh: >-
-      uint8_t เก็บได้ 0 ถึง 255 นิพจน์ x + 1 คำนวณเป็น int ได้ 256 ก่อน แล้วตอนเก็บกลับลง uint8_t ค่าถูกลดแบบโมดูโล 256
+      uint8_t เก็บได้ 0 ถึง 255 นิพจน์ x + 1 คำนวณเป็น int ได้ 256 ก่อน แล้วตอนเก็บกลับลง uint8_t ค่าจะลดแบบโมดูโล 256
       เหลือ 0 ซึ่งสเปกนิยามไว้ชัดเจน ส่วน struct_message มีฟิลด์รวม 32 + 4 + 4 + 1 = 41 ไบต์ แต่ int และ float ต้องอยู่
       ที่ที่อยู่หาร 4 ลงตัว และขนาดทั้งก้อนต้องหาร 4 ลงตัวด้วย คอมไพเลอร์จึงเติม padding 3 ไบต์ท้ายสุด ได้ 44
   parsons:
     promptTh: >-
-      เรียง 5 บรรทัดแรกให้ประกาศ struct_message แล้วพิมพ์ขนาดของมันทาง Serial Monitor ตอนบอร์ดเริ่มทำงาน
+      เรียง 5 บรรทัดแรกให้ประกาศ struct_message แล้วพิมพ์ขนาดของก้อนนี้ทาง Serial Monitor ตอนบอร์ดเริ่มทำงาน
       บรรทัดสุดท้าย void loop() {} เป็นโครงตายตัวที่ให้มาแล้ว (สเก็ตช์ Arduino ต้องมี loop() เสมอแม้จะว่าง) ไม่ต้องย้าย
       เมื่อเรียงครบ ทั้ง 6 บรรทัดคือสเก็ตช์ที่รันได้จริงทั้งไฟล์
     solutionLines:
@@ -78,7 +78,7 @@ misconceptions:
       ขาด address-of `&` ใน `scanf`
     socraticCounterQuestionTh: >-
       `scanf` ต้องรู้ 'เลขที่บ้านใน RAM' เพื่อเอาของไปวาง ถ้าเราส่งแค่ค่าข้างในกล่อง `x` ไปแทนที่อยู่ `&x`
-      มันจะเดินไปวางถูกบ้านได้ยังไง?
+      `scanf` จะเดินไปวางถูกบ้านได้ยังไง?
   - id: MC-S1-03
     wrongBeliefTh: >-
       `int` มีขนาด 4 ไบต์เสมอและบวกเกินค่าสูงสุดแล้วจะวนกลับมาเป็นลบอย่างปลอดภัย
@@ -217,7 +217,7 @@ layers:
         Undefined Behavior? อธิบายด้วยว่าการบวกนี้เกิดขึ้นในชนิดไหน (Integer Promotion)
       edgeCaseProbeTh: >-
         ถ้าฝั่งส่งเป็น ESP32 แต่ฝั่งรับเป็นบอร์ดที่ int กว้าง 2 ไบต์และไม่จัดแนว 4 ไบต์อย่าง Arduino Uno (ATmega328P)
-        แพ็กเก็ตเดียวกันจะถูกตีความผิดอย่างไร และควรแก้ด้วยชนิดข้อมูลหรือการจัดวางแบบไหน
+        ฝั่งนั้นจะตีความแพ็กเก็ตเดียวกันผิดไปอย่างไร และควรแก้ด้วยชนิดข้อมูลหรือการจัดวางแบบไหน
       memoryTraceProbeTh: >-
         วาดหน่วยความจำของ myData หลัง loop() รอบแรก ไบต์ 0 ถึง 6 ของ a มีอะไร b = 1 อยู่ที่ offset ไหนและเรียงไบต์แบบ
         little-endian อย่างไร c = 27.0 มีรูปบิตแบบ IEEE-754 เป็นฐานสิบหกเท่าไร และ d กับ padding อยู่ที่ไบต์ไหน

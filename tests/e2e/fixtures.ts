@@ -42,6 +42,8 @@ export async function setCode(page: Page, code: string) {
   await editor.click();
   await page.keyboard.press("ControlOrMeta+A");
   await page.keyboard.insertText(code);
+  // CodeMirror drops far-off lines of a tall document from the DOM, so show the first line before reading it.
+  await page.keyboard.press("ControlOrMeta+Home");
   await expect(editor).toContainText(code.split("\n").find((line) => line.trim()) ?? "");
 }
 

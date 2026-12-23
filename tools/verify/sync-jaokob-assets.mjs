@@ -29,7 +29,9 @@ export const PO_REVIEW_STATUS = "pending-public-release";
 const V2 = "assets/images/characters/jao-kob/versions/v2/";
 const MANIFEST_V2 = "assets/images/asset-manifest-v2.json";
 
-// shortcut: copies 1024x1024 WebP (~105 KB) verbatim, add 256/512 CDN derivatives in Phase 2
+/** Square WebP sizes generated next to each portrait (DR-W8-001); the 1024x1024 file stays verbatim. */
+export const DERIVATIVE_SIZES = [256, 512];
+
 /** The 9 non-spoiler files (DR-W3-001). adult-miracle-plush-* is an Act 5 spoiler and never listed. */
 export const ALLOWLIST = [
   ...[
@@ -53,6 +55,9 @@ export const ALLOWLIST = [
   },
 ];
 
+const isPortrait = (file) => file.endsWith(".webp");
+export const derivativeFile = (file, size) => file.replace(/\.webp$/, `-${size}.webp`);
+
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
 /** RIFF <size = byteLength - 8> WEBP VP8 /VP8L/VP8X, the same container check as jao-kob's media resolver. */
@@ -64,6 +69,54 @@ export function isWebp(bytes) {
     bytes.toString("latin1", 8, 12) === "WEBP" &&
     /^VP8[ LX]$/.test(bytes.toString("latin1", 12, 16))
   );
+}
+
+/** Canvas size of a RIFF/WEBP file as { width, height }, or null when truncated or not a WebP. */
+export function webpDimensions(bytes) {
+  if (!isWebp(bytes)) return null;
+  const kind = bytes.toString("latin1", 12, 16);
+  // Chunk data starts at 20; each layout needs this many bytes in total before its size is readable.
+  if (bytes.length < { "VP8 ": 30, VP8L: 25, VP8X: 30 }[kind]) return null;
+  if (kind === "VP8X")
+    return { width: bytes.readUIntLE(24, 3) + 1, height: bytes.readUIntLE(27, 3) + 1 };
+  if (kind === "VP8L") {
+    if (bytes[20] !== 0x2f) return null;
+    const bits = bytes.readUInt32LE(21);
+    return { width: (bits & 0x3fff) + 1, height: ((bits >>> 14) & 0x3fff) + 1 };
+  }
+  // A lossy key frame: 3-byte frame tag, start code 9d 01 2a, then 14-bit width and height.
+  if (bytes.readUIntBE(23, 3) !== 0x9d012a) return null;
+  return { width: bytes.readUInt16LE(26) & 0x3fff, height: bytes.readUInt16LE(28) & 0x3fff };
+}
+
+/** Why bytes are not a size x size WebP, or null when they are. */
+function derivativeError(bytes, size) {
+  const actual = webpDimensions(bytes);
+  if (!actual) return "not a readable RIFF/WEBP VP8(L|X) image";
+  if (actual.width !== size || actual.height !== size)
+    return `is ${actual.width}x${actual.height}, expected ${size}x${size}`;
+  return null;
+}
+
+/** Default resizer: the host's cwebp, needed by --sync only. */
+function cwebpResize(srcPath, outPath, size) {
+  try {
+    execFileSync("cwebp", [
+      "-quiet",
+      "-q",
+      "82",
+      "-resize",
+      String(size),
+      String(size),
+      srcPath,
+      "-o",
+      outPath,
+    ]);
+  } catch (error) {
+    if (error.code === "ENOENT")
+      throw new Error("cwebp not found on PATH: --sync needs it (brew install webp)");
+    throw error;
+  }
 }
 
 /** First object in an upstream manifest whose outputPath or path names the file. */
@@ -86,7 +139,7 @@ function lockEntry(source, entry) {
   const actual = { sha256: sha256(bytes), byteLength: bytes.length };
   if (actual.sha256 !== record.sha256 || actual.byteLength !== record.byteLength)
     throw new Error(`${entry.upstream}: bytes differ from ${entry.manifest} sha256/byteLength`);
-  if (!entry.file.endsWith(".webp")) return { upstreamPath: entry.upstream, ...actual };
+  if (!isPortrait(entry.file)) return { upstreamPath: entry.upstream, ...actual };
   if (!isWebp(bytes)) throw new Error(`${entry.upstream}: not a RIFF/WEBP VP8(L|X) container`);
   if (record.stage?.mirrorAllowed !== false)
     throw new Error(`${entry.upstream}: upstream must declare stage.mirrorAllowed false`);
@@ -119,7 +172,15 @@ function lstatOrNull(path) {
   }
 }
 
-const allowed = new Set([...ALLOWLIST.map((e) => e.file), LOCK_FILE]);
+/** Everything --sync writes: 9 canonical files, 14 derivatives and the lock. */
+export const SYNCED_FILES = [
+  ...ALLOWLIST.map((e) => e.file),
+  ...ALLOWLIST.filter((e) => isPortrait(e.file)).flatMap((e) =>
+    DERIVATIVE_SIZES.map((size) => derivativeFile(e.file, size)),
+  ),
+  LOCK_FILE,
+];
+const allowed = new Set(SYNCED_FILES);
 
 /** Files in dest that are not allowlisted; spoilers get a named error. */
 function strayFiles(dest) {
@@ -133,8 +194,11 @@ function strayFiles(dest) {
     );
 }
 
-/** Copies the allowlist verbatim from a read-only jao-kob checkout and writes the lock. */
-export function syncAssets(source, dest = ASSETS_DIR) {
+/**
+ * Copies the allowlist verbatim from a read-only jao-kob checkout, resizes each portrait and writes
+ * the lock. options.resizeWebp(srcPath, outPath, size) replaces cwebp in tests.
+ */
+export function syncAssets(source, dest = ASSETS_DIR, { resizeWebp = cwebpResize } = {}) {
   const stray = strayFiles(dest);
   if (stray.length) throw new Error(stray.join("\n"));
   const upstreamRepoCommit = execFileSync("git", ["-C", source, "rev-parse", "HEAD"], {
@@ -144,7 +208,7 @@ export function syncAssets(source, dest = ASSETS_DIR) {
   // CON-001: a symlinked target or a dest inside jao-kob would write into the read-only upstream.
   if (`${realTarget(dest)}/`.startsWith(`${realpathSync(source)}/`))
     throw new Error(`${dest}: destination is inside the upstream checkout`);
-  for (const name of [...ALLOWLIST.map((e) => e.file), LOCK_FILE]) {
+  for (const name of SYNCED_FILES) {
     const stat = lstatOrNull(join(dest, name));
     if (stat && !stat.isFile())
       throw new Error(`${name}: refusing to write through a symlink or non-regular file`);
@@ -161,19 +225,69 @@ export function syncAssets(source, dest = ASSETS_DIR) {
   // replaces a directory entry and never follows a link planted after the check above.
   const staging = mkdtempSync(join(dest, ".sync-"));
   try {
-    for (const entry of ALLOWLIST)
-      copyFileSync(
-        join(source, entry.upstream),
-        join(staging, entry.file),
-        constants.COPYFILE_EXCL,
-      );
+    for (const { file, upstream } of ALLOWLIST) {
+      const master = join(staging, file);
+      copyFileSync(join(source, upstream), master, constants.COPYFILE_EXCL);
+      if (!isPortrait(file)) continue;
+      files[file].derivatives = {};
+      for (const size of DERIVATIVE_SIZES) {
+        const name = derivativeFile(file, size);
+        // Resized from the staged copy, so the encoder never opens a path inside jao-kob.
+        resizeWebp(master, join(staging, name), size);
+        const bytes = readFileSync(join(staging, name));
+        const problem = derivativeError(bytes, size);
+        if (problem) throw new Error(`${name}: ${problem}`);
+        files[file].derivatives[size] = {
+          file: name,
+          sha256: sha256(bytes),
+          byteLength: bytes.length,
+          width: size,
+          height: size,
+        };
+      }
+    }
     writeFileSync(join(staging, LOCK_FILE), `${JSON.stringify(lock, null, 2)}\n`, { flag: "wx" });
-    for (const name of [...ALLOWLIST.map((e) => e.file), LOCK_FILE])
-      renameSync(join(staging, name), join(dest, name));
+    for (const name of SYNCED_FILES) renameSync(join(staging, name), join(dest, name));
   } finally {
     rmSync(staging, { recursive: true, force: true });
   }
   return lock;
+}
+
+/** Bytes of dest/name when it is a regular file matching its lock record, else null; problems go to errors. */
+function lockedBytes(dest, name, locked, errors) {
+  if (!locked || typeof locked !== "object" || Array.isArray(locked)) {
+    errors.push(`${name}: lock record is missing or not an object`);
+    return null;
+  }
+  const path = join(dest, name);
+  const stat = lstatOrNull(path);
+  if (!stat?.isFile()) {
+    errors.push(
+      `${name}: ${stat ? "must be a regular file, not a symlink" : "missing, run --sync"}`,
+    );
+    return null;
+  }
+  const bytes = readFileSync(path);
+  if (sha256(bytes) !== locked.sha256) errors.push(`${name}: sha256 differs from lock`);
+  if (bytes.length !== locked.byteLength) errors.push(`${name}: byteLength differs from lock`);
+  return bytes;
+}
+
+/** Checks the 256 and 512 files of one portrait in pure Node, so a public clone needs no cwebp. */
+function checkDerivatives(dest, file, derivatives, errors) {
+  if (Object.keys(derivatives ?? {}).join() !== DERIVATIVE_SIZES.join())
+    errors.push(`${file}: lock derivatives must be exactly ${DERIVATIVE_SIZES.join(" and ")}`);
+  for (const size of DERIVATIVE_SIZES) {
+    const name = derivativeFile(file, size);
+    const locked = derivatives?.[size];
+    const bytes = lockedBytes(dest, name, locked, errors);
+    if (!bytes) continue;
+    if (locked.file !== name || locked.width !== size || locked.height !== size)
+      errors.push(`${name}: lock record must name this file at ${size}x${size}`);
+    const problem = derivativeError(bytes, size);
+    if (problem) errors.push(`${name}: ${problem}`);
+  }
 }
 
 /** Returns error strings; empty means pass. source null skips the upstream cross-check. */
@@ -202,25 +316,11 @@ export function checkAssets(dest = ASSETS_DIR, source = null) {
 
   for (const entry of ALLOWLIST) {
     const locked = lock.files?.[entry.file];
-    const path = join(dest, entry.file);
-    if (!locked || typeof locked !== "object" || Array.isArray(locked)) {
-      errors.push(`${entry.file}: lock record is missing or not an object`);
-      continue;
-    }
-    const stat = lstatOrNull(path);
-    if (!stat) {
-      errors.push(`${entry.file}: missing, run --sync`);
-      continue;
-    }
-    if (!stat.isFile()) {
-      errors.push(`${entry.file}: must be a regular file, not a symlink`);
-      continue;
-    }
-    const bytes = readFileSync(path);
-    if (sha256(bytes) !== locked.sha256) errors.push(`${entry.file}: sha256 differs from lock`);
-    if (bytes.length !== locked.byteLength)
-      errors.push(`${entry.file}: byteLength differs from lock`);
-    if (entry.file.endsWith(".webp")) {
+    const bytes = lockedBytes(dest, entry.file, locked, errors);
+    if (isPortrait(entry.file) && locked && typeof locked === "object")
+      checkDerivatives(dest, entry.file, locked.derivatives, errors);
+    if (!bytes) continue;
+    if (isPortrait(entry.file)) {
       if (!isWebp(bytes)) errors.push(`${entry.file}: not a RIFF/WEBP VP8(L|X) container`);
       if (!(locked.eyeAnchorFromTop > 0 && locked.eyeAnchorFromTop < 1))
         errors.push(`${entry.file}: eyeAnchorFromTop must be in (0, 1)`);
@@ -264,7 +364,7 @@ function main(argv, env) {
     if (mode === "--sync") {
       const lock = syncAssets(source);
       console.log(
-        `synced ${Object.keys(lock.files).length} files from jao-kob ${lock.upstreamRepoCommit}`,
+        `synced ${Object.keys(lock.files).length} files and ${SYNCED_FILES.length - ALLOWLIST.length - 1} derivatives from jao-kob ${lock.upstreamRepoCommit}`,
       );
     }
     const errors = checkAssets(ASSETS_DIR, upstream);

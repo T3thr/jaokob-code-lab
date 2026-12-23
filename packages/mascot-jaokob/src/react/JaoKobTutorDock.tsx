@@ -50,7 +50,7 @@ export interface JaoKobTutorDockProps {
   alertPins?: number[];
   /** Jump the workbench to a pin; without it the pins show as plain tags. */
   onFocusPin?: (gpio: number) => void;
-  /** Start open, as the desktop right pane does; this first open moves no focus. */
+  /** Start open; this first open moves no focus. */
   defaultOpen?: boolean;
 }
 
@@ -211,6 +211,8 @@ export function JaoKobTutorDock(props: JaoKobTutorDockProps) {
   const returnTo = useRef<HTMLElement | null>(null);
   /** Set when a close hands focus to the workbench (a pin, the defense panel) instead of taking it back. */
   const skipReturnFocus = useRef(false);
+  /** Set when a circuit-alert opens the pane by itself: the learner keeps typing where they were. */
+  const skipOpenFocus = useRef(false);
   const mounted = useRef(false);
   const threadRef = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
@@ -229,6 +231,17 @@ export function JaoKobTutorDock(props: JaoKobTutorDockProps) {
       returnTo.current = active instanceof HTMLElement && active !== document.body ? active : null;
     }
     setOpen(next);
+  };
+  /** Escape or Alt+J pressed in the editor beside an open pane: focus stays there. */
+  const closeByKey = () => {
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      !panelRef.current?.contains(active)
+    )
+      returnTo.current = active;
+    toggle(false);
   };
 
   useEffect(() => {
@@ -255,6 +268,19 @@ export function JaoKobTutorDock(props: JaoKobTutorDockProps) {
       setOpen(false);
     }
   }, [defense, open, layout]);
+
+  // A hazard brings the desktop pane out by itself. The tablet and phone layouts would cover the
+  // controls the learner is using, so there the pill only changes its portrait.
+  const hazard = mascotState === "circuit-alert";
+  const wasHazard = useRef(hazard);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the transition into circuit-alert opens the pane, never a later close or resize
+  useEffect(() => {
+    const started = hazard && !wasHazard.current;
+    wasHazard.current = hazard;
+    if (!started || open || layout !== "desktop") return;
+    skipOpenFocus.current = true;
+    toggle(true);
+  }, [hazard]);
 
   /** Closes a modal layout so focus can move to the workbench, without taking it back on close. */
   const handOff = () => {
@@ -298,8 +324,9 @@ export function JaoKobTutorDock(props: JaoKobTutorDockProps) {
       // event.code: macOS turns Alt+J into "∆" in event.key.
       if (event.altKey && event.code === "KeyJ") {
         event.preventDefault();
-        toggle(!open);
-      } else if (event.key === "Escape" && open) toggle(false);
+        if (open) closeByKey();
+        else toggle(true);
+      } else if (event.key === "Escape" && open) closeByKey();
       else if (event.key === "Tab" && open && modal) trapTab(event);
     };
     window.addEventListener("keydown", onKey);
@@ -312,8 +339,10 @@ export function JaoKobTutorDock(props: JaoKobTutorDockProps) {
       mounted.current = true;
       return;
     }
-    if (open) inputRef.current?.focus();
-    else if (skipReturnFocus.current) skipReturnFocus.current = false;
+    if (open) {
+      if (skipOpenFocus.current) skipOpenFocus.current = false;
+      else inputRef.current?.focus();
+    } else if (skipReturnFocus.current) skipReturnFocus.current = false;
     else (returnTo.current?.isConnected ? returnTo.current : pillRef.current)?.focus();
   }, [open]);
 

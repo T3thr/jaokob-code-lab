@@ -1,0 +1,22 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 4 Track iot และ university-c
+schemaVersion: "1.0.0"
+id: CARD-PTR-CALLBACK
+titleEn: Callback Function Pointer
+titleTh: พอยน์เตอร์ฟังก์ชันและ Callback
+stageNumber: 4
+trackIds:
+  - iot
+  - university-c
+evidenceTier: E3
+visualKind: code-snippet
+summaryTh: >-
+  void (*handler)(int) = ชี้ไปยังฟังก์ชันที่รับ int และไม่คืนค่า · วงเล็บรอบ *handler ขาดไม่ได้ เพราะ void
+  *handler(int) คือฟังก์ชันที่คืน void * · ชื่อฟังก์ชันที่ไม่มีวงเล็บคือที่อยู่ จึงเขียน handler = onChange;
+  ได้เลย · ตรวจ NULL ก่อนเรียก if (handler != NULL) handler(2); · บน ESP32 พอยน์เตอร์ฟังก์ชันใช้ 4 ไบต์ ·
+  ชนิดพารามิเตอร์และค่าคืนต้องตรงกับฟังก์ชันจริง เรียกผ่านชนิดที่ไม่ตรงกันเป็น UB
+review:
+  questionTh: >-
+    handler = onChange; กับ handler = onChange(); ต่างกันอย่างไร?
+  answerTh: >-
+    แบบแรกเก็บที่อยู่ของฟังก์ชันไว้เรียกทีหลัง แบบที่สองเรียก onChange ทันทีแล้วพยายามเก็บค่าที่คืนมา
+    ซึ่งชนิดไม่ตรงและคอมไพล์ไม่ผ่านเมื่อฟังก์ชันคืน void

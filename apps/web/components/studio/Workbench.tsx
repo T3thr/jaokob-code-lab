@@ -4,7 +4,7 @@ import type { RunRequest, RunResult } from "@cp/code-runner";
 import { BENCH_TIER2_ANALOG } from "@cp/circuit-sim";
 import { Esp32Breadboard } from "@cp/circuit-sim/react";
 import { parseBenchScenario } from "@cp/curriculum-schema";
-import { ListChecksIcon, PlayIcon } from "lucide-react";
+import { ChevronDownIcon, ListChecksIcon, PlayIcon } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { BRAND_CONFIG } from "@/lib/brand";
 import { type CheckOutcome, profileOf, runChecks } from "@/lib/checks";
@@ -363,21 +363,22 @@ export function Workbench(props: WorkbenchProps) {
     "inline-flex min-h-11 items-center gap-2 rounded-[8px] px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 active:scale-[0.98] md:min-h-10";
 
   return (
-    <section id="workbench" aria-labelledby={`${baseId}-title`} className="grid min-w-0 grid-cols-1 gap-4">
-      <header className="grid gap-1">
+    <section id="workbench" aria-labelledby={`${baseId}-title`} className="grid min-w-0 grid-cols-1 gap-3">
+      <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 id={`${baseId}-title`} className="text-lg font-medium">
           โต๊ะทดลอง
         </h2>
         <p className="text-xs leading-5 text-ink-muted">
           {circuit
-            ? "ผลรันและผลตรวจมาจากบอร์ดจำลองในเบราว์เซอร์ (หลักฐาน E3) ส่วนแท็บบอร์ดจริงอ่านจาก ESP32 ที่เสียบสาย USB (หลักฐาน E1)"
+            ? "ผลรันมาจากบอร์ดจำลองในเบราว์เซอร์ (หลักฐาน E3) ส่วนแท็บบอร์ดจริงอ่านจาก ESP32 ผ่านสาย USB (หลักฐาน E1)"
             : engine === "clang"
               ? "โค้ดคอมไพล์ด้วย clang 22 แล้วรันเป็น WebAssembly ในเบราว์เซอร์ (หลักฐาน E3) ยังไม่ได้ทดสอบบนเครื่องจริง"
               : "โค้ดรันในเครื่องจำลองบนเบราว์เซอร์ (หลักฐาน E3) ยังไม่ได้คอมไพล์ด้วย gcc บนเครื่องจริง"}
         </p>
       </header>
 
-      <div className="h-[360px] md:h-[400px]">
+      {/* Heights that leave stdout, or LED1 under a safety warning, above a 900 px fold. */}
+      <div className={circuit ? "h-[320px]" : "h-[360px]"}>
         {doc ? (
           <CodeEditor
             key={lessonKey}
@@ -426,52 +427,68 @@ export function Workbench(props: WorkbenchProps) {
       </div>
 
       {!circuit && (
-        <div className="grid gap-4">
-          <fieldset className="grid content-start gap-2" aria-describedby={`${baseId}-engine-help`}>
-            <legend className="mb-1 text-sm font-medium">ตัวรันโค้ด</legend>
-            <div className="grid grid-cols-2 gap-1 rounded-[12px] border border-hairline bg-surface p-1">
-              {ENGINES.map((e) => (
-                <label
-                  key={e.id}
-                  className={`flex min-h-11 cursor-pointer items-center justify-center rounded-[8px] px-2 text-center text-sm font-medium text-ink-secondary transition-colors duration-150 hover:text-ink-primary has-[:checked]:bg-raised has-[:checked]:text-ink-primary has-[:disabled]:cursor-not-allowed md:min-h-10 ${focusRing}`}
-                >
-                  <input
-                    type="radio"
-                    name={`${baseId}-engine`}
-                    value={e.id}
-                    checked={engine === e.id}
-                    disabled={busy !== null}
-                    onChange={() => setEngine(e.id)}
-                    className="sr-only"
-                  />
-                  {e.label}
-                </label>
-              ))}
-            </div>
-            <p id={`${baseId}-engine-help`} role="status" className="text-xs leading-5 text-ink-muted tabular-nums">
-              {loading === null
-                ? ENGINES.find((e) => e.id === engine)?.captionTh
-                : loadingText(loading.percent)}
-            </p>
-          </fieldset>
-          <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={nuCompat}
-              disabled={busy !== null}
-              onChange={(event) => setNuCompat(event.target.checked)}
-              aria-describedby={`${baseId}-compat-help`}
-              className="mt-0.5 size-5 shrink-0 accent-[var(--color-accent-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        <details className="group">
+          <summary className="flex min-h-11 w-fit max-w-full cursor-pointer list-none items-center gap-2 rounded-[8px] text-sm focus-visible:outline-2 focus-visible:outline-accent md:min-h-8 [&::-webkit-details-marker]:hidden">
+            <ChevronDownIcon
+              size={16}
+              strokeWidth={1.5}
+              aria-hidden
+              className="shrink-0 text-ink-muted transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
             />
-            <span className="grid gap-1">
-              <span className="font-medium">โหมดเข้ากันได้กับสมุดแล็บ NU 303203</span>
-              <span id={`${baseId}-compat-help`} className="text-xs leading-5 text-ink-muted">
-                รันโค้ดแบบสมุดแล็บได้ ทั้ง main() ที่ไม่ระบุชนิดค่าคืน conio.h และ getch() พร้อมคำเตือนว่ามาตรฐาน ISO C11 เขียนแบบไหน
-                ส่วนปุ่มตรวจชุดทดสอบยังใช้ตัวจำลอง Tier A ตามมาตรฐานเสมอ
-              </span>
+            <span className="shrink-0 font-medium">ตั้งค่าตัวรันขั้นสูง</span>
+            <span className="min-w-0 text-xs leading-5 text-ink-muted tabular-nums">
+              {loading === null
+                ? `${ENGINES.find((e) => e.id === engine)?.label}${nuCompat ? " · NU 303203" : ""}`
+                : loadingText(loading.percent)}
             </span>
-          </label>
-        </div>
+          </summary>
+          <div className="grid gap-4 pt-2 pb-1">
+            <fieldset className="grid content-start gap-2" aria-describedby={`${baseId}-engine-help`}>
+              <legend className="mb-1 text-sm font-medium">ตัวรันโค้ด</legend>
+              <div className="grid grid-cols-2 gap-1 rounded-[12px] border border-hairline bg-surface p-1">
+                {ENGINES.map((e) => (
+                  <label
+                    key={e.id}
+                    className={`flex min-h-11 cursor-pointer items-center justify-center rounded-[8px] px-2 text-center text-sm font-medium text-ink-secondary transition-colors duration-150 hover:text-ink-primary has-[:checked]:bg-raised has-[:checked]:text-ink-primary has-[:disabled]:cursor-not-allowed md:min-h-10 ${focusRing}`}
+                  >
+                    <input
+                      type="radio"
+                      name={`${baseId}-engine`}
+                      value={e.id}
+                      checked={engine === e.id}
+                      disabled={busy !== null}
+                      onChange={() => setEngine(e.id)}
+                      className="sr-only"
+                    />
+                    {e.label}
+                  </label>
+                ))}
+              </div>
+              <p id={`${baseId}-engine-help`} role="status" className="text-xs leading-5 text-ink-muted tabular-nums">
+                {loading === null
+                  ? ENGINES.find((e) => e.id === engine)?.captionTh
+                  : loadingText(loading.percent)}
+              </p>
+            </fieldset>
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={nuCompat}
+                disabled={busy !== null}
+                onChange={(event) => setNuCompat(event.target.checked)}
+                aria-describedby={`${baseId}-compat-help`}
+                className="mt-0.5 size-5 shrink-0 accent-[var(--color-accent-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              />
+              <span className="grid gap-1">
+                <span className="font-medium">โหมดเข้ากันได้กับสมุดแล็บ NU 303203</span>
+                <span id={`${baseId}-compat-help`} className="text-xs leading-5 text-ink-muted">
+                  รันโค้ดแบบสมุดแล็บได้ ทั้ง main() ที่ไม่ระบุชนิดค่าคืน conio.h และ getch() พร้อมคำเตือนว่ามาตรฐาน ISO C11 เขียนแบบไหน
+                  ส่วนปุ่มตรวจชุดทดสอบยังใช้ตัวจำลอง Tier A ตามมาตรฐานเสมอ
+                </span>
+              </span>
+            </label>
+          </div>
+        </details>
       )}
 
       <div className="grid grid-cols-1 gap-3">
@@ -552,21 +569,35 @@ export function Workbench(props: WorkbenchProps) {
                 id={`${baseId}-panel-console`}
                 aria-labelledby={`${baseId}-tab-console`}
                 hidden={tab !== "console"}
-                className="grid gap-4"
+                className="@container grid grid-cols-1 gap-4"
               >
-                <label className="grid gap-2 text-sm">
-                  <span className="font-medium">ข้อมูลที่ป้อนให้โปรแกรมทาง stdin</span>
-                  <textarea
-                    rows={3}
-                    defaultValue={doc?.stdin}
-                    key={doc ? "ready" : "loading"}
-                    onChange={(event) => {
-                      stdin.current = event.target.value;
-                      persist();
-                    }}
-                    className="min-h-11 rounded-[8px] border border-hairline bg-canvas p-3 font-mono text-sm focus-visible:outline-2 focus-visible:outline-accent"
-                  />
-                </label>
+                <div className="grid grid-cols-1 gap-4 @lg:grid-cols-2">
+                  <label className="grid content-start gap-2 text-sm">
+                    <span className="font-medium">ข้อมูลที่ป้อนให้โปรแกรมทาง stdin</span>
+                    <textarea
+                      rows={3}
+                      defaultValue={doc?.stdin}
+                      key={doc ? "ready" : "loading"}
+                      onChange={(event) => {
+                        stdin.current = event.target.value;
+                        persist();
+                      }}
+                      className="min-h-11 rounded-[8px] border border-hairline bg-canvas p-3 font-mono text-sm focus-visible:outline-2 focus-visible:outline-accent"
+                    />
+                  </label>
+                  <div className="grid min-w-0 content-start gap-2 text-sm">
+                    <h3 className="font-medium">stdout</h3>
+                    <pre className="min-h-16 overflow-x-auto rounded-[8px] bg-deepest p-3 font-mono text-sm">
+                      {result?.stdout}
+                    </pre>
+                    {result?.exitCode !== undefined && (
+                      <p className="font-mono text-xs text-ink-muted tabular-nums">
+                        โปรแกรมจบด้วย exit code {result.exitCode}
+                      </p>
+                    )}
+                    <Diagnostics result={result} />
+                  </div>
+                </div>
                 <div className="grid gap-2 text-sm">
                   <h3 className="font-medium">คิวบัฟเฟอร์ของ stdin</h3>
                   {result?.stdinBufferSnapshots.length ? (
@@ -598,18 +629,6 @@ export function Workbench(props: WorkbenchProps) {
                       เหลือในบัฟเฟอร์ <BufferChips text={result.stdinRemaining} />
                     </p>
                   )}
-                </div>
-                <div className="grid gap-2 text-sm">
-                  <h3 className="font-medium">stdout</h3>
-                  <pre className="min-h-16 overflow-x-auto rounded-[8px] bg-deepest p-3 font-mono text-sm">
-                    {result?.stdout}
-                  </pre>
-                  {result?.exitCode !== undefined && (
-                    <p className="font-mono text-xs text-ink-muted tabular-nums">
-                      โปรแกรมจบด้วย exit code {result.exitCode}
-                    </p>
-                  )}
-                  <Diagnostics result={result} />
                 </div>
               </div>
               <div

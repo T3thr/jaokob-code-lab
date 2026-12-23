@@ -1,0 +1,231 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · หลักสูตร SSOT §3.2 Stage 4 (iot)
+schemaVersion: "1.0.0"
+id: iot-stage-04-struct-tables-callbacks
+languageId: c-cpp
+trackId: iot
+moduleId: stage-04-struct-tables-callbacks
+stageNumber: 4
+titleTh: "Stage 4: ตาราง struct, memcpy แบบตรวจขอบ และ Callback"
+titleEn: "Stage 4: Struct Tables, Safe memcpy & Callbacks"
+createdAt: "2026-12-22T23:50:16+07:00"
+updatedAt: "2026-12-23T06:52:15+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      อ่านและเพิ่มแถวในตาราง struct Output OUTPUTS[] ได้ หาจำนวนแถวด้วย sizeof ได้ และบอกได้ว่าเพิ่ม LED หนึ่งดวงต้องแก้โค้ด
+      ตรงไหน
+    passCriteriaTh: >-
+      ทาย Predict เรื่อง sizeof ในฟังก์ชันได้ถูก เรียง Parsons 6 บรรทัดได้ และเติมตารางจน LED ทั้ง 4 ดวงติดทดสอบตอนเปิดเครื่อง
+  tier2:
+    objectiveTh: >-
+      เขียนตัวรับแพ็กเก็ตที่ตรวจความยาวและเลขแถวก่อนใช้ แล้วแจ้งผลผ่าน Callback โดยตัวสั่งไฟไม่ต้องรู้ว่าใครเป็นคนรายงาน
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเชิงกำหนดครบ 4 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว
+      แล้วปลดล็อกการ์ด CARD-STRUCT-TABLE, CARD-MEM-SAFE-COPY และ CARD-PTR-CALLBACK
+  tier3:
+    objectiveTh: >-
+      อธิบายได้ว่าทำไมแถวของตารางใช้ 12 ไบต์ ทำไมต้องตรวจทั้งความยาวและค่าข้างใน และชนิดของพอยน์เตอร์ฟังก์ชันที่ไม่ตรงกัน
+      สร้างปัญหาอะไรเมื่อไลบรารีเปลี่ยนรุ่น
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      struct Output {
+        uint8_t pin;
+        const char *name;
+        bool on;
+      };
+      struct Output OUTPUTS[] = {{26, "LED2", false}, {27, "LED3", false}};
+
+      void countRows(struct Output *table) {
+        Serial.println(sizeof(table) / sizeof(table[0]));
+      }
+
+      void setup() {
+        Serial.begin(115200);
+        Serial.println(sizeof(OUTPUTS) / sizeof(OUTPUTS[0]));
+        countRows(OUTPUTS);
+      }
+
+      void loop() {}
+    questionTh: >-
+      สูตรนับแถวเหมือนกันทั้งสองที่ ที่แรกอยู่ใน setup ที่สองอยู่ในฟังก์ชันซึ่งรับตารางเข้าไป ทายว่าได้เลขเดียวกันหรือไม่?
+    expectedAnswer: |-
+      2
+      0
+    explanationTh: >-
+      ใน setup ตัวแปร OUTPUTS เป็นอาร์เรย์จริงขนาด 24 ไบต์ หารด้วยแถวละ 12 ได้ 2 พอส่งเข้าฟังก์ชัน table เป็นแค่พอยน์เตอร์
+      ขนาด 4 ไบต์ 4 ÷ 12 แบบจำนวนเต็มได้ 0 จึงต้องนับแถวในที่ที่ประกาศตาราง หรือส่งจำนวนแถวเข้าไปด้วย
+  parsons:
+    promptTh: >-
+      เรียง 6 บรรทัดนี้เป็นฟังก์ชันรับแพ็กเก็ตที่ตรวจความยาวก่อนคัดลอก
+    solutionLines:
+      - "void onReceive(const uint8_t *data, int len) {"
+      - "  struct Command command;"
+      - "  if (len != sizeof(command)) return;"
+      - "  memcpy(&command, data, sizeof(command));"
+      - "  setOutput(command.index, command.on == 1);"
+      - "}"
+misconceptions:
+  - id: MC-S4-04
+    wrongBeliefTh: >-
+      `memcpy` จะหยุดเองเมื่อข้อมูลหมด จึงไม่ต้องตรวจ `len`
+    detectionSignal: >-
+      เรียก `memcpy(&command, data, sizeof(command))` โดยไม่มี `if (len != sizeof(command))` นำหน้า
+    socraticCounterQuestionTh: >-
+      ถ้าผู้ส่งส่งมาแค่ 1 ไบต์ แต่เธอสั่งคัดลอก 2 ไบต์ ไบต์ที่สองมาจากไหน? มีใครบอก `memcpy` ไหมว่าของจริงมีเท่าไร?
+  - id: MC-S4-05
+    wrongBeliefTh: >-
+      ฝาก Callback ด้วย `changeHandler = printChange();`
+    detectionSignal: >-
+      มีวงเล็บเรียกฟังก์ชันตอนกำหนดค่าให้พอยน์เตอร์ฟังก์ชัน คอมไพเลอร์แจ้งชนิดไม่ตรงหรืออาร์กิวเมนต์ไม่ครบ
+    socraticCounterQuestionTh: >-
+      เธออยากฝากเบอร์โทรไว้ให้เขาโทรกลับ หรืออยากโทรออกเดี๋ยวนี้เลย? วงเล็บท้ายชื่อฟังก์ชันแปลว่าอย่างไหน?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "list of dataclass + function as value"
+    contrastTh: >-
+      Python ใช้ list ของ dataclass แทนตาราง struct ได้ len(outputs) ให้จำนวนแถวเสมอแม้อยู่ในฟังก์ชัน และส่งฟังก์ชันเป็นค่าได้
+      ตรง ๆ เช่น handler = print_change ส่วนข้อมูลดิบแกะด้วย struct.unpack ซึ่งโยนข้อผิดพลาดให้เมื่อความยาวไม่ตรง
+  - languageId: java
+    idiom: "record Output(...) + BiConsumer<Integer, Boolean>"
+    contrastTh: >-
+      Java ใช้ record กับอาร์เรย์แทนตาราง และใช้ functional interface อย่าง BiConsumer แทนพอยน์เตอร์ฟังก์ชัน คอมไพเลอร์ตรวจชนิดให้ และ outputs.length ไม่หายไปเมื่อส่งเข้าเมธอด
+  - languageId: rust
+    idiom: "&[Output] slice + fn(usize, bool) + Option"
+    contrastTh: >-
+      slice ของ Rust พกจำนวนแถวไปกับที่อยู่ และ Option<fn(usize, bool)> บังคับให้จัดการกรณียังไม่มีใครฝาก Callback ก่อนเรียก
+      ใน C เราต้องตรวจ NULL เอง
+layers:
+  history:
+    eraLabel: "1978–2024 · จาก qsort ถึง Callback ของ ESP-NOW"
+    mdxSectionId: history-callbacks
+    sourceRefs:
+      - "Kernighan, B. W. & Ritchie, D. M. (1988). The C Programming Language, 2nd ed., §5.11 (Pointers to Functions) and §6.3 (Arrays of Structures)."
+      - "ISO/IEC 9899:2018 §6.5.3.4 (sizeof), §7.24.2.1 (memcpy)."
+      - "docs/integration/sensor-network-hardware-map.md: LAB 3 four LEDs on GPIO 26, 27, 25, 33 + 330 Ω; LAB 5 ESP-NOW callbacks on Core 3.x."
+  lexicon:
+    - struct
+    - array
+    - pointer
+    - callback
+    - function-pointer
+    - sizeof
+    - alignment
+    - buffer
+  mentalModel:
+    visualizerKind: stack-heap
+    mdxSectionId: mental-model-stack-heap
+  guidedLab:
+    starterCodePath: starter.ino
+    unlockCardIds:
+      - CARD-STRUCT-TABLE
+      - CARD-MEM-SAFE-COPY
+      - CARD-PTR-CALLBACK
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        ตารางเหมือนสมุดรายชื่อร้านอาหาร คนส่งของอ่านทีละแถวแล้วทำงานเหมือนกันทุกแถว เปิดร้านเพิ่มก็แค่เขียนชื่อเพิ่มหนึ่งบรรทัด
+        ส่วนพัสดุที่มาถึงต้องชั่งน้ำหนักให้ตรงใบส่งของก่อนแกะเสมอ
+      tier2PinpointTh: >-
+        ไปที่ onReceive ซึ่งต้องตรวจสองด่าน ด่านแรกอยู่ก่อนการคัดลอก ถามว่าความยาวที่ได้รับตรงกับขนาดของปลายทางไหม
+        ด่านที่สองอยู่หลังการคัดลอก ถามว่าเลขแถวที่แกะได้มีอยู่ในตารางจริงไหม ถ้าแพ็กเก็ตผ่านทั้งสองด่านแล้ว Serial ยังเงียบ
+        ให้ดูท้าย setup ว่าฝากฟังก์ชันรายงานไว้แล้วหรือยัง และ setOutput เรียกฟังก์ชันที่ฝากไว้หรือเปล่า
+      tier3MinimalSnippetTh: |-
+        {27, "LED3", false},
+        if (len != sizeof(command)) return;
+        if (changeHandler != NULL) changeHandler(index, on);
+        changeHandler = printChange;
+    benchTier: 1
+    diagramPath: ../../circuits/tier1-4led-shift.diagram.json
+    requiredPins:
+      - 26
+      - 27
+      - 25
+      - 33
+      - 4
+    deterministicChecks:
+      - id: bad-packets-are-dropped-loops-6
+        descriptionTh: >-
+          ส่งครบ 5 แพ็กเก็ต สองตัวแรกใช้ได้ อีกสามตัวสั้นไป แถวไม่มีจริง และยาวไป
+          ต้องทิ้งให้หมดและไฟต้องไม่เปลี่ยน
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "rows=4 row=12B packet=2B"
+          - "LED2 ON"
+          - "LED5 ON"
+          - "Drop len=1"
+          - "Drop index=9"
+          - "Drop len=3"
+        expectedPinStates:
+          "26": HIGH
+          "27": LOW
+          "25": LOW
+          "33": HIGH
+      - id: first-packet-loops-1
+        descriptionTh: >-
+          รัน loop() 1 รอบ ตารางต้องมี 4 แถว แถวละ 12 ไบต์ และแพ็กเก็ตแรกเปิด LED2 ผ่าน Callback
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "rows=4 row=12B packet=2B"
+          - "LED2 ON"
+        expectedPinStates:
+          "26": HIGH
+          "27": LOW
+          "25": LOW
+          "33": LOW
+      - id: button-turns-all-off-tick-100-loops-8-btn1-tap-650-750
+        descriptionTh: >-
+          กด BTN1 ระหว่างทาง LED2 กับ LED5 ที่ติดอยู่ต้องดับพร้อมรายงานผ่าน Callback
+          แล้วแพ็กเก็ตที่เหลือเดินต่อ
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "rows=4 row=12B packet=2B"
+          - "LED2 ON"
+          - "LED5 ON"
+          - "Drop len=1"
+          - "LED2 OFF"
+          - "LED5 OFF"
+          - "Drop index=9"
+          - "Drop len=3"
+        expectedPinStates:
+          "26": LOW
+          "27": LOW
+          "25": LOW
+          "33": LOW
+      - id: held-from-reset-loops-3-btn1-held
+        descriptionTh: >-
+          กด BTN1 ค้างตั้งแต่เปิดเครื่อง ไฟทุกดวงต้องดับและไม่มีรายงานซ้ำ เพราะไม่มีสถานะไหนเปลี่ยน
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "rows=4 row=12B packet=2B"
+        expectedPinStates:
+          "26": LOW
+          "27": LOW
+          "25": LOW
+          "33": LOW
+          "4": INPUT_PULLUP
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่าเมื่อแพ็กเก็ต {3, 1} มาถึง onReceive ข้อมูลเดินทางผ่านอะไรบ้างจนถึงบรรทัด LED5 ON บน Serial
+      และถ้าอยากเพิ่ม LED ดวงที่ห้าต้องแก้โค้ดกี่จุด
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไม setOutput จึงเรียก changeHandler แทนที่จะเรียก Serial.println ตรง ๆ? ถ้าวันหนึ่งต้องส่งสถานะขึ้น MQTT ด้วย
+        ต้องแก้ฟังก์ชันไหน?
+      edgeCaseProbeTh: >-
+        แพ็กเก็ตยาวถูกต้อง 2 ไบต์แต่ index เป็น 9 ถ้าไม่ตรวจจะเขียนลงที่ไหน? และถ้ายังไม่มีใครฝาก Callback แล้วเรียกผ่าน
+        changeHandler จะเกิดอะไรขึ้น?
+      memoryTraceProbeTh: >-
+        วาดผังไบต์ของแถว {26, "LED2", false} บอก offset ของ pin, name และ on ว่า padding อยู่ตรงไหน แล้วคำนวณที่อยู่ของ
+        OUTPUTS[2].name เมื่อตารางเริ่มที่ 0x3FFB0000
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8

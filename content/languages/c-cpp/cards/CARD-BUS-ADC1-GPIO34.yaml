@@ -1,0 +1,20 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 6 Track iot
+schemaVersion: "1.0.0"
+id: CARD-BUS-ADC1-GPIO34
+titleEn: ADC1 12-bit on GPIO 34
+titleTh: ADC1 ขนาด 12 บิตบน GPIO 34
+stageNumber: 6
+trackIds:
+  - iot
+evidenceTier: E3
+visualKind: waveform
+summaryTh: >-
+  analogRead(34) ได้ 0–4095 · แรงดันโดยประมาณ V = raw × 3.3 ÷ 4095 เช่น 2048 → 1.65 V · หนึ่งขั้น ≈ 0.81 mV ·
+  GPIO 34–39 รับเข้าอย่างเดียว ไม่มี pull-up ภายใน · ใช้ ADC1 (GPIO 32–39) เพราะ ADC2 ใช้วงจรร่วมกับ Wi-Fi · ADC
+  จริงไม่เป็นเส้นตรงใกล้ปลายทั้งสองข้าง งานที่ต้องการความแม่นใช้ analogReadMilliVolts(34)
+  ซึ่งชดเชยด้วยค่าสอบเทียบในชิป · ตัวเลขบนการ์ดเป็นค่าอุดมคติจากเครื่องจำลอง (E3)
+review:
+  questionTh: >-
+    อ่านได้ raw = 1024 แรงดันที่ขาโดยประมาณคือกี่โวลต์?
+  answerTh: >-
+    1024 × 3.3 ÷ 4095 ≈ 0.83 V หรือราวหนึ่งในสี่ของ 3.3 V

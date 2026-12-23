@@ -1,0 +1,21 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 5 Track iot
+schemaVersion: "1.0.0"
+id: CARD-HW-L298N-HBRIDGE
+titleEn: L298N H-Bridge Truth Table
+titleTh: ตารางความจริงของ L298N
+stageNumber: 5
+trackIds:
+  - iot
+evidenceTier: E3
+visualKind: truth-table
+summaryTh: >-
+  IN1/IN2 กำหนดทิศ ENA กำหนดความเร็ว · HIGH/LOW = ตามเข็ม · LOW/HIGH = ทวนเข็ม · LOW/LOW หรือ HIGH/HIGH ขณะ ENA
+  เป็น HIGH = เบรก · ENA เป็น LOW = ปล่อยไหล · ขาในแล็บนี้ IN1 = GPIO 17, IN2 = GPIO 19, ENA = GPIO 18
+  (ถอดจัมเปอร์ ENA ก่อนใช้ PWM) · GND ของ ESP32, L298N และแหล่งจ่ายมอเตอร์ต้องต่อร่วมกัน · แรงดันตกในชิปราว 2 V
+  ที่ 1 A มอเตอร์จึงได้ไฟน้อยกว่าแหล่งจ่าย · ไฟมอเตอร์เกิน 12 V ต้องถอดจัมเปอร์ 5VEN
+review:
+  questionTh: >-
+    ต่อสายครบทุกเส้น แต่ลืมต่อ GND ของ ESP32 เข้ากับ GND ของ L298N มอเตอร์จะเป็นอย่างไร?
+  answerTh: >-
+    ขา IN1, IN2 และ ENA ไม่มีจุดอ้างอิง 0 V ร่วมกัน L298N จึงตีความ HIGH/LOW ไม่ได้แน่นอน
+    มอเตอร์อาจไม่หมุนหรือหมุนกระตุก

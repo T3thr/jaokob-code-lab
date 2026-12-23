@@ -1,8 +1,8 @@
 ---
 title: "แม่แบบเปิดภาษาใหม่ใน content/languages (Language Pack Template)"
-timestamp: "2026-12-10T17:27:20+07:00"
+timestamp: "2026-12-22T23:25:45+07:00"
 created_at: "2026-12-10T17:27:20+07:00"
-updated_at: "2026-12-10T17:27:20+07:00"
+updated_at: "2026-12-22T23:25:45+07:00"
 status: "active"
 owner: "main-director"
 ---
@@ -66,8 +66,12 @@ owner: "main-director"
 | `btn1-held` | กดปุ่ม BTN1 (`GPIO 4`) ค้างไว้ตั้งแต่รีเซ็ต | `pinLevels: { 4: "LOW" }` |
 | `btn1-tap-<press>-<release>` | กด BTN1 ที่เวลา `press` ms แล้วปล่อยที่ `release` ms | `pinEvents` 2 เหตุการณ์ |
 | `wrap-<ms>` | เริ่มรันก่อน `millis()` วนรอบที่ 2³² ms อยู่ `ms` มิลลิวินาที | `startMillis: 2³² - ms` |
+| `adc34-<raw>` | ค่าดิบ 12 บิตที่ `analogRead(34)` อ่านได้จาก POT-1 (`0` ถึง `4095`) | `analogLevels: { 34: raw }` |
+| `adc35-<raw>` | ค่าดิบ 12 บิตที่ `analogRead(35)` อ่านได้จาก LDR (`0` ถึง `4095`) | `analogLevels: { 35: raw }` |
 
 ตัวอย่าง `sos-letter-s-with-button-tick-10-loops-150-btn1-tap-1000-1300` แปลว่า เรียก `loop()` 150 รอบ รอบละ 10 ms เสมือน แล้วกดปุ่มที่ 1000 ms ปล่อยที่ 1300 ms
+
+คำสงวน `adc34` และ `adc35` ใช้ร่วมกันในเคสเดียวได้ เช่น `dark-room-loops-1-adc34-2048-adc35-3723` ค่าจะคงที่ตลอดการรัน ถ้าสเก็ตช์อ่านขาที่ไม่ได้กำหนดค่าไว้ ตัวจำลองจะคืน 0 พร้อมคำเตือน `floating-adc` ทำให้เคสนั้นไม่ผ่าน จึงต้องกำหนดให้ครบทุกขา ADC ที่โค้ดอ่าน
 
 ## 5. กฎเอกสาร `.md` / `.mdx` ในโฟลเดอร์ภาษา
 

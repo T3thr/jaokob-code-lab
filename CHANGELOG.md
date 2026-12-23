@@ -1,19 +1,43 @@
 ---
 title: "CHANGELOG"
-timestamp: "2026-12-22T19:54:17+07:00"
+timestamp: "2026-12-23T14:04:37+07:00"
 created_at: "2026-12-04T03:40:27+07:00"
-updated_at: "2026-12-22T19:54:17+07:00"
-version: "2.1.0-wave6"
+updated_at: "2026-12-23T14:04:37+07:00"
+version: "2.3.0-wave8"
 status: "active"
 owner: "main-director"
 assembly_source: "docs/changelog/YYYY-MM/"
 generator: "tools/docs/assemble-changelog.mjs"
-source_sha256: "e80b822a5be05b913df285dc8a8aa67a122f1e6828e55abf7d1586e78b3c1d81"
+source_sha256: "a3556e48d4384b4ce655b9ac2f440dbfa2ca54a86abd885faa265f868f677bf1"
 ---
 
 # Changelog
 
 บันทึกการเปลี่ยนแปลงระดับ Release / Milestone ของคลัง `computer-programming/` ประกอบอัตโนมัติด้วย `pnpm docs:sync` จาก Change Record ใน `docs/changelog/YYYY-MM/` (เรียงใหม่ → เก่าตาม `timestamp`, โซนเวลา `+07:00`) ห้ามแก้ไฟล์นี้ด้วยมือ ให้เพิ่ม Change Record ฉบับใหม่ตาม `docs/changelog/README.md` แทน (บันทึกฉบับเต็มเป็นเอกสารส่วนตัวใน `.gitignore` จึงแสดงเป็นพาธ ไม่ใช่ลิงก์)
+
+## [2.3.0-wave8] - 2026-12-23T14:04:37+07:00 (Wave 8 & Phase 2 Closeout: WebP 256/512 Derivatives, Live countTokens Contract, Offline WASM E2E, W8-V01 Fix & Phase 2 100% Sign-Off)
+
+- **Record ID:** `CR-20261223-1404`
+- **Phase:** Phase 2 / Wave 8 (Production Hardening & Phase 2 Sign-Off)
+- **Category:** `changed`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-23-1404-wave-8-hardening-webp-offline-wasm-phase-2-closeout.md`
+
+ปิด Wave 8 และลงนามปิด Phase 2 ครบ 100% (12/12 Requirements Verified) ด้วย Zero New npm Dependencies: สร้างและล็อกภาพ WebP 256x256 (9.6-11.4 KiB) และ 512x512 (24.7-30.2 KiB) ครบ 14 ไฟล์ด้วย host cwebp 1.6.0 พร้อมตัวตรวจขนาดภาพ RIFF/WEBP แบบ pure Node ใน verify:jaokob (ผ่าน public-only clone แม้ไม่มี cwebp และไม่มี jao-kob/) และต่อ img srcSet/sizes ใน @cp/mascot-jaokob/react + BenchSchematic, เพิ่ม server-only countPrefixTokens() ใน @cp/ai-tutor/server ปิด shortcut ทั้ง 2 จุดของ Wave 8 (เหลือ 8 รายการ Phase 3-4 ตาม /ponytail และ DR-W5-004), ขยาย Playwright Multi-Viewport E2E เป็น 186/186 ครอบคลุม Lazy @yowasp/clang Cache Storage offline จริง (route abort + context.setOffline(true)), NU 303203 Compat, Stage 4-6 ทั้ง 2 สาย, Bench Tier 2 ADC1/LCD/PWM และ circuit-alert, และปิดบั๊กภาพ W8-V01 (การ์ดเลือกสายเรียนบน / ล้น +51 px) ที่ตรวจเจอผ่าน Chrome DevTools MCP พร้อมผ่าน Director Independent Final Review, Local (979/979 Vitest, 7/7 bundle, 186/186 E2E x2) และ Public-Only Clone (378 files)
+
+---
+
+## [2.2.0-wave7] - 2026-12-23T07:02:10+07:00 (Wave 7: Calm 2-Pane Studio Redesign (DR-W7-001), Stage 0-6 Dual-Track Curriculum, NU 303203 Lab 1-7, Bench Tier 2 Live Lessons, 25 Cards & 78-Item Ingestion Ledger Closure)
+
+- **Record ID:** `CR-20261223-0702`
+- **Phase:** Phase 2 / Pre-Wave 7 Prototype (DR-W7-001) + Wave 7 Parallel Curriculum
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-23-0702-wave-7-redesign-curriculum-stage4-6-nu303203.md`
+
+ปิด Pre-Wave 7 Redesign Prototype (DR-W7-001) และ Wave 7 Parallel Curriculum (DR-W7-002 ถึง DR-W7-004) ครบ 100% แบบ Zero Technical Debt: ปรับ Desktop Studio เป็น Calm 2-Pane Focus (คืนความกว้าง +612 px, ยุบ LessonNav และ JaoKobTutorDock เริ่มต้น, พับตั้งค่าตัวรันขั้นสูงเหนือ fold, สร้างคอมโพเนนต์ /unslop 2 ตัวคือ DeepDive และ TrapCard), รีโทรฟิต Stage 0-3 ทั้ง 8 บทเป็น Interactive Textbook พร้อมโจทย์คู่ขนาน NU 303203 Lab01-1 ถึง Lab04-3, เขียน Stage 4-6 ครบทั้ง 2 สาย (university-c และ iot เปิด benchTier: 2 จริงใน Stage 5-6 พร้อม Opto-Relay + 1N4007, L298N + DC Motor, ADC1 POT/LDR และ I2C LCD 16x2 + Lab04-4 ถึง Lab 7), เพิ่มการ์ดดาต้าชีต 12 ใบพร้อม SVG เฉพาะใบ (รวม 25 ใบ มี CARD-HW-NODEMCU-TO-ESP32) และศัพท์ IPA ใหม่ 33 คำ (รวม 63 คำ), บันทึก adc34/adc35 ใน _template/README.md, ปิด INGESTION_LEDGER.yaml ครบ 78/78 รายการเป็น ingested ด้วย target_files สาธารณะ, ผ่าน Director Independent Zero-Bias Audit (ปิด 4/4 P2 W7-01..W7-04, 0 P0/P1, 0 Wave 6 defects, 0 new shortcuts), Local 953/953 Vitest x2 + 6/6 bundle + 158/158 Playwright E2E, และ Disposable Public-Only Clone
+
+---
 
 ## [2.1.0-wave6] - 2026-12-22T19:54:17+07:00 (Wave 6: Bench Tier 2 Simulator, Tier 2 Safety Guards, Web Serial E1 (esptool-js 0.7.1) & 8 Interactive Mental-Model Explorables)
 

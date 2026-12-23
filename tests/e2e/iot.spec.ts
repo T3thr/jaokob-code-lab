@@ -1,9 +1,15 @@
+import { readdirSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import type { Page } from "@playwright/test";
-import { expect, IOT_STAGE0, IOT_STAGE2, readRepoFile, readStore, setCode, test } from "./fixtures.ts";
+import type { Locator, Page } from "@playwright/test";
+import { expect, IOT_STAGE0, IOT_STAGE2, openDock, readRepoFile, readStore, setCode, test } from "./fixtures.ts";
 
 // FR-CIR-001/002 · FR-UI-001/002: the code-and-circuit loop, diagram.json export and /cards review.
 const sketch = (module: string) => readRepoFile(`content/languages/c-cpp/tracks/iot/modules/${module}/solution.ino`);
+
+const IOT_STAGE6 = "/learn/c-cpp/iot/stage-06-adc1-pwm-lcd-serial";
+
+/** The whole card catalog, so a new card never breaks the /cards totals. */
+const CARDS_TOTAL = readdirSync(new URL("../../content/languages/c-cpp/cards", import.meta.url)).filter((file) => file.endsWith(".yaml")).length;
 
 const led = (page: Page, gpio: number) =>
   page.getByRole("list", { name: "อุปกรณ์บนเบรดบอร์ด" }).getByRole("listitem").filter({ hasText: `GPIO ${gpio}` });
@@ -73,12 +79,12 @@ test("Stage 0 blinks LED1, exports diagram.json and unlocks cards that /cards re
   const resistor = page.getByRole("article", { name: "ตัวต้านทาน 220 Ω จำกัดกระแส LED (ปลดล็อกแล้ว)" });
   await expect(resistor).toBeVisible();
   await expect(page.getByRole("article", { name: "บิตและไบต์ (ปลดล็อกแล้ว)" })).toBeVisible();
-  await expect(page.getByRole("article", { name: /\(ยังล็อก\)$/ })).toHaveCount(11);
+  await expect(page.getByRole("article", { name: /\(ยังล็อก\)$/ })).toHaveCount(CARDS_TOTAL - 2);
   await expect(resistor.getByRole("img")).toHaveAccessibleName(/.+/);
   expect(await resistor.locator("svg *").count()).toBeGreaterThan(5);
 
   const review = page.getByRole("region", { name: "ทบทวนวันนี้" });
-  await expect(review).toContainText("ถึงรอบ 2 ใบ · สะสม 2/13 ใบ");
+  await expect(review).toContainText(`ถึงรอบ 2 ใบ · สะสม 2/${CARDS_TOTAL} ใบ`);
   await review.getByRole("button", { name: "เปิดคำตอบ" }).click();
   const remembered = review.getByRole("button", { name: "จำได้แม่น" });
   await expect(remembered).toBeVisible();
@@ -89,14 +95,29 @@ test("Stage 0 blinks LED1, exports diagram.json and unlocks cards that /cards re
   expect(face.duration).toBe("0.2s");
   expect(face.transform).not.toMatch(/matrix3d/);
   await remembered.click();
-  await expect(review).toContainText("ถึงรอบ 1 ใบ · สะสม 2/13 ใบ");
+  await expect(review).toContainText(`ถึงรอบ 1 ใบ · สะสม 2/${CARDS_TOTAL} ใบ`);
   await expect
     .poll(async () => (await readStore<{ box: number }>(page, "cards")).map((c) => c.box).sort())
     .toEqual([1, 2]);
 
   await page.reload();
-  await expect(review).toContainText("ถึงรอบ 1 ใบ · สะสม 2/13 ใบ");
+  await expect(review).toContainText(`ถึงรอบ 1 ใบ · สะสม 2/${CARDS_TOTAL} ใบ`);
   await expect(page.getByRole("article").filter({ hasText: "กล่อง 2/5 · ทบทวนอีก 3 วัน" })).toHaveCount(1);
+});
+
+test("the whole board, the E1 tab and LED1 fit above the 900 px fold", { tag: "@desktop" }, async ({ page }) => {
+  await page.goto(IOT_STAGE0);
+  await page.getByRole("button", { name: /^รัน/ }).click();
+  // The starter's floating-input warning takes the most room above the board.
+  await expect(page.getByText("floating-input")).toBeVisible();
+  const fit = await page.locator("#workbench").evaluate((bench) => {
+    const board = bench.querySelector('svg[width="360"]')?.parentElement;
+    const tabs = bench.querySelector('[role="tablist"]');
+    return { boardCut: board && board.scrollWidth - board.clientWidth, tabsCut: tabs && tabs.scrollWidth - tabs.clientWidth };
+  });
+  expect(fit).toEqual({ boardCut: 0, tabsCut: 0 });
+  const led1 = await led(page, 23).boundingBox();
+  expect((led1?.y ?? 900) + (led1?.height ?? 0)).toBeLessThan(900);
 });
 
 test("Stage 2 running light flips under the Active-Low GPIO 4 button", async ({ page }) => {
@@ -130,7 +151,9 @@ test("Stage 2 explorable shifts, inverts and masks bits, and the trace marks the
   const lamps = page.getByRole("region", { name: "ไฟวิ่ง 4 ดวงกับปุ่ม BTN1" });
   await expect(lamps).toHaveCount(1);
   await expect(
-    page.locator("#mental-model-bitwise-leds + div").getByRole("region", { name: "ไฟวิ่ง 4 ดวงกับปุ่ม BTN1" }),
+    page
+      .locator('#mental-model-bitwise-leds ~ [data-slot="mental-model"]')
+      .getByRole("region", { name: "ไฟวิ่ง 4 ดวงกับปุ่ม BTN1" }),
   ).toBeVisible();
   const status = lamps.getByRole("status");
   await expect(status).toContainText("1 << 1 = 0010");
@@ -156,6 +179,8 @@ test("Stage 2 explorable shifts, inverts and masks bits, and the trace marks the
 for (const [module, line] of [
   ["stage-01-types-and-memory", "sizeof(struct_message) = 44"],
   ["stage-03-control-flow-and-millis", "t=200 step=1 OFF"],
+  ["stage-04-struct-tables-callbacks", "Drop index=9"],
+  ["stage-06-adc1-pwm-lcd-serial", "pot=2048 V=1.65 duty=127 ldr=2048 light=50%"],
 ] as const) {
   test(`IoT ${module}: the reference sketch runs and passes every E3 check`, async ({ page }) => {
     await page.goto(`/learn/c-cpp/iot/${module}`);
@@ -167,6 +192,97 @@ for (const [module, line] of [
     await expect(page.getByText(/^ผ่าน (\d+)\/\1 กรณี · E3$/)).toBeVisible();
   });
 }
+
+// FR-P2-CIR-003: the authored Stage 5 sketch drives the Tier 2 relay and motor on the live bench.
+test("Stage 5 runs the relay and motor on Bench Tier 2, and BTN1 releases both", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await page.goto("/learn/c-cpp/iot/stage-05-isr-relay-motor");
+  const bench = page.getByRole("region", { name: "Virtual ESP32 Bench Tier 2" });
+  await expect(bench).toBeVisible();
+  await setCode(page, sketch("stage-05-isr-relay-motor"));
+  await page.getByRole("button", { name: /^รัน/ }).click();
+  await expect(bench).toContainText("หมุนตามเข็มนาฬิกา");
+
+  const button = page.getByRole("button", { name: /^BTN1/ });
+  await button.focus();
+  await page.keyboard.down("Space");
+  await expect(bench).not.toContainText("หมุนตามเข็มนาฬิกา");
+  await page.keyboard.up("Space");
+  await expect(bench).toContainText("หมุนตามเข็มนาฬิกา");
+  expect(errors).toEqual([]);
+});
+
+// NFR-P2-E2E-001: the sensor slider reaches the LCD text and the motor through the learner's own sketch.
+test("Stage 6 POT-1 slider on GPIO 34 drives the LCD readout and the L298N speed", async ({ page }) => {
+  await page.goto(IOT_STAGE6);
+  await setCode(page, sketch("stage-06-adc1-pwm-lcd-serial"));
+  await page.getByRole("button", { name: /^รัน/ }).click();
+  const devices = page.getByRole("list", { name: "อุปกรณ์ Bench Tier 2" }).getByRole("listitem");
+  const lcd = devices.filter({ hasText: "LCD 16×2 แบบ I2C" });
+  const motor = devices.filter({ hasText: "L298N + มอเตอร์ DC" });
+  const pot = page.getByRole("slider", { name: "ปรับ POT-1 ที่ GPIO 34" });
+  await expect(lcd).toContainText("Light 50%");
+  await expect(lcd).toContainText("Fan 50%");
+  await expect(motor).toContainText("หมุนตามเข็มนาฬิกา · ความเร็ว 50%");
+
+  // Home and End are the slider's own keys, so this goes through the real input events.
+  await pot.press("End");
+  await expect(pot).toHaveValue("4095");
+  await expect(lcd).toContainText("Fan 100%");
+  await expect(motor).toContainText("ความเร็ว 100%");
+  await pot.press("Home");
+  await expect(lcd).toContainText("Fan 0%");
+  await expect(motor).toContainText("ความเร็ว 0%");
+  await pot.fill("1024");
+  await expect(lcd).toContainText("Fan 25%");
+  await expect(motor).toContainText("ความเร็ว 25%");
+  // The LDR was left alone, so its line never moved.
+  await expect(lcd).toContainText("Light 50%");
+});
+
+/** Presses the dock's jump button for one pin and expects the bench tab, in view and focused. */
+async function jumpToPin(page: Page, dock: Locator, gpio: number) {
+  await expect(dock).toHaveAttribute("data-state", "circuit-alert");
+  await dock.getByRole("button", { name: `ไปที่ขา GPIO ${gpio} บนโต๊ะทดลอง` }).click();
+  await expect(page.getByRole("tab", { name: "บอร์ด ESP32" })).toHaveAttribute("aria-selected", "true");
+  const bench = page.getByRole("region", { name: "Virtual ESP32 Bench Tier 2" });
+  await expect(bench).toBeInViewport();
+  expect(await bench.evaluate((node) => document.activeElement?.contains(node))).toBe(true);
+}
+
+test("Stage 6 driving the LDR pin raises the Tier 2 bench alert, circuit-alert and a GPIO 35 jump", async ({ page }) => {
+  await page.goto(IOT_STAGE6);
+  await setCode(page, "void setup() {\n  pinMode(35, OUTPUT);\n}\n\nvoid loop() {}\n");
+  await page.getByRole("button", { name: /^รัน/ }).click();
+  const alert = page.getByRole("region", { name: "Virtual ESP32 Bench Tier 2" }).getByRole("alert");
+  await expect(alert).toContainText("อันตราย · input-only-pin");
+  await expect(alert).toContainText("GPIO 35");
+  await page.getByRole("tab", { name: "หน่วยความจำและบิต" }).click();
+  await jumpToPin(page, await openDock(page), 35);
+});
+
+// The Tier A tracer has no WiFi.h, so this hazard is caught by the tutor's own reading of the sketch.
+test("Stage 6 analogRead(26) beside Wi-Fi turns the tutor to circuit-alert with a GPIO 26 jump", async ({ page }) => {
+  await page.goto(IOT_STAGE6);
+  await setCode(
+    page,
+    '#include <WiFi.h>\n\nvoid setup() {\n  WiFi.begin("lab", "password");\n  int light = analogRead(26);\n}\n\nvoid loop() {}\n',
+  );
+  await page.getByRole("tab", { name: "หน่วยความจำและบิต" }).click();
+  const dock = await openDock(page);
+  const responding = page.waitForResponse("**/api/ai/tutor");
+  await dock.getByRole("textbox", { name: "ข้อความถึงเจ้ากบ" }).fill("ทำไมอ่านค่าแสงไม่ได้");
+  await page.keyboard.press("Enter");
+  const body = await (await responding).text();
+  expect(body).toContain('"mascot_state":"circuit-alert"');
+  expect(body).toContain('"referenced_pins":[26]');
+  await expect(dock).toContainText("analogRead() บน GPIO 26 (ADC2) ใช้ไม่ได้ขณะเปิด Wi-Fi");
+  await jumpToPin(page, dock, 26);
+});
 
 // FR-P2-SER-001: a scripted port stands in for the USB board, on the real Web Serial API surface.
 test.describe("real board tab (E1)", () => {
@@ -246,12 +362,10 @@ test.describe("real board tab (E1)", () => {
     await panel.getByRole("button", { name: "เชื่อมต่อบอร์ด" }).click();
     await expect(panel.getByRole("log")).toContainText("Boot OK");
     // A client-side navigation keeps this document, so the log below is the same one.
-    await page.evaluate((href) => {
-      const link = [...document.querySelectorAll("a")].find((a) => a.getAttribute("href") === href);
-      if (!link) throw new Error(`no link to ${href}`);
-      link.click();
-    }, IOT_STAGE2);
+    await page.getByRole("button", { name: "เปิดสารบัญบทเรียน" }).click();
+    await page.getByRole("dialog", { name: "สารบัญบทเรียน" }).locator(`a[href="${IOT_STAGE2}"]`).click();
     await expect(page).toHaveURL(IOT_STAGE2);
+    await expect(page.getByRole("dialog", { name: "สารบัญบทเรียน" })).toBeHidden();
     await expect.poll(() => serialLog(page)).toEqual(["open:115200", "close"]);
   });
 

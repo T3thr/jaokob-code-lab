@@ -40,7 +40,7 @@ export function BitsAndAscii() {
         </>
       }
     >
-      {/* Four per row on a phone: each row is one hex digit. */}
+      {/* The whole byte on one row; four per row on a phone, where each row is one hex digit. */}
       <fieldset className="grid grid-cols-4 gap-1 @md:grid-cols-8">
         <legend className="sr-only">สวิตช์ 8 บิต</legend>
         {WEIGHTS.map((weight, i) => {
@@ -87,9 +87,9 @@ export function BitsAndAscii() {
         <button
           type="button"
           onClick={() => setByte(letter ? byte ^ 32 : 65)}
-          className={`${control} font-mono`}
+          className={control}
         >
-          A ↔ a (+32)
+          สลับตัวพิมพ์ใหญ่-เล็ก (บิต 32)
         </button>
       </div>
       <Diagram

@@ -6,6 +6,10 @@ const PAGES = ["/", UNI_C_STAGE0, IOT_STAGE0, "/cards", "/docs", "/docs/design-s
 
 for (const path of PAGES) {
   test(`${path} renders with no overflow, no console errors and no adult-neutral sprite`, async ({ page }) => {
+    const masters: string[] = [];
+    page.on("request", (request) => {
+      if (/\/(?:adult|childhood)-[a-z-]+\.[\w-]+\.webp$/.test(request.url())) masters.push(request.url());
+    });
     const response = await page.goto(path);
     expect(response?.status()).toBe(200);
     await expect(page.locator("h1").first()).toBeVisible();
@@ -23,26 +27,66 @@ for (const path of PAGES) {
     expect(sources.filter((src) => src.includes("adult-neutral"))).toEqual([]);
     if (path === "/" || path.startsWith("/learn/")) {
       expect(sources.some((src) => src.includes("childhood-neutral-left"))).toBe(true);
+      // FR-P2-HRD-001: srcSet hands every shown portrait a 256 or 512 render, never the 1024 px master.
+      expect(masters).toEqual([]);
+      const portraits = await visiblePortraits(page);
+      expect(portraits.length).toBeGreaterThan(0);
+      for (const portrait of portraits) {
+        expect(portrait.src).toMatch(/\/childhood-neutral-left-(?:256|512)\.[\w-]+\.webp$/);
+        expect(portrait.complete, portrait.src).toBe(true);
+        expect(portrait.width, portrait.src).toBeGreaterThan(0);
+        expect(portrait.width, portrait.src).toBeLessThanOrEqual(512);
+      }
+    }
+    if (path === "/") {
+      // W8-V01: a card's stage rail once ran past its border, which the page-level check above cannot see.
+      const cards = await page.locator("form fieldset:first-of-type label").evaluateAll((nodes) =>
+        nodes.map((card) => {
+          const { left, top } = card.getBoundingClientRect();
+          return { scroll: card.scrollWidth, client: card.clientWidth, top, left, right: left + card.scrollWidth };
+        }),
+      );
+      expect(cards).toHaveLength(2);
+      for (const card of cards) expect(card.scroll).toBeLessThanOrEqual(card.client);
+      // Side by side from 768 px up; the phone stacks them.
+      const [first, second] = cards;
+      if (first && second && first.top === second.top) expect(first.right).toBeLessThanOrEqual(second.left);
+      else expect(page.viewportSize()?.width).toBeLessThan(768);
     }
   });
 }
 
-/** Every authored lesson: each one mounts a different explorable. */
+/** The JaoKob portraits on screen; the dock's own one stays hidden until it opens. */
+function visiblePortraits(page: Page) {
+  return page.locator("img[data-facing]").evaluateAll((nodes) =>
+    (nodes as HTMLImageElement[])
+      .filter((img) => img.checkVisibility())
+      .map((img) => ({ src: img.currentSrc, complete: img.complete, width: img.naturalWidth })),
+  );
+}
+
+/** Every authored lesson, Stage 0 to 6 on both tracks: each one mounts the explorable its manifest names. */
 const LESSONS = [
   UNI_C_STAGE0,
   "/learn/c-cpp/university-c/stage-01-types-memory-buffer",
   "/learn/c-cpp/university-c/stage-02-operators-branching",
   "/learn/c-cpp/university-c/stage-03-loops-and-modular-atm",
+  "/learn/c-cpp/university-c/stage-04-arrays-strings-pointers",
+  "/learn/c-cpp/university-c/stage-05-heap-recursion-files",
+  "/learn/c-cpp/university-c/stage-06-linked-list-stack-queue",
   IOT_STAGE0,
   "/learn/c-cpp/iot/stage-01-types-and-memory",
   IOT_STAGE2,
   "/learn/c-cpp/iot/stage-03-control-flow-and-millis",
+  "/learn/c-cpp/iot/stage-04-struct-tables-callbacks",
+  "/learn/c-cpp/iot/stage-05-isr-relay-motor",
+  "/learn/c-cpp/iot/stage-06-adc1-pwm-lcd-serial",
 ];
 
 for (const path of LESSONS) {
   test(`${path} fits its explorable: no overflow, 44 px controls`, async ({ page }) => {
     await page.goto(path);
-    const explorable = page.locator('[id^="mental-model-"] + div > section');
+    const explorable = page.locator('[id^="mental-model-"] ~ [data-slot="mental-model"] > section');
     await expect(explorable).toHaveCount(1);
     await expect(explorable).toBeVisible();
     expect(await smallTargets(explorable)).toEqual([]);

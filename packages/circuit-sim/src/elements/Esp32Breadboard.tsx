@@ -119,7 +119,8 @@ function BoardSvg({
     );
   };
   return (
-    <div style={{ overflowX: "auto" }}>
+    // Its full 360 px beside the parts: an equal split would cut the right-hand GPIO tags.
+    <div style={{ flex: `0 1 ${BOARD_SIZE}px`, minWidth: 0, overflowX: "auto" }}>
       <svg
         viewBox={`0 0 ${BOARD_SIZE} ${BOARD_SIZE}`}
         width={BOARD_SIZE}
@@ -251,8 +252,13 @@ export function Esp32Breadboard({
         <h3 style={styles.title}>{`Virtual ESP32 Bench Tier ${benchTier}`}</h3>
         <span style={styles.chip}>E3 · ผลจากการจำลอง</span>
         <span style={styles.meta}>millis() = {bench.snapshot.millis}</span>
-        <button type="button" onClick={download} style={{ ...styles.control, marginLeft: "auto" }}>
-          {`ส่งออก diagram.json (Bench Tier ${exportTier})`}
+        <button
+          type="button"
+          onClick={download}
+          aria-label={`ส่งออก diagram.json (Bench Tier ${exportTier})`}
+          style={{ ...styles.control, marginLeft: "auto" }}
+        >
+          ส่งออก diagram.json
         </button>
       </header>
 
@@ -291,13 +297,14 @@ export function Esp32Breadboard({
           {BENCH_TIER1.leds.map((led) => {
             const branch = bench.branches.find((b) => b.ledId === led.id);
             return (
-              <li key={led.id} style={styles.row}>
+              <li key={led.id} style={styles.part}>
                 <span style={styles.pinTag}>GPIO {led.gpio}</span>
                 <span key={partsKey} aria-hidden="true" style={styles.row}>
                   <wokwi-resistor value={String(led.ohms)} />
                   <wokwi-led color={led.color} value={branch?.lit ?? false} />
                 </span>
-                <span style={styles.meta}>
+                {/* Its own line: beside the parts it would sit under the floating tutor pill. */}
+                <span style={{ ...styles.meta, flexBasis: "100%" }}>
                   {led.label} · {led.ohms} Ω · {branch?.lit ? "ติด" : "ดับ"} ·{" "}
                   {formatMa(branch?.currentMa)}
                 </span>
@@ -355,7 +362,7 @@ export function Esp32Breadboard({
       <div style={{ overflowX: "auto" }}>
         <table style={styles.table}>
           <caption style={{ ...styles.meta, textAlign: "left", paddingBottom: 8 }}>
-            สถานะพินและกระแส (E3 จำลอง, V_f ≈ 2.0 V)
+            สถานะพินและกระแส (E3 จำลอง, Vꜰ ≈ 2.0 V)
           </caption>
           <thead>
             <tr>

@@ -1,7 +1,9 @@
 import { alert } from "@cp/circuit-sim";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  estimateTokens,
   LocalDeterministicHintEngine,
+  MIN_PREFIX_TOKENS,
   SYSTEM_PREFIX,
   TOOL_DEFINITIONS,
   TUTOR_RESPONSE_SCHEMA,
@@ -19,13 +21,18 @@ import {
 const sdk = vi.hoisted(() => ({
   interactions: vi.fn(),
   decisions: vi.fn(),
+  countTokens: vi.fn(),
   constructed: vi.fn(),
 }));
 vi.mock("@google/genai", () => ({
   // biome-ignore lint/complexity/useArrowFunction: the server calls new GoogleGenAI(), arrows cannot be constructed
   GoogleGenAI: vi.fn(function (options: unknown) {
     sdk.constructed(options);
-    return { interactions: { create: sdk.interactions }, decisions: { create: sdk.decisions } };
+    return {
+      interactions: { create: sdk.interactions },
+      decisions: { create: sdk.decisions },
+      models: { countTokens: sdk.countTokens },
+    };
   }),
 }));
 
@@ -69,6 +76,7 @@ const providerCalls = () => sdk.decisions.mock.calls.length + sdk.interactions.m
 beforeEach(() => {
   sdk.interactions.mockReset();
   sdk.decisions.mockReset();
+  sdk.countTokens.mockReset();
   sdk.constructed.mockReset();
   sdk.decisions.mockResolvedValue(routingAnswers(0.2));
   sdk.interactions.mockResolvedValue(interaction("int-1", REPLY));
@@ -496,6 +504,58 @@ describe("W3-09: short-answer conceptual quiz (noul + score)", () => {
     expect(await createTutorServer("").gradeShortAnswer({ answer: "x" }, quiz)).toBeNull();
     sdk.decisions.mockRejectedValueOnce(apiError(503));
     expect(await createTutorServer("k").gradeShortAnswer({ answer: "x" }, quiz)).toBeNull();
+  });
+});
+
+describe("countPrefixTokens (FR-P2-HRD-001, DR-W8-001)", () => {
+  const estimate = {
+    tokens: estimateTokens(SYSTEM_PREFIX),
+    source: "estimate",
+    meetsCacheMin: true,
+  };
+
+  it.each([
+    [MIN_PREFIX_TOKENS, true],
+    [MIN_PREFIX_TOKENS - 1, false],
+  ])("keyed: %i tokens from the tutor model → meetsCacheMin %s", async (tokens, meetsCacheMin) => {
+    sdk.countTokens.mockResolvedValue({ totalTokens: tokens });
+    expect(await createTutorServer("k").countPrefixTokens()).toEqual({
+      tokens,
+      source: "gemini",
+      meetsCacheMin,
+    });
+    expect(sdk.countTokens.mock.calls).toEqual([[{ model: TUTOR_MODEL, contents: SYSTEM_PREFIX }]]);
+  });
+
+  it("unkeyed: estimates without building an SDK client", async () => {
+    expect(await createTutorServer("").countPrefixTokens()).toEqual(estimate);
+    expect(sdk.constructed).not.toHaveBeenCalled();
+  });
+
+  // The network shapes are the ones @google/genai 3.9.0 really throws from ai.models.*.
+  it.each([
+    ["HTTP 429", apiError(429)],
+    ["HTTP 503", apiError(503)],
+    ["a refused connection", new TypeError("fetch failed")],
+    ["a connection cut mid-body", new TypeError("terminated")],
+  ])("%s falls back to the estimate", async (_name, error) => {
+    sdk.countTokens.mockRejectedValue(error);
+    expect(await createTutorServer("k").countPrefixTokens()).toEqual(estimate);
+  });
+
+  it.each([undefined, 0, -1, 4096.5, Number.NaN, Number.POSITIVE_INFINITY, "5000"])(
+    "an unusable totalTokens (%s) falls back to the estimate",
+    async (totalTokens) => {
+      sdk.countTokens.mockResolvedValue({ totalTokens });
+      expect(await createTutorServer("k").countPrefixTokens()).toEqual(estimate);
+    },
+  );
+
+  it("a 400 or a programming error is our bug and is thrown", async () => {
+    sdk.countTokens.mockRejectedValueOnce(apiError(400));
+    await expect(createTutorServer("k").countPrefixTokens()).rejects.toThrow("HTTP 400");
+    sdk.countTokens.mockRejectedValueOnce(new TypeError("x is not a function"));
+    await expect(createTutorServer("k").countPrefixTokens()).rejects.toThrow("not a function");
   });
 });
 

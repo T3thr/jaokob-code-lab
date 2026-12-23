@@ -1,0 +1,22 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 5 Track iot
+schemaVersion: "1.0.0"
+id: CARD-HW-NODEMCU-TO-ESP32
+titleEn: NodeMCU V.3 to ESP32-DevKitC V4
+titleTh: แปลงขา NodeMCU V.3 เป็น ESP32
+stageNumber: 5
+trackIds:
+  - iot
+evidenceTier: E3
+visualKind: truth-table
+summaryTh: >-
+  สมุดแล็บ 303203 ใช้ NodeMCU V.3 (ESP8266) แล็บนี้ใช้ ESP32-DevKitC V4 · D1 (GPIO5, SCL) → GPIO 22 · D2 (GPIO4,
+  SDA) → GPIO 21 · D3 (GPIO0) → GPIO 16 สำหรับรีเลย์ หรือ GPIO 18 สำหรับ ENA · D5 (GPIO14) → GPIO 17 · D6
+  (GPIO12) → GPIO 19 · A0 10 บิต 0–1023 → GPIO 34 12 บิต 0–4095 · analogWrite(ENA, 0..1023) → ledcAttach(18,
+  5000, 10) แล้ว ledcWrite(18, 0..1023) · ห้ามคัดลอกเลข GPIO ตรงตัว เพราะ GPIO 0 และ 12 บน ESP32 เป็นขา
+  Strapping · ขา GPIO ของ ESP32 รับได้แค่ 3.3 V
+review:
+  questionTh: >-
+    โค้ดจากสมุดแล็บเขียน (3.3 / 1024) * analogRead(A0) ย้ายมา ESP32 ต้องแก้อะไรบ้าง?
+  answerTh: >-
+    เปลี่ยน A0 เป็น GPIO 34 (ADC1) และเปลี่ยนตัวหารเป็น 4095 เพราะ ADC ของ ESP32 ละเอียด 12 บิต ถ้าลืมแก้ตัวหาร
+    แรงดันที่คำนวณได้จะสูงเกินจริงราว 4 เท่า

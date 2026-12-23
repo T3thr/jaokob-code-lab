@@ -127,7 +127,7 @@ export function BitsAndOhms() {
         </Label>
       </Diagram>
       <p className="text-xs leading-5 text-ink-muted">
-        คำนวณด้วย V_F = 2.0 V ของ LED สีแดงในตัวจำลอง (หลักฐาน E3) LED จริงแต่ละดวงจะต่างจากนี้เล็กน้อย
+        Vꜰ (แรงดันตกคร่อมไปข้างหน้า) ของ LED สีแดงในตัวจำลองคงที่ที่ 2.0 V (หลักฐาน E3) LED จริงแต่ละดวงต่างจากนี้เล็กน้อย
       </p>
     </Shell>
   );

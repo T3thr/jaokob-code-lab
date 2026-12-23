@@ -1,9 +1,11 @@
 /*
- * Stage 3 · ตู้ ATM ครบวงจร: เมนู do-while + ฟังก์ชันย่อย · โค้ดตั้งต้น
+ * Stage 3 · ตู้ ATM ครบวงจร · โค้ดตั้งต้น
+ * เมนู do-while + ฟังก์ชันย่อย
  * Track university-c · executionProfile standard-c
  *
- * โครงเมนูและฟังก์ชัน deposit ให้มาแล้ว แต่ยอดเงินไม่เคยเปลี่ยนเลย
- * เปิด Call Stack Visualizer ดูกล่อง balance ของ main กับของ deposit ว่าอยู่ที่เดียวกันไหม
+ * โครงเมนูและ deposit ให้มาแล้ว แต่ยอดเงินไม่เคยเปลี่ยน
+ * กล่อง balance ของ main กับของ deposit
+ * เป็นกล่องเดียวกันไหม?
  */
 #include <stdio.h>
 
@@ -23,20 +25,25 @@ int main(void) {
 
     do {
         printMenu();
-        scanf("%d", &choice); /* TODO 1: ถ้า scanf อ่านไม่สำเร็จ (EOF) ให้พิมพ์ "\nNo more input\n" แล้วออกจากลูป */
+        /* TODO 1: ถ้า scanf อ่านไม่สำเร็จ ให้พิมพ์
+           "\nNo more input\n" แล้วออกจากลูป */
+        scanf("%d", &choice);
         switch (choice) {
             case 1:
                 printf("Amount: ");
-                if (scanf("%d", &amount) != 1) { /* อ่านจำนวนเงินไม่สำเร็จ: แจ้งแล้วออกจากลูป */
+                /* อ่านจำนวนเงินไม่สำเร็จ: แจ้งแล้วออกจากลูป */
+                if (scanf("%d", &amount) != 1) {
                     printf("\nNo more input\n");
                     choice = 4;
                     break;
                 }
-                deposit(balance, amount); /* กับดัก: ค่าที่ deposit คืนมาหายไปไหน? */
+                /* กับดัก: ค่าที่ deposit คืนมาหายไปไหน? */
+                deposit(balance, amount);
                 break;
             case 2:
-                /* TODO 2: พิมพ์ "Amount: " อ่าน amount พร้อมตรวจค่าที่ scanf คืนแบบเดียวกับ case 1
-                           แล้วเรียก withdraw และเก็บผลลัพธ์ */
+                /* TODO 2: พิมพ์ "Amount: " แล้วอ่าน amount
+                   ตรวจค่าที่ scanf คืนแบบเดียวกับ case 1
+                   แล้วเรียก withdraw และเก็บผลลัพธ์ */
                 break;
             case 3:
                 checkBalance(balance);
@@ -62,7 +69,8 @@ int deposit(int balance, int amount) {
         printf("Deposit must be positive\n");
         return balance;
     }
-    if (amount > MAX_BALANCE - balance) { /* กันยอดเกินเพดาน โดยไม่ต้องบวกก่อน (การบวกอาจล้น int) */
+    /* กันยอดเกินเพดานโดยไม่บวกก่อน เพราะการบวกอาจล้น int */
+    if (amount > MAX_BALANCE - balance) {
         printf("Over the balance limit of %d\n", MAX_BALANCE);
         return balance;
     }
@@ -72,9 +80,13 @@ int deposit(int balance, int amount) {
 }
 
 int withdraw(int balance, int amount) {
-    /* TODO 3: ปฏิเสธจำนวนที่ <= 0 หรือไม่ใช่ทวีคูณของ 100 ("Withdraw must be a positive multiple of 100")
-       TODO 4: ปฏิเสธจำนวนที่เกิน MAX_WITHDRAW ("Over the limit of 20000 per transaction")
-       TODO 5: ปฏิเสธเมื่อเงินไม่พอ ("Insufficient funds") มิฉะนั้นพิมพ์ "Withdrew <amount>" แล้วคืนยอดใหม่ */
+    /* TODO 3: ปฏิเสธจำนวนที่ <= 0 หรือไม่ใช่ทวีคูณของ 100
+       "Withdraw must be a positive multiple of 100" */
+    /* TODO 4: ปฏิเสธจำนวนที่เกิน MAX_WITHDRAW
+       "Over the limit of 20000 per transaction" */
+    /* TODO 5: ปฏิเสธเมื่อเงินไม่พอ
+       "Insufficient funds"
+       ถ้าพอ ให้พิมพ์ "Withdrew <amount>" แล้วคืนยอดใหม่ */
     return balance;
 }
 

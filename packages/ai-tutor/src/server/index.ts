@@ -9,7 +9,13 @@ import {
   LocalDeterministicHintEngine,
   spoilsSolution,
 } from "../offline/deterministic-hint-engine.ts";
-import { buildLayer3, SYSTEM_PREFIX, type TurnRouting } from "../prompts/index.ts";
+import {
+  buildLayer3,
+  estimateTokens,
+  MIN_PREFIX_TOKENS,
+  SYSTEM_PREFIX,
+  type TurnRouting,
+} from "../prompts/index.ts";
 import {
   TUTOR_RESPONSE_SCHEMA,
   type TutorResponse,
@@ -70,7 +76,18 @@ function fallbackReasonOf(error: unknown): FallbackReason | null {
   const status = (error as { status?: unknown } | null)?.status;
   if (status === 429) return "http-429";
   if (status === 503) return "http-503";
+  // ai.models.* passes on fetch's own TypeError; interactions and decisions wrap it by name.
+  if (error instanceof TypeError && /^(?:fetch failed|terminated)$/.test(error.message))
+    return "offline";
   return error instanceof Error && /Connection|Timeout/i.test(error.name) ? "offline" : null;
+}
+
+export interface PrefixTokenCount {
+  tokens: number;
+  /** estimate: no key, an outage or an unusable answer, so estimateTokens() stood in. */
+  source: "gemini" | "estimate";
+  /** The prefix is long enough for implicit caching (MIN_PREFIX_TOKENS). */
+  meetsCacheMin: boolean;
 }
 
 const INTENTS = {
@@ -422,7 +439,30 @@ export function createTutorServer(apiKey: string | undefined = process.env.GEMIN
     }
   }
 
-  return { runTurn, gradeDefense, gradeShortAnswer };
+  /** Size of the cached prompt prefix, counted by the tutor model itself when a key is set. */
+  async function countPrefixTokens(): Promise<PrefixTokenCount> {
+    const count = (tokens: number, source: PrefixTokenCount["source"]): PrefixTokenCount => ({
+      tokens,
+      source,
+      meetsCacheMin: tokens >= MIN_PREFIX_TOKENS,
+    });
+    const estimate = () => count(estimateTokens(SYSTEM_PREFIX), "estimate");
+    if (!ai) return estimate();
+    try {
+      const { totalTokens } = await ai.models.countTokens({
+        model: TUTOR_MODEL,
+        contents: SYSTEM_PREFIX,
+      });
+      return totalTokens !== undefined && Number.isInteger(totalTokens) && totalTokens > 0
+        ? count(totalTokens, "gemini")
+        : estimate();
+    } catch (error) {
+      if (fallbackReasonOf(error)) return estimate();
+      throw error;
+    }
+  }
+
+  return { runTurn, gradeDefense, gradeShortAnswer, countPrefixTokens };
 }
 
 interface ToolResult {

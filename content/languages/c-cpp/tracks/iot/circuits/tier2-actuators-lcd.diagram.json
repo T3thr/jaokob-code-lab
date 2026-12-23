@@ -1,0 +1,202 @@
+{
+  "version": 1,
+  "author": "JaoKob Code Lab",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-devkit-c-v4",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 60,
+      "left": 140,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led1",
+      "top": 120,
+      "left": 140,
+      "attrs": {
+        "color": "red"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 60,
+      "left": 200,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led2",
+      "top": 120,
+      "left": 200,
+      "attrs": {
+        "color": "green"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r3",
+      "top": 60,
+      "left": 260,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led3",
+      "top": 120,
+      "left": 260,
+      "attrs": {
+        "color": "yellow"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r4",
+      "top": 60,
+      "left": 320,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led4",
+      "top": 120,
+      "left": 320,
+      "attrs": {
+        "color": "orange"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r5",
+      "top": 60,
+      "left": 380,
+      "attrs": {
+        "value": "330"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led5",
+      "top": 120,
+      "left": 380,
+      "attrs": {
+        "color": "red"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn1",
+      "top": 220,
+      "left": 140,
+      "attrs": {
+        "color": "green"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot1",
+      "top": 320,
+      "left": 140,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-photoresistor-sensor",
+      "id": "ldr1",
+      "top": 320,
+      "left": 260,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-lcd1602",
+      "id": "lcd1",
+      "top": 320,
+      "left": 460,
+      "attrs": {
+        "pins": "i2c"
+      }
+    },
+    {
+      "type": "cp-opto-relay",
+      "id": "relay1",
+      "top": 480,
+      "left": 140,
+      "attrs": {
+        "flybackDiode": "1N4007",
+        "trigger": "low"
+      }
+    },
+    {
+      "type": "cp-l298n",
+      "id": "l298n1",
+      "top": 480,
+      "left": 320,
+      "attrs": {}
+    },
+    {
+      "type": "cp-dc-motor",
+      "id": "motor1",
+      "top": 480,
+      "left": 520,
+      "attrs": {}
+    }
+  ],
+  "connections": [
+    ["esp:TX", "$serial:rx", "", []],
+    ["esp:RX", "$serial:tx", "", []],
+    ["esp:23", "r1:1", "green", ["v0"]],
+    ["r1:2", "led1:A", "green", ["v0"]],
+    ["esp:GND.1", "led1:C", "black", ["v0"]],
+    ["esp:26", "r2:1", "green", ["v0"]],
+    ["r2:2", "led2:A", "green", ["v0"]],
+    ["esp:GND.1", "led2:C", "black", ["v0"]],
+    ["esp:27", "r3:1", "green", ["v0"]],
+    ["r3:2", "led3:A", "green", ["v0"]],
+    ["esp:GND.1", "led3:C", "black", ["v0"]],
+    ["esp:25", "r4:1", "green", ["v0"]],
+    ["r4:2", "led4:A", "green", ["v0"]],
+    ["esp:GND.1", "led4:C", "black", ["v0"]],
+    ["esp:33", "r5:1", "green", ["v0"]],
+    ["r5:2", "led5:A", "green", ["v0"]],
+    ["esp:GND.1", "led5:C", "black", ["v0"]],
+    ["esp:4", "btn1:1.l", "green", ["v0"]],
+    ["btn1:2.l", "esp:GND.1", "black", ["v0"]],
+    ["esp:3V3", "pot1:VCC", "red", ["v0"]],
+    ["esp:GND.1", "pot1:GND", "black", ["v0"]],
+    ["pot1:SIG", "esp:34", "green", ["v0"]],
+    ["esp:3V3", "ldr1:VCC", "red", ["v0"]],
+    ["esp:GND.1", "ldr1:GND", "black", ["v0"]],
+    ["ldr1:AO", "esp:35", "green", ["v0"]],
+    ["esp:3V3", "lcd1:VCC", "red", ["v0"]],
+    ["esp:GND.1", "lcd1:GND", "black", ["v0"]],
+    ["lcd1:SDA", "esp:21", "green", ["v0"]],
+    ["lcd1:SCL", "esp:22", "green", ["v0"]],
+    ["esp:3V3", "relay1:VCC", "red", ["v0"]],
+    ["esp:GND.1", "relay1:GND", "black", ["v0"]],
+    ["esp:5V", "relay1:JD-VCC", "red", ["v0"]],
+    ["esp:16", "relay1:IN", "green", ["v0"]],
+    ["esp:17", "l298n1:IN1", "green", ["v0"]],
+    ["esp:19", "l298n1:IN2", "green", ["v0"]],
+    ["esp:18", "l298n1:ENA", "green", ["v0"]],
+    ["esp:GND.1", "l298n1:GND", "black", ["v0"]],
+    ["l298n1:OUT1", "motor1:1", "blue", ["v0"]],
+    ["l298n1:OUT2", "motor1:2", "blue", ["v0"]]
+  ],
+  "dependencies": {}
+}

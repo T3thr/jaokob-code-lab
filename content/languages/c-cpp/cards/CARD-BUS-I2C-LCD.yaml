@@ -1,0 +1,21 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 6 Track iot
+schemaVersion: "1.0.0"
+id: CARD-BUS-I2C-LCD
+titleEn: I2C LCD via PCF8574
+titleTh: จอ LCD ผ่าน I²C (PCF8574)
+stageNumber: 6
+trackIds:
+  - iot
+evidenceTier: E3
+visualKind: bit-diagram
+summaryTh: >-
+  SDA = GPIO 21, SCL = GPIO 22, Wire.begin(21, 22); · แอดเดรส 7 บิต 0x27 = 0100111 (PCF8574) หรือ 0x3F
+  (PCF8574A) · บนสายส่งแอดเดรส 7 บิตตามด้วยบิต W = 0 จึงเห็นเป็นไบต์ 0x4E แล้วจอตอบ ACK · endTransmission() คืน
+  0 = มีอุปกรณ์ตอบ · โมดูลที่จ่ายไฟ 5 V มักดึง SDA/SCL ขึ้น 5 V ซึ่งขาของ ESP32 ทนไม่ได้ ให้ใช้จอที่ทำงานที่ 3.3
+  V หรือใส่ตัวแปลงระดับแรงดัน · setCursor(คอลัมน์, แถว) นับจาก 0
+review:
+  questionTh: >-
+    จอไฟติดแต่ไม่มีตัวอักษร และ endTransmission() ที่ 0x27 คืน 2 ควรลองอะไรก่อน?
+  answerTh: >-
+    ค่า 2 แปลว่าไม่มีใครตอบ ACK ที่แอดเดรสนั้น ลองเปลี่ยนเป็น 0x3F แล้วตรวจสาย SDA, SCL และ GND ถ้าตอบ 0
+    แต่ยังไม่เห็นตัวอักษรค่อยปรับความเข้มที่ตัวต้านทานหลังจอ

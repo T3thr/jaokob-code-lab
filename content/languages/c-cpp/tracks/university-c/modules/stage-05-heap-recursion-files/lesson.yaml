@@ -1,0 +1,209 @@
+# Lesson manifest · LessonManifestSchema (code-and-memory) · หลักสูตร SSOT §3.2 Stage 5
+schemaVersion: "1.0.0"
+id: university-c-stage-05-heap-recursion-files
+languageId: c-cpp
+trackId: university-c
+moduleId: stage-05-heap-recursion-files
+stageNumber: 5
+titleTh: "Stage 5: Heap, Recursion และไฟล์"
+titleEn: "Stage 5: Dynamic Memory, Recursion & Files"
+createdAt: "2026-12-22T23:50:16+07:00"
+updatedAt: "2026-12-22T23:50:16+07:00"
+workbenchMode: code-and-memory
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      บอกความต่างระหว่าง Stack กับ Heap ได้ ใช้ malloc คู่กับ free ได้ถูก ตรวจ NULL ก่อนใช้ทุกครั้ง และชี้กรณีฐานของ
+      ฟังก์ชัน Recursion ได้
+    passCriteriaTh: >-
+      ทาย Predict ลำดับการพิมพ์ของฟังก์ชันที่เรียกตัวเองได้ถูกทั้ง 5 บรรทัด และเรียง Parsons วงจรชีวิตของ malloc ได้
+  tier2:
+    objectiveTh: >-
+      เขียนคลังคะแนนที่ขยายกล่องบน Heap ได้เองเมื่อเต็ม ย้ายข้อมูลด้วย memcpy คืนกล่องเก่า แล้วหาผลรวมกับค่าสูงสุดด้วย
+      Recursion
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเชิงกำหนดครบ 6 เคส (E3) โดยไม่มีคำเตือน memory-leak แม้ในเคสที่อินพุตผิดกลางทาง แล้วใช้การ์ด
+      CARD-MEM-SAFE-COPY ทบทวนการคัดลอกแบบตรวจขอบ
+  tier3:
+    objectiveTh: >-
+      อธิบายได้ว่าทำไมขยายทีละสองเท่าจึงเร็วกว่าขยายทีละช่อง ทำไม use after free กับ double free เป็น Undefined Behavior
+      Recursion ใช้ Stack ลึกแค่ไหน และเทียบการจัดการหน่วยความจำของ C กับ Python, Java และ Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      #include <stdio.h>
+
+      void dive(int n) {
+          if (n == 0) {
+              printf("bottom\n");
+              return;
+          }
+          printf("in %d\n", n);
+          dive(n - 1);
+          printf("out %d\n", n);
+      }
+
+      int main(void) {
+          dive(2);
+          return 0;
+      }
+    questionTh: >-
+      ฟังก์ชัน dive เรียกตัวเองก่อนจะพิมพ์คำว่า out ทายว่าหน้าจอแสดงกี่บรรทัด และเรียงลำดับอย่างไร?
+    expectedAnswer: |-
+      in 2
+      in 1
+      bottom
+      out 1
+      out 2
+    explanationTh: >-
+      dive(2) พิมพ์ in 2 แล้วหยุดรอ dive(1) ซึ่งพิมพ์ in 1 แล้วหยุดรอ dive(0) กรณีฐานพิมพ์ bottom แล้วจบทันที จากนั้นเฟรมที่
+      รออยู่กลับมาทำต่อจากบนสุดของกอง จึงได้ out 1 ก่อน out 2 เข้าทีหลังออกก่อนเหมือนกองจาน
+  parsons:
+    promptTh: >-
+      เรียง 6 บรรทัดนี้ให้เป็นวงจรชีวิตของหน่วยความจำบน Heap ที่ถูกต้อง ตั้งแต่ขอจนถึงคืน
+    solutionLines:
+      - "int *data = malloc(4 * sizeof(int));"
+      - "if (data == NULL) {"
+      - "    return 1;"
+      - "}"
+      - "data[0] = 80;"
+      - "free(data);"
+misconceptions:
+  - id: MC-S5-01
+    wrongBeliefTh: >-
+      `free(p)` ทำให้ `p` กลายเป็น `NULL` เอง
+    detectionSignal: >-
+      ใช้ `p` ต่อหลัง `free(p)` หรือ `free(p)` ซ้ำ (use after free, double free)
+    socraticCounterQuestionTh: >-
+      ถ้าเธอคืนกุญแจห้องพักให้โรงแรมแล้ว เลขห้องที่จดไว้ในมือหายไปด้วยไหม? แล้วถ้ายังเดินกลับไปเปิดห้องนั้นล่ะ?
+  - id: MC-S5-02
+    wrongBeliefTh: >-
+      `malloc` สำเร็จเสมอ เพราะคอมพิวเตอร์มีแรมเยอะ
+    detectionSignal: >-
+      ใช้ค่าที่ `malloc` คืนมาโดยไม่ตรวจ `NULL`
+    socraticCounterQuestionTh: >-
+      บอร์ดเล็กที่เหลือหน่วยความจำ 100 ไบต์ เจอคำขอ 4000 ไบต์ `malloc` จะตอบว่าอะไร? แล้วบรรทัดถัดไปของเธอเอาคำตอบนั้นไปทำอะไร?
+  - id: MC-S5-03
+    wrongBeliefTh: >-
+      Recursion ไม่ต้องมีกรณีฐานก็ได้ เดี๋ยวโปรแกรมก็หยุดเอง
+    detectionSignal: >-
+      ฟังก์ชันเรียกตัวเองทุกเส้นทาง จนตัวรันหยุดเพราะ Stack ลึกเกินกำหนด
+    socraticCounterQuestionTh: >-
+      ทุกครั้งที่เรียก จะมีจานใบใหม่วางบนกอง ถ้าไม่มีใครสั่งให้เริ่มหยิบออก กองจานจะสูงได้ถึงไหน?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "list.append() + garbage collection + with open(...)"
+    contrastTh: >-
+      list ของ Python ขยายกล่องข้างในให้เองด้วยหลักการคล้าย growScores และตัวเก็บขยะคืนหน่วยความจำให้ ส่วนไฟล์ใช้ with
+      เพื่อปิดเองเมื่อจบบล็อก Python จำกัดความลึกของ Recursion ไว้ที่ราว 1000 ชั้นแล้วโยน RecursionError
+  - languageId: java
+    idiom: "ArrayList<Integer> + garbage collector + try-with-resources"
+    contrastTh: >-
+      ArrayList ของ Java ขยายอาร์เรย์ข้างในให้เองและไม่มีคำสั่ง free ให้เรียก ตัวเก็บขยะเก็บวัตถุที่ไม่มีใครอ้างถึงให้ภายหลัง
+      Recursion ที่ลึกเกินโยน StackOverflowError ให้จับได้ ต่างจาก C ที่เป็น Undefined Behavior
+  - languageId: rust
+    idiom: "Vec<i32> + ownership + Drop"
+    contrastTh: >-
+      Vec ของ Rust คืนหน่วยความจำเองเมื่อเจ้าของหมดอายุ คอมไพเลอร์ปฏิเสธการใช้ค่าหลังย้ายเจ้าของ จึงเกิด use after free
+      ในโค้ดปกติไม่ได้ และไม่ต้องมีตัวเก็บขยะ
+layers:
+  history:
+    eraLabel: "1960–1979 · จาก LISP ถึง malloc ใน Unix Version 7"
+    mdxSectionId: history-heap
+    sourceRefs:
+      - "McCarthy, J. (1960). Recursive Functions of Symbolic Expressions and Their Computation by Machine, Part I. CACM 3(4)."
+      - "Kernighan, B. W. & Ritchie, D. M. (1988). The C Programming Language, 2nd ed., §4.10, §7.5 and §8.7."
+      - "ISO/IEC 9899:2018 §7.22.3 (Memory management functions) and §7.21.5 (File access functions)."
+  lexicon:
+    - heap
+    - malloc
+    - free
+    - memory-leak
+    - dangling-pointer
+    - recursion
+    - pointer
+    - buffer
+  mentalModel:
+    visualizerKind: call-stack
+    mdxSectionId: mental-model-call-stack
+  guidedLab:
+    starterCodePath: starter.c
+    unlockCardIds:
+      - CARD-MEM-SAFE-COPY
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        กล่องที่เต็มแล้วยืดออกไม่ได้ ต้องหากล่องใหม่ที่ใหญ่กว่า ย้ายของไปให้ครบ แล้วค่อยทิ้งกล่องเก่า ถ้าทิ้งก่อนย้าย ของก็หาย
+        ถ้าย้ายแล้วลืมทิ้ง กล่องเก่าก็กองเต็มห้อง
+      tier2PinpointTh: >-
+        ใน growScores ให้เก็บผลของ malloc ลงตัวแปรใหม่ก่อน อย่าทับ s->data ทันที memcpy รับจำนวนไบต์ จึงต้องคูณ sizeof(int)
+        ส่วน closeScores ต้องเรียก free แล้วตั้ง data เป็น NULL ถ้าเห็นคำเตือน memory-leak แปลว่ายังมีกล่องที่ไม่ได้คืน
+      tier3MinimalSnippetTh: |-
+        int *bigger = malloc(newCapacity * sizeof(int));
+        memcpy(bigger, s->data, s->count * sizeof(int));
+        free(s->data);
+        return data[0] + sumOf(data + 1, n - 1);
+    deterministicChecks:
+      - id: grows-twice-for-five-scores
+        descriptionTh: >-
+          คะแนน 5 ตัวทำให้กล่องขยายสองครั้ง 2 → 4 → 8 ผลรวม 405 สูงสุด 100 เฉลี่ย 81.00 และคืนหน่วยความจำครบ
+        allowedEvidenceTiers:
+          - E3
+        stdin: "80 90 70 65 100 -1\n"
+        expectedStdout: "Scores (-1 to end): \nGrow 2 -> 4\nGrow 4 -> 8\nCount: 5\nSum: 405\nMax: 100\nAverage: 81.00\nFreed: yes\n"
+      - id: one-score-is-the-base-case
+        descriptionTh: >-
+          คะแนนเดียว ไม่ต้องขยาย maxOf ต้องจบที่กรณีฐาน n == 1 ทันที
+        allowedEvidenceTiers:
+          - E3
+        stdin: "42 -1\n"
+        expectedStdout: "Scores (-1 to end): \nCount: 1\nSum: 42\nMax: 42\nAverage: 42.00\nFreed: yes\n"
+      - id: empty-list-still-frees
+        descriptionTh: >-
+          ไม่มีคะแนนเลย ต้องไม่หารด้วยศูนย์ และยังต้องคืนกล่องแรกที่จองไว้
+        allowedEvidenceTiers:
+          - E3
+        stdin: "-1\n"
+        expectedStdout: "Scores (-1 to end): \nNo scores\nFreed: yes\n"
+      - id: out-of-range-scores-are-skipped
+        descriptionTh: >-
+          120 กับ -5 อยู่นอกช่วง 0 ถึง 100 ต้องข้ามโดยไม่นับรวม
+        allowedEvidenceTiers:
+          - E3
+        stdin: "50 120 -5 60 -1\n"
+        expectedStdout: "Scores (-1 to end): \nSkip 120\nSkip -5\nCount: 2\nSum: 110\nMax: 60\nAverage: 55.00\nFreed: yes\n"
+      - id: bad-input-does-not-leak
+        descriptionTh: >-
+          พิมพ์ตัวอักษรกลางทางหลังขยายกล่องไปแล้วหนึ่งครั้ง โปรแกรมต้องแจ้งข้อผิดพลาดและยังคืนหน่วยความจำครบ
+        allowedEvidenceTiers:
+          - E3
+        stdin: "70 80 90 oops\n"
+        expectedStdout: "Scores (-1 to end): \nGrow 2 -> 4\nInput error: expected a number or -1\nFreed: yes\n"
+      - id: stops-at-thirty-two
+        descriptionTh: >-
+          คะแนนตัวที่ 33 เกินเพดาน ต้องหยุดรับที่ 32 ตัว กล่องขยาย 4 ครั้งจนถึง 32 และ Recursion ลึก 33
+          ชั้นรวมกรณีฐานต้องได้ผลรวม 528
+        allowedEvidenceTiers:
+          - E3
+        stdin: "1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 -1\n"
+        expectedStdout: "Scores (-1 to end): \nGrow 2 -> 4\nGrow 4 -> 8\nGrow 8 -> 16\nGrow 16 -> 32\nFull at 32\nCount: 32\nSum: 528\nMax: 32\nAverage: 16.50\nFreed: yes\n"
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่า growScores ทำอะไรทีละขั้น ทำไมต้องเก็บผลของ malloc ไว้ใน bigger ก่อน แทนที่จะเขียน
+      s->data = malloc(...) ทันที และหลัง free(s->data) มีตัวแปรไหนบ้างที่ห้ามใช้ต่อ
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมขยายกล่องทีละ 2 เท่า แทนที่จะเพิ่มทีละ 1 ช่อง? ลองนับว่าต้องย้ายข้อมูลทั้งหมดกี่ช่องกว่าจะเก็บได้ 32 คะแนน
+        ทั้งสองแบบ
+      edgeCaseProbeTh: >-
+        ถ้า malloc ใน growScores คืน NULL ตอนที่มีคะแนนอยู่แล้ว 4 ตัว ข้อมูลเดิมยังอยู่ไหม โปรแกรมยังคืนหน่วยความจำครบไหม
+        และถ้าเรียก closeScores สองครั้งติดกันจะเกิดอะไรขึ้น?
+      memoryTraceProbeTh: >-
+        วาดกองเฟรมของ sumOf(data, 3) ตอนที่ลึกที่สุด มีกี่เฟรม แต่ละเฟรมมี n เท่าไร data ชี้ช่องไหน และค่าที่คืนกลับขึ้นมา
+        ทีละชั้นคืออะไรเมื่อข้อมูลคือ 80, 90, 70
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8

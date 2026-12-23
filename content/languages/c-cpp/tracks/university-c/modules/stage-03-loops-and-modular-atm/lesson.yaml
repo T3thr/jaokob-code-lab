@@ -8,7 +8,7 @@ stageNumber: 3
 titleTh: "Stage 3: ลูป ฟังก์ชันโมดูล และตู้ ATM ครบวงจร"
 titleEn: "Stage 3: Loops, Modular Functions & a Full ATM Simulator"
 createdAt: "2026-12-10T17:48:53+07:00"
-updatedAt: "2026-12-10T22:51:32+07:00"
+updatedAt: "2026-12-22T23:38:25+07:00"
 workbenchMode: code-and-memory
 masteryTiers:
   tier1:
@@ -16,19 +16,19 @@ masteryTiers:
       เลือกใช้ for, while และ do-while ให้เหมาะกับงาน นับจำนวนรอบได้แม่นจนไม่เกิด Off-by-One พิมพ์ตาราง ASCII A ถึง Z
       (65 ถึง 90) สูตรคูณ และลูปรวมค่าจนเจอ Sentinel -1 ได้
     passCriteriaTh: >-
-      ทาย Predict ได้ "6, 5, ABCDE, 4 1" พร้อมเหตุผล รวมถึงไล่รอบของลูป while และบอกได้ว่าทำไมงานนั้นเลือก while
-      แทน for และเรียง Parsons โครงเมนู do-while ของตู้ ATM 7 บรรทัดได้ถูก
+      ทายผลก่อนรันได้ "6, 5, ABCDE, 4 1" พร้อมเหตุผล รวมถึงไล่รอบของลูป while และบอกได้ว่าทำไมงานนั้นเลือก while
+      แทน for และเรียงโครงเมนู do-while ของตู้ ATM 7 บรรทัดได้ครบ
   tier2:
     objectiveTh: >-
       เขียนตู้ ATM แบบวนเมนูด้วย do-while แยกงานเป็นฟังก์ชัน deposit, withdraw, checkBalance และ printMenu พร้อม
       Prototype กันยอดติดลบและยอดเกินเพดาน MAX_BALANCE ตรวจจำนวนเงินที่ผิด และออกจากลูปอย่างปลอดภัยเมื่อ stdin หมด
       ไม่ว่าจะหมดตอนรอเลขเมนูหรือตอนรอจำนวนเงิน
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 8 เคส (E3) ด้วย Diagnostics เป็น 0 แล้วปลดล็อก CARD-C-MODULAR-FUNC
+      ผ่านชุดตรวจเชิงกำหนดครบ 8 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว แล้วปลดล็อก CARD-C-MODULAR-FUNC
   tier3:
     objectiveTh: >-
       อธิบาย Stack Frame, Pass-by-Value และขอบเขตของตัวแปร (Scope) ด้วยภาพ Call Stack อธิบายว่าเมนู do-while คือ
-      State Machine ที่ถูกบล็อกโดย scanf และเทียบการส่งอาร์กิวเมนต์กับ Python, Java, Rust
+      State Machine ที่หยุดรอ (block) ทุกครั้งที่เรียก scanf และเทียบการส่งอาร์กิวเมนต์กับ Python, Java, Rust
     passCriteriaTh: >-
       ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
 primmWarmup:
@@ -99,14 +99,14 @@ misconceptions:
     detectionSignal: >-
       สับสน Pass-by-Value กับ Pass-by-Pointer
     socraticCounterQuestionTh: >-
-      ใน Stack Visualizer เธอเห็นกล่อง `x` ของ `main()` กับกล่อง `x` ของฟังก์ชันอยู่คนละบ้านเลขที่กันไหม?
+      ในแผง 'กองเฟรมของตู้ ATM' เธอเห็นกล่อง `balance` ของ `main()` กับของฟังก์ชันอยู่คนละเฟรมกันไหม?
       การแก้ค่าในสำเนาจะส่งผลถึงต้นฉบับหรือเปล่า?
 crossLanguageLinks:
   - languageId: python
     idiom: "Pass-by-object-reference, for over range(), no do-while"
     contrastTh: >-
       Python ส่งการอ้างถึงวัตถุ (call by sharing) ตัวเลขเป็นวัตถุที่แก้ค่าไม่ได้ การเขียน balance += amount ในฟังก์ชัน
-      จึงสร้างวัตถุใหม่ผูกกับชื่อท้องถิ่น ผลที่เห็นคล้าย pass-by-value แต่ list ที่ถูก append ในฟังก์ชันจะเห็นผลที่ผู้เรียก
+      จึงสร้างวัตถุใหม่ผูกกับชื่อท้องถิ่น ผลที่เห็นคล้าย pass-by-value แต่ list ที่ append ในฟังก์ชันจะเห็นผลที่ผู้เรียกด้วย
       ส่วน for i in range(10) วนตามช่วงครึ่งเปิด 0 ถึง 9 จึงหลบ Off-by-One ได้ง่าย และ Python ไม่มี do-while
       ต้องเขียน while True: ... break แทน
   - languageId: java
@@ -148,7 +148,7 @@ layers:
         การเรียกฟังก์ชันเหมือนการส่งสำเนาเอกสารไปให้อีกแผนกแก้ แผนกนั้นขีดเขียนบนสำเนาได้ตามใจ แต่ต้นฉบับบนโต๊ะเรายังเหมือนเดิม
         จนกว่าเราจะรับสำเนาที่แก้แล้วกลับมาวางแทนต้นฉบับเอง
       tier2PinpointTh: >-
-        ดู case 1 ในโค้ดตั้งต้น: deposit ได้รับสำเนาของ balance (Pass-by-Value) และคืนยอดใหม่กลับมา แต่ค่าที่คืนมาถูกทิ้งไป
+        ดู case 1 ในโค้ดตั้งต้น: deposit ได้รับสำเนาของ balance (Pass-by-Value) และคืนยอดใหม่กลับมา แต่ไม่มีบรรทัดไหนเก็บค่านั้นไว้
         ยอดในตัวแปรของ main จึงไม่เปลี่ยน ลองคิดว่าต้องเก็บค่าที่คืนกลับไว้ที่ตัวแปรไหน แล้วทำแบบเดียวกันกับ withdraw ใน case 2
         ส่วนตอนที่ stdin หมด scanf จะอ่านค่าไม่ได้ ให้ตรวจจำนวนค่าที่ scanf คืนมา ถ้าไม่ครบให้พิมพ์ No more input
         แล้วทำให้เงื่อนไขของ do-while เป็นเท็จเพื่อจบลูป
@@ -167,7 +167,7 @@ layers:
         expectedStdout: "\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Deposited 500\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Withdrew 300\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Balance: 1200 baht\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Goodbye\n"
       - id: reject-overdraft-and-odd-amount
         descriptionTh: >-
-          ถอน 5000 จากยอด 1000 ต้องได้ Insufficient funds และถอน 250 ต้องถูกปฏิเสธเพราะไม่ใช่ทวีคูณของ 100 ยอดคงเดิม 1000
+          ถอน 5000 จากยอด 1000 ต้องได้ Insufficient funds และถอน 250 ต้องไม่ผ่านเพราะไม่ใช่ทวีคูณของ 100 ยอดคงเดิม 1000
         allowedEvidenceTiers:
           - E3
         stdin: "2\n5000\n2\n250\n3\n4\n"
@@ -188,14 +188,14 @@ layers:
         expectedStdout: "\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Deposited 200\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: \nNo more input\n"
       - id: negative-deposit-rejected
         descriptionTh: >-
-          ฝาก -50 ต้องถูกปฏิเสธด้วยข้อความ Deposit must be positive และยอดเงินต้องยังเป็น 1000
+          ฝาก -50 โปรแกรมต้องปฏิเสธด้วยข้อความ Deposit must be positive และยอดเงินต้องยังเป็น 1000
         allowedEvidenceTiers:
           - E3
         stdin: "1\n-50\n3\n4\n"
         expectedStdout: "\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Deposit must be positive\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Balance: 1000 baht\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Goodbye\n"
       - id: over-limit-withdraw-rejected
         descriptionTh: >-
-          ถอน 30000 เกินเพดานต่อครั้ง (20000) ต้องถูกปฏิเสธก่อนตรวจยอดเงิน
+          ถอน 30000 เกินเพดานต่อครั้ง (20000) โปรแกรมต้องปฏิเสธก่อนตรวจยอดเงิน
         allowedEvidenceTiers:
           - E3
         stdin: "2\n30000\n4\n"
@@ -209,7 +209,7 @@ layers:
         expectedStdout: "\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: Deposited 500\n\n[1] Deposit [2] Withdraw [3] Balance [4] Exit\nChoice: Amount: \nNo more input\n"
       - id: deposit-over-balance-limit-rejected
         descriptionTh: >-
-          ฝาก 999001 จากยอด 1000 จะเกินเพดาน MAX_BALANCE (1000000) ต้องถูกปฏิเสธโดยไม่บวกก่อน ส่วน 999000 พอดีเพดานต้องผ่าน ยอดสุดท้าย 1000000
+          ฝาก 999001 จากยอด 1000 จะเกินเพดาน MAX_BALANCE (1000000) โปรแกรมต้องปฏิเสธโดยไม่บวกก่อน ส่วน 999000 พอดีเพดานต้องผ่าน ยอดสุดท้าย 1000000
         allowedEvidenceTiers:
           - E3
         stdin: "1\n999001\n1\n999000\n3\n4\n"

@@ -37,8 +37,14 @@ export function MentalModelExplorer({ kind }: { kind: VisualizerKind }) {
 /** The Studio's explorable, handed down to wherever the lesson body places <MentalModelSlot />. */
 export const MentalModelContext = createContext<ReactNode>(null);
 
-/** Renders the explorable under the authored mental-model heading, outside the prose styles. */
+/** Renders the explorable where the lesson places it, else under its mental-model heading, outside the prose styles. */
 export function MentalModelSlot() {
   const explorer = useContext(MentalModelContext);
-  return explorer && <div className="not-prose my-6">{explorer}</div>;
+  return (
+    explorer && (
+      <div data-slot="mental-model" className="not-prose my-6">
+        {explorer}
+      </div>
+    )
+  );
 }

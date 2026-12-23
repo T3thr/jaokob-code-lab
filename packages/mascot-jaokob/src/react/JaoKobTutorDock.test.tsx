@@ -438,6 +438,46 @@ describe("Batch 1.7: defaultOpen for the desktop right pane", () => {
   });
 });
 
+describe("DR-W7-001: circuit-alert opens the desktop pane by itself", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("opens on the transition without taking focus, and stays closed once dismissed", () => {
+    viewport(false);
+    const { editor, panel, render } = mount();
+    editor.focus();
+    render({ mascotState: "circuit-alert" });
+    expect(panel().hidden).toBe(false);
+    expect(document.activeElement).toBe(editor);
+    press({ key: "Escape" });
+    expect(panel().hidden).toBe(true);
+    expect(document.activeElement).toBe(editor);
+    render({ mascotState: "circuit-alert", alertPins: [6] });
+    expect(panel().hidden).toBe(true);
+    render({ mascotState: "idle" });
+    render({ mascotState: "circuit-alert" });
+    expect(panel().hidden).toBe(false);
+  });
+
+  it("closing an auto-opened pane leaves focus where the learner has moved since", () => {
+    viewport(false);
+    const { editor, host, render } = mount();
+    const run = document.createElement("button");
+    host.before(run);
+    run.focus();
+    render({ mascotState: "circuit-alert" });
+    editor.focus();
+    press({ key: "Escape" });
+    expect(document.activeElement).toBe(editor);
+  });
+
+  it("never covers the tablet layout with a drawer the learner did not ask for", () => {
+    viewport(true);
+    const { panel, render } = mount();
+    render({ mascotState: "circuit-alert" });
+    expect(panel().hidden).toBe(true);
+  });
+});
+
 describe("Batch 1.7.5: conversational thread (messages)", () => {
   const turns: TutorChatMessage[] = [
     { id: "l1", role: "learner", text: "ทำไม LED ไม่ติด" },

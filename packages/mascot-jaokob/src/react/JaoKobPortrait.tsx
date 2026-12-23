@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { type Facing, type MascotState, resolveSprite } from "../state-machine.ts";
-import { LOTUS_URL, SPRITE_URL } from "./assets.ts";
+import { LOTUS_URL, SPRITE_VARIANTS } from "./assets.ts";
 
 export interface JaoKobPortraitProps {
   /** The pose follows the mascot state (STATE_POSE). */
@@ -9,6 +9,8 @@ export interface JaoKobPortraitProps {
   facing?: Facing;
   /** Intrinsic width and height in px; a class may resize it. */
   size: number;
+  /** The width(s) a class really draws, as an img sizes list; the default is `size`. */
+  sizes?: string;
   /** Empty by default: next to text that already names เจ้ากบ the picture is decorative. */
   alt?: string;
   className?: string;
@@ -22,13 +24,18 @@ export function JaoKobPortrait({
   state = "idle",
   facing = "left",
   size,
+  sizes = `${size}px`,
   alt = "",
   className,
 }: JaoKobPortraitProps) {
   const sprite = resolveSprite(state, facing);
+  const url = SPRITE_VARIANTS[sprite.file];
   return (
     <img
-      src={SPRITE_URL[sprite.file]}
+      // src is the 2x render for browsers without srcSet; the rest pick from srcSet by pixel density.
+      src={url[size <= 128 ? 256 : size <= 256 ? 512 : 1024]}
+      srcSet={`${url[256]} 256w, ${url[512]} 512w, ${url[1024]} 1024w`}
+      sizes={sizes}
       alt={alt}
       width={size}
       height={size}

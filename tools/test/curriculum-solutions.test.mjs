@@ -9,6 +9,8 @@ import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import {
   BENCH_TIER1,
+  BENCH_TIER2,
+  BENCH_TIER2_ANALOG,
   createEsp32Hal,
   exportBenchDiagram,
   simulateBench,
@@ -34,7 +36,8 @@ const STATUS_LED = {
   ohms: 220,
   color: "yellow",
 };
-const CIRCUITS = {
+const TIER2_CIRCUIT = "tier2-actuators-lcd.diagram.json";
+const TIER1_CIRCUITS = {
   "tier1-led-btn.diagram.json": [BENCH_TIER1.leds[0], STATUS_LED],
   "tier1-4led-shift.diagram.json": BENCH_TIER1.leds.slice(1),
 };
@@ -97,12 +100,25 @@ function expectedOf(profile, check) {
       };
 }
 
+/** The bench a lesson runs on, as the Studio builds it: its tier plus the run's hardware events and ADC levels. */
+const benchOptions = (lesson, check, result) => ({
+  tier: lesson.lab.benchTier,
+  hardwareEvents: result.hardwareEvents ?? [],
+  analogLevels: benchScenario(check.id).analogLevels,
+});
+
 /** Replays a run's pin commands one at a time on the bench: peak mA per GPIO and every alert seen. */
-function benchTrace(pinCommands) {
+function benchTrace(pinCommands, { hardwareEvents, ...options }) {
   const peakMa = {};
   const alerts = new Set();
   for (let i = 1; i <= pinCommands.length; i++) {
-    const state = simulateBench(pinCommands.slice(0, i));
+    // Only the events up to this command, so an early frame never shows a later PWM duty.
+    const { step } = pinCommands[i - 1];
+    const state = simulateBench(pinCommands.slice(0, i), {
+      ...options,
+      hardwareEvents:
+        i === pinCommands.length ? hardwareEvents : hardwareEvents.filter((e) => e.step <= step),
+    });
     for (const pin of state.snapshot.pins) {
       if (pin.currentMa) peakMa[pin.gpio] = Math.max(peakMa[pin.gpio] ?? 0, pin.currentMa);
     }
@@ -112,16 +128,22 @@ function benchTrace(pinCommands) {
 }
 
 describe("curriculum solutions on @cp/code-runner (E3)", () => {
-  it("discovers 8 dual-track lessons: 4 university-c (standard-c) and 4 iot (arduino-esp32)", () => {
+  it("discovers 14 dual-track lessons: 7 university-c (standard-c) and 7 iot (arduino-esp32)", () => {
     expect(lessons.map((lesson) => lesson.name)).toEqual([
       "university-c/stage-00-binary-ascii-stdio",
       "university-c/stage-01-types-memory-buffer",
       "university-c/stage-02-operators-branching",
       "university-c/stage-03-loops-and-modular-atm",
+      "university-c/stage-04-arrays-strings-pointers",
+      "university-c/stage-05-heap-recursion-files",
+      "university-c/stage-06-linked-list-stack-queue",
       "iot/stage-00-silicon-and-binary",
       "iot/stage-01-types-and-memory",
       "iot/stage-02-operators-and-bitwise",
       "iot/stage-03-control-flow-and-millis",
+      "iot/stage-04-struct-tables-callbacks",
+      "iot/stage-05-isr-relay-motor",
+      "iot/stage-06-adc1-pwm-lcd-serial",
     ]);
   });
 
@@ -195,7 +217,7 @@ describe("PRIMM warm-ups run on @cp/code-runner (E3)", () => {
 
 describe("IoT solution pin traces on the @cp/circuit-sim Virtual Bench", () => {
   it.each(iotLessons.map((lesson) => [lesson.name, lesson]))(
-    "%s: every driven Bench Tier 1 LED draws its syllabus current, with no danger alert",
+    "%s: every driven LED draws its syllabus current, with no danger alert",
     (_, lesson) => {
       const benchLeds = BENCH_TIER1.leds.filter((led) =>
         lesson.lab.requiredPins.includes(led.gpio),
@@ -203,8 +225,10 @@ describe("IoT solution pin traces on the @cp/circuit-sim Virtual Bench", () => {
       // GPIO 2 is a strapping pin: driving it is a documented caution (lesson §8), never a danger.
       const expectedAlerts = lesson.lab.requiredPins.includes(2) ? ["caution:strapping-pin:2"] : [];
       for (const check of lesson.lab.deterministicChecks) {
+        const result = execute(lesson.solution, lesson.profile, check);
         const { peakMa, alerts } = benchTrace(
-          execute(lesson.solution, lesson.profile, check).pinCommands,
+          result.pinCommands,
+          benchOptions(lesson, check, result),
         );
         expect(alerts, check.id).toEqual(expectedAlerts);
         for (const led of benchLeds) {
@@ -215,23 +239,121 @@ describe("IoT solution pin traces on the @cp/circuit-sim Virtual Bench", () => {
   );
 });
 
-describe("Bench Tier 1 circuits/*.diagram.json", () => {
-  const circuitsDir = join(LANG_DIR, "tracks/iot/circuits");
+describe("Bench Tier 2 actuators, sensors and LCD as the solutions leave them", () => {
+  const lessonAt = (name) => iotLessons.find((lesson) => lesson.name === name);
+  const tier2After = (lesson, check) => {
+    const result = execute(lesson.solution, lesson.profile, check);
+    return simulateBench(result.pinCommands, benchOptions(lesson, check, result)).tier2;
+  };
+  const checkOf = (lesson, prefix) =>
+    lesson.lab.deterministicChecks.find((check) => check.id.startsWith(prefix));
 
-  it("ships exactly the two Bench Tier 1 diagrams the IoT lessons reference", () => {
-    expect(readdirSync(circuitsDir).sort()).toEqual(Object.keys(CIRCUITS).sort());
-    const referenced = new Set(
-      iotLessons.map((lesson) => lesson.lab.diagramPath.split("/").at(-1)),
-    );
-    expect([...referenced].sort()).toEqual(Object.keys(CIRCUITS).sort());
+  it("only iot Stage 5 and Stage 6 run on Bench Tier 2", () => {
+    expect(iotLessons.filter((l) => l.lab.benchTier === 2).map((l) => l.name)).toEqual([
+      "iot/stage-05-isr-relay-motor",
+      "iot/stage-06-adc1-pwm-lcd-serial",
+    ]);
   });
 
-  it.each(Object.entries(CIRCUITS))(
+  it.each([
+    ["runs-clockwise", true, "cw", 50],
+    ["pauses-before-reversing", true, "ccw", 75],
+    ["cycle-repeats", true, "cw", 50],
+    ["button-stops-everything", false, "coast", 0],
+    ["short-glitch-is-ignored", true, "cw", 50],
+    ["stop-button-held-at-boot", false, "coast", 0],
+  ])("Stage 5 %s: relay energized %s, motor %s at %i%%", (prefix, energized, direction, speed) => {
+    const lesson = lessonAt("iot/stage-05-isr-relay-motor");
+    const { relay, motor, interrupts } = tier2After(lesson, checkOf(lesson, prefix));
+    expect(relay).toEqual({ gpio: BENCH_TIER2.relay.gpio, energized });
+    expect(motor).toEqual({ direction, speedPercent: speed });
+    expect(interrupts).toEqual([{ gpio: 4, handler: "onPress", mode: "FALLING" }]);
+  });
+
+  it("Stage 5: a second BTN1 press restarts the cycle the first one stopped", () => {
+    const { solution, profile } = lessonAt("iot/stage-05-isr-relay-motor");
+    const tap = (atMs) => [
+      { atMs, pin: 4, level: "LOW" },
+      { atMs: atMs + 200, pin: 4, level: "HIGH" },
+    ];
+    const result = runCpp({
+      executionProfile: profile,
+      sourceCode: solution,
+      hardwareInputs: {
+        maxLoopIterations: 250,
+        loopTickMs: 10,
+        pinEvents: [...tap(1000), ...tap(2000)],
+      },
+    });
+    expect(result.diagnostics).toEqual([]);
+    expect(serialLines(result.stdout)).toEqual([
+      "t=0 START relay=ON",
+      "t=0 CW",
+      "t=1020 BUTTON STOP relay=OFF",
+      "t=2020 START relay=ON",
+      "t=2020 CW",
+    ]);
+  });
+
+  it.each([
+    ["mid-scale", "Light  50%", "Fan    50%", 50],
+    ["bright-room-fan-off", "Light  91%", "Fan     0%", 0],
+    ["dark-room-full-speed", "Light  10%", "Fan   100%", 100],
+    ["every-500-ms", "Light  50%", "Fan    25%", 25],
+  ])("Stage 6 %s: the LCD and the fan follow POT-1 and the LDR", (prefix, top, bottom, speed) => {
+    const lesson = lessonAt("iot/stage-06-adc1-pwm-lcd-serial");
+    const { lcds, motor, i2cAcks } = tier2After(lesson, checkOf(lesson, prefix));
+    expect(lcds).toEqual([
+      {
+        address: 0x27,
+        columns: 16,
+        rows: 2,
+        backlight: true,
+        lines: [top.padEnd(16), bottom.padEnd(16)],
+      },
+    ]);
+    expect(i2cAcks).toEqual([0x27]);
+    expect(motor.speedPercent).toBe(speed);
+    expect(motor.direction).toBe(speed === 0 ? "coast" : "cw");
+  });
+});
+
+describe("tracks/iot/circuits/*.diagram.json", () => {
+  const circuitsDir = join(LANG_DIR, "tracks/iot/circuits");
+  const readDiagram = (file) =>
+    CircuitDiagramSchema.parse(JSON.parse(readFileSync(join(circuitsDir, file), "utf8")));
+
+  it("ships exactly the diagrams the IoT lessons reference, each on its own bench tier", () => {
+    const files = [...Object.keys(TIER1_CIRCUITS), TIER2_CIRCUIT].sort();
+    expect(readdirSync(circuitsDir).sort()).toEqual(files);
+    const fileOf = (lesson) => lesson.lab.diagramPath.split("/").at(-1);
+    expect([...new Set(iotLessons.map(fileOf))].sort()).toEqual(files);
+    for (const lesson of iotLessons) {
+      expect(fileOf(lesson) === TIER2_CIRCUIT, lesson.name).toBe(lesson.lab.benchTier === 2);
+    }
+  });
+
+  it(`${TIER2_CIRCUIT}: matches the Tier 2 exporter, wires every Tier 2 pin and raises 0 safety alerts`, () => {
+    const diagram = readDiagram(TIER2_CIRCUIT);
+    expect(diagram).toEqual(exportBenchDiagram({ tier: 2 }));
+    const wired = new Set(diagram.connections.flat());
+    for (const gpio of [4, 16, 17, 18, 19, 21, 22, 34, 35]) {
+      expect(wired.has(`esp:${gpio}`), `GPIO ${gpio}`).toBe(true);
+    }
+    expect(diagram.parts.find((part) => part.type === "cp-opto-relay")?.attrs).toMatchObject({
+      flybackDiode: "1N4007",
+      trigger: "low",
+    });
+    for (const buttonPressed of [false, true]) {
+      const options = { tier: 2, analogLevels: BENCH_TIER2_ANALOG, diagram, buttonPressed };
+      expect(simulateBench([], options).alerts).toEqual([]);
+    }
+  });
+
+  it.each(Object.entries(TIER1_CIRCUITS))(
     "%s: matches the 1-click exporter, draws 5.91 / 3.94 mA and raises 0 safety alerts",
     (file, leds) => {
-      const diagram = CircuitDiagramSchema.parse(
-        JSON.parse(readFileSync(join(circuitsDir, file), "utf8")),
-      );
+      const diagram = readDiagram(file);
       // Same data the simulator's own exporter produces for this subset of the bench (BTN1 on GPIO 4 included).
       expect(diagram).toEqual(exportBenchDiagram({ leds }));
 

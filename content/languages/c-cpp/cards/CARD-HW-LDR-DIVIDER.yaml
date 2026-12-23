@@ -1,0 +1,20 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 6 Track iot
+schemaVersion: "1.0.0"
+id: CARD-HW-LDR-DIVIDER
+titleEn: LDR Voltage Divider
+titleTh: วงจรแบ่งแรงดันของ LDR
+stageNumber: 6
+trackIds:
+  - iot
+evidenceTier: E3
+visualKind: waveform
+summaryTh: >-
+  3V3 → 10 kΩ → จุด AO → LDR → GND · V_AO = 3.3 × R_LDR ÷ (10 kΩ + R_LDR) · สว่าง R_LDR 1 kΩ → 0.30 V → raw ≈
+  372 · กลาง 10 kΩ → 1.65 V → raw ≈ 2048 · มืด 100 kΩ → 3.00 V → raw ≈ 3723 · วงจรนี้ยิ่งสว่างค่ายิ่งต่ำ
+  ถ้าสลับตำแหน่ง LDR กับ 10 kΩ ทิศจะกลับกัน · ค่า R_LDR ข้างบนเป็นตัวอย่างสำหรับคำนวณ ของจริงต่างกันไปตามรุ่น
+review:
+  questionTh: >-
+    ทำไมต่อ LDR ตัวเดียวระหว่าง 3V3 กับ GPIO 34 แล้วอ่านความสว่างไม่ได้?
+  answerTh: >-
+    ขา ADC แทบไม่ดึงกระแส จึงไม่มีแรงดันตกคร่อม LDR ขาอ่านได้ใกล้ 3.3 V ตลอดไม่ว่าจะสว่างแค่ไหน
+    ต้องมีตัวต้านทานอีกตัวลงกราวด์ให้เกิดการแบ่งแรงดัน

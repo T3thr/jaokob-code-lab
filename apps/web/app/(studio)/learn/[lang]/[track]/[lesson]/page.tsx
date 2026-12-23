@@ -1,13 +1,23 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { Metadata } from "next";
 import type { ComponentProps } from "react";
 import { notFound } from "next/navigation";
 import { contentAnchor } from "@/components/ContentAnchor";
 import { MentalModelSlot } from "@/components/studio/explorables";
+import { DeepDive, TrapCard } from "@/components/studio/LessonBlocks";
 import { Studio } from "@/components/studio/Studio";
 import { toClientLesson } from "@/components/studio/types";
 import { WarmupSlot } from "@/components/studio/Warmup";
-import { CurriculumError, lessonParams, loadCards, loadLesson, loadTrack } from "@/lib/curriculum";
+import {
+  CurriculumError,
+  LANGUAGES_ROOT,
+  lessonParams,
+  loadCards,
+  loadLesson,
+  loadTrack,
+} from "@/lib/curriculum";
 import { lessonBodies } from "@/lib/source";
 
 interface Props {
@@ -35,6 +45,9 @@ export default async function LessonPage({ params }: Props) {
   const warmupInBody = toc.some((item) => item.url === "#primm-predict");
   const mentalModelId = lesson.layers.mentalModel.mdxSectionId;
   const mentalModelInBody = toc.some((item) => item.url === `#${mentalModelId}`);
+  // A lesson may place <MentalModelSlot /> itself, after its own intro; the rest get it under the heading.
+  const mdx = readFileSync(join(LANGUAGES_ROOT, bundle.mdxPath), "utf8");
+  const slotUnderHeading = !mdx.includes("<MentalModelSlot");
   const H2 = defaultMdxComponents.h2;
   const tracks = language.trackIds.map((id) => {
     const other = loadTrack(language.id, id).track;
@@ -65,11 +78,14 @@ export default async function LessonPage({ params }: Props) {
       <Body
         components={{
           ...defaultMdxComponents,
+          DeepDive,
+          TrapCard,
+          MentalModelSlot,
           h1: () => null,
           h2: (props: ComponentProps<"h2">) => (
             <>
               <H2 {...props} />
-              {props.id === mentalModelId && <MentalModelSlot />}
+              {slotUnderHeading && props.id === mentalModelId && <MentalModelSlot />}
               {props.id === "primm-predict" && <WarmupSlot />}
             </>
           ),

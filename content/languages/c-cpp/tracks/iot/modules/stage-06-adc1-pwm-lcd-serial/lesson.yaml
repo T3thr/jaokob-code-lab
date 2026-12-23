@@ -1,0 +1,218 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · หลักสูตร SSOT §3.2 Stage 6 (iot) + NU 303203 Lab 6-3, Lab 7
+schemaVersion: "1.0.0"
+id: iot-stage-06-adc1-pwm-lcd-serial
+languageId: c-cpp
+trackId: iot
+moduleId: stage-06-adc1-pwm-lcd-serial
+stageNumber: 6
+titleTh: "Stage 6: ADC, PWM, จอ LCD และบอร์ดจริง"
+titleEn: "Stage 6: ADC1, PWM, I2C LCD & Web Serial"
+createdAt: "2026-12-22T23:50:17+07:00"
+updatedAt: "2026-12-23T06:52:15+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      แปลงค่าดิบ 0 ถึง 4095 เป็นโวลต์และเปอร์เซ็นต์ได้ อธิบายวงจรแบ่งแรงดันของ POT-1 กับ LDR ได้ และรู้ว่าทำไมต้องใช้ขา ADC1
+    passCriteriaTh: >-
+      ทาย Predict เรื่องการตัดเศษได้ถูกทั้งสามบรรทัด เรียง Parsons การเปิดจอได้ และเติมสูตรจนค่า V ใน Serial ตรงกับแถบเลื่อน
+  tier2:
+    objectiveTh: >-
+      เขียนพัดลมที่ปรับความเร็วด้วย POT-1 พร้อมมิเตอร์แสงบนจอ LCD โดยอัปเดตทุก 500 ms แบบไม่บล็อก และตัวเลขเก่าไม่ค้างบนจอ
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเชิงกำหนดครบ 4 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว
+      แล้วปลดล็อกการ์ด 4 ใบของด่านนี้
+  tier3:
+    objectiveTh: >-
+      อธิบายได้ว่าทำไม ADC2 ชนกับ Wi-Fi ทำไมจอที่ดึงบัสขึ้น 5 V จึงเป็นอันตราย และแยกได้ว่าผลไหนเป็น E3 ผลไหนเป็น E1
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      void setup() {
+        Serial.begin(115200);
+        int raw = 1024;               // สมมติว่า analogRead(34) ได้ค่านี้
+        int a = raw * 3.3 / 4095;
+        float b = raw * 3.3 / 4095;
+        Serial.println(a);
+        Serial.println(b);
+        Serial.println(map(raw, 0, 4095, 0, 255));
+      }
+
+      void loop() {}
+    questionTh: >-
+      สูตรเดียวกันแต่เก็บคนละชนิด ทายว่า a กับ b พิมพ์ออกมาเป็นอะไร และ map แปลง 1024 เป็นเท่าไรในช่วง 0 ถึง 255?
+    expectedAnswer: |-
+      0
+      0.83
+      63
+    explanationTh: >-
+      1024 × 3.3 ÷ 4095 ≈ 0.825 ตัวแปร int เก็บเศษไม่ได้จึงเหลือ 0 ส่วน float เก็บได้และ Serial.println แสดง 2 ตำแหน่งเป็น 0.83
+      ส่วน map คำนวณด้วยจำนวนเต็มล้วน 1024 × 255 ÷ 4095 = 63.8 ตัดเศษทิ้งเหลือ 63
+  parsons:
+    promptTh: >-
+      เรียง 5 บรรทัดนี้ให้จอขึ้นคำว่า Fan ที่แถวล่าง ตามลำดับ เปิดบัส เตรียมจอ เปิดไฟหลังจอ เลื่อนเคอร์เซอร์ แล้วพิมพ์
+    solutionLines:
+      - "Wire.begin(21, 22);"
+      - "lcd.init();"
+      - "lcd.backlight();"
+      - "lcd.setCursor(0, 1);"
+      - 'lcd.print("Fan");'
+misconceptions:
+  - id: MC-S6-04
+    wrongBeliefTh: >-
+      `analogRead` ใช้ขาไหนก็ได้ที่เขียนว่า ADC
+    detectionSignal: >-
+      ต่อเซนเซอร์เข้าขา ADC2 เช่น GPIO 25 ถึง 27 แล้วอ่านไม่ได้หลังเรียก `WiFi.begin()`
+    socraticCounterQuestionTh: >-
+      วงจรวิทยุ Wi-Fi ในชิปยืม ADC ชุดไหนไปใช้? แล้วถ้าทั้งสองฝ่ายอยากใช้พร้อมกันใครได้ก่อน?
+  - id: MC-S6-05
+    wrongBeliefTh: >-
+      จอ LCD ใช้ไฟ 5 V จึงต่อ SDA กับ SCL ตรงเข้า ESP32 ได้เลยเหมือนบน Arduino Uno
+    detectionSignal: >-
+      โมดูลจอมี pull-up ขึ้นราง 5 V บน GPIO 21 หรือ 22 → Hardware Safety Override (`circuit-alert` `i2c-five-volt-pullup`)
+    socraticCounterQuestionTh: >-
+      หยุดก่อน! ตัวต้านทาน pull-up บนโมดูลจะดึงสายขึ้น 5 V แต่ขา `GPIO 21` กับ `22` รับได้แค่ 3.3 V
+      ใช้จอที่ทำงานที่ 3.3 V หรือใส่ตัวแปลงระดับแรงดันก่อนจ่ายไฟ
+    hardwareSafetyOverride: true
+  - id: MC-S6-06
+    wrongBeliefTh: >-
+      LDR ยิ่งสว่าง ค่าที่อ่านได้ต้องยิ่งมาก
+    detectionSignal: >-
+      ใช้ `map(raw, 0, 4095, 0, 100)` กับ LDR ที่ต่อฝั่งกราวด์ แล้วเปอร์เซ็นต์แสงกลับด้าน
+    socraticCounterQuestionTh: >-
+      แสงมากขึ้น ความต้านทานของ LDR ขึ้นหรือลง? แล้วถ้าตัวที่อยู่ฝั่งกราวด์มีความต้านทานลดลง แรงดันตรงกลางจะขยับไปทางไหน?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "MicroPython: ADC(Pin(34)).read_u16() + PWM.duty_u16()"
+    contrastTh: >-
+      MicroPython คืนค่า ADC แบบ 16 บิต 0 ถึง 65535 ไม่ว่าชิปจริงจะละเอียดกี่บิต โค้ดจึงย้ายบอร์ดง่าย แต่ตัวหารเปลี่ยนไป
+      ถ้าก๊อปปี้ 4095 มาใช้ตรง ๆ แรงดันจะผิดราว 16 เท่า
+  - languageId: java
+    idiom: "Pi4J / jSerialComm on a host computer"
+    contrastTh: >-
+      Java บนคอมพิวเตอร์ไม่มี ADC ให้อ่านเอง มักรับค่าจากบอร์ดผ่านพอร์ตอนุกรม แล้วแยกข้อความอย่าง pot=2048 ออกเป็นตัวเลข
+      รูปแบบข้อความที่บอร์ดพิมพ์จึงเป็นสัญญาระหว่างสองโปรแกรม
+  - languageId: rust
+    idiom: "embedded-hal traits: I2c, SetDutyCycle"
+    contrastTh: >-
+      ไดรเวอร์จอใน Rust เขียนกับ trait กลางของ embedded-hal จึงใช้ข้ามชิปได้ และคอมไพเลอร์ไม่ยอมให้สองส่วนของโปรแกรมยึดบัส
+      I²C พร้อมกันโดยไม่มีตัวแบ่งบัส
+layers:
+  history:
+    eraLabel: "1873–2021 · จากซีลีเนียมไวแสงถึง Web Serial"
+    mdxSectionId: history-adc
+    sourceRefs:
+      - "Smith, W. (1873). Effect of Light on Selenium During the Passage of an Electric Current. Nature 7, 303."
+      - "NXP Semiconductors. UM10204 I2C-bus specification and user manual."
+      - "Espressif Systems. ESP32 Series Datasheet and ESP-IDF Programming Guide: ADC (ADC2 is shared with Wi-Fi) and LEDC."
+      - "NU 303203 Computer Programming Lab Manual, Lab 6-3 pp. 66-67 and Lab 7 pp. 69-76."
+  lexicon:
+    - adc
+    - voltage-divider
+    - ldr
+    - pwm
+    - duty-cycle
+    - i2c
+    - pull-up
+    - resistor
+    - non-blocking
+  mentalModel:
+    visualizerKind: bits-and-ohms
+    mdxSectionId: mental-model-bits-ohms
+  guidedLab:
+    starterCodePath: starter.ino
+    unlockCardIds:
+      - CARD-BUS-ADC1-GPIO34
+      - CARD-HW-LDR-DIVIDER
+      - CARD-BUS-I2C-LCD
+      - CARD-BUS-PWM-LEDC
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        การแปลงหน่วยเหมือนเทียบไม้บรรทัดสองอันที่ยาวเท่ากันแต่ขีดไม่เท่ากัน อันหนึ่งมี 4095 ขีด อีกอันมี 255 ขีด ชี้จุดเดียวกัน
+        แล้วอ่านคนละเลข ส่วนไม้บรรทัดของแสงวางกลับหัว เลขน้อยแปลว่าสว่างมาก
+      tier2PinpointTh: >-
+        ดูการแปลงหน่วยใน loop ค่าดิบสูงสุดต้องตรงกับปลายบนของแต่ละหน่วยพอดี มีแค่แสงที่ต้องกลับทิศ เพราะค่าดิบน้อยแปลว่าสว่าง
+        ส่วนแรงดันต้องเก็บทศนิยมไว้ด้วย ถ้าตัวเลขใน Serial ถูกแล้วแต่พัดลมยังไม่หมุน ให้กลับไปดูใน setup
+        ว่าเลือกทิศมอเตอร์ไว้หรือยัง เพราะ PWM จะมีผลก็หลังจากเลือกทิศแล้ว
+      tier3MinimalSnippetTh: |-
+        float volts = potRaw * 3.3 / ADC_MAX;
+        int duty = map(potRaw, 0, ADC_MAX, 0, 255);
+        int lightPercent = map(ldrRaw, 0, ADC_MAX, 100, 0);
+        ledcWrite(ENA_PIN, duty);
+    benchTier: 2
+    diagramPath: ../../circuits/tier2-actuators-lcd.diagram.json
+    requiredPins:
+      - 34
+      - 35
+      - 17
+      - 18
+      - 19
+      - 21
+      - 22
+    deterministicChecks:
+      - id: mid-scale-loops-1-adc34-2048-adc35-2048
+        descriptionTh: >-
+          หมุน POT-1 ไว้กลางทาง ต้องได้ 1.65 V duty 127 และแสง 50%
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "LCD 0x27 OK"
+          - "pot=2048 V=1.65 duty=127 ldr=2048 light=50%"
+        expectedPinStates:
+          "17": HIGH
+          "19": LOW
+      - id: bright-room-fan-off-loops-1-adc34-0-adc35-372
+        descriptionTh: >-
+          ห้องสว่าง LDR อ่านได้ 372 ต้องรายงานแสง 91% และ POT-1 ต่ำสุดให้ duty 0
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "LCD 0x27 OK"
+          - "pot=0 V=0.00 duty=0 ldr=372 light=91%"
+        expectedPinStates:
+          "17": HIGH
+          "19": LOW
+      - id: dark-room-full-speed-loops-1-adc34-4095-adc35-3723
+        descriptionTh: >-
+          ห้องมืด LDR อ่านได้ 3723 ต้องรายงานแสง 10% และ POT-1 สูงสุดให้ duty 255 พอดี
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "LCD 0x27 OK"
+          - "pot=4095 V=3.30 duty=255 ldr=3723 light=10%"
+        expectedPinStates:
+          "17": HIGH
+          "19": LOW
+      - id: every-500-ms-tick-10-loops-120-adc34-1024-adc35-2048
+        descriptionTh: >-
+          รัน 1.2 วินาทีต้องรายงาน 3 ครั้งที่ 0, 500 และ 1000 ms ไม่ใช่ทุกรอบของ loop()
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "LCD 0x27 OK"
+          - "pot=1024 V=0.83 duty=63 ldr=2048 light=50%"
+          - "pot=1024 V=0.83 duty=63 ldr=2048 light=50%"
+          - "pot=1024 V=0.83 duty=63 ldr=2048 light=50%"
+        expectedPinStates:
+          "17": HIGH
+          "19": LOW
+  professorDefense:
+    challengePromptTh: >-
+      เล่าให้เจ้ากบฟังตั้งแต่นิ้วหมุน POT-1 จนพัดลมหมุนเร็วขึ้น ว่าแรงดันที่ขา 34, ค่าดิบ, duty และแรงดันเฉลี่ยที่มอเตอร์
+      เปลี่ยนตามกันอย่างไร พร้อมคำนวณให้ดูเมื่อค่าดิบเป็น 3000
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมเลือกขา 34 กับ 35 แทน 25 หรือ 26? และทำไมขากลุ่ม 34 ถึง 39 ใช้ INPUT_PULLUP กับปุ่มไม่ได้?
+      edgeCaseProbeTh: >-
+        ถ้าสูตรลักซ์ของ Lab 7 เจอแรงดัน 0 V จะเกิดอะไรขึ้น? และถ้าจอเคยแสดง 100% แล้วค่าลดเหลือ 9% โดยไม่เติมช่องว่างนำหน้า
+        จอจะขึ้นว่าอะไร?
+      memoryTraceProbeTh: >-
+        เขียนไบต์แรกที่วิ่งบนสาย SDA ตอนเรียก Wire.beginTransmission(0x27) เพื่อเขียนข้อมูล บอกว่าบิตไหนเป็นแอดเดรส บิตไหนบอก
+        ทิศทาง และใครเป็นคนดึงสายลงในจังหวะ ACK
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8

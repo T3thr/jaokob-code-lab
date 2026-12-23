@@ -16,7 +16,9 @@ import {
   ASSETS_DIR,
   checkAssets,
   LOCK_FILE,
+  SYNCED_FILES,
   syncAssets,
+  webpDimensions,
 } from "../verify/sync-jaokob-assets.mjs";
 import { makeTree, runScript } from "./helpers.mjs";
 
@@ -37,6 +39,17 @@ function webp(seed) {
   head.write("WEBP", 8, "latin1");
   return Buffer.concat([head, chunk]);
 }
+
+/** A VP8L file whose header declares size x size. */
+function sizedWebp(size, seed = "") {
+  const data = Buffer.alloc(5);
+  data[0] = 0x2f;
+  data.writeUInt32LE((size - 1) | ((size - 1) << 14), 1);
+  return webp(Buffer.concat([data, Buffer.from(seed)]));
+}
+
+/** Stands in for cwebp: a square image of the asked size that differs per file. */
+const resizeWebp = (src, out, size) => writeFileSync(out, sizedWebp(size, src.split("/").at(-1)));
 
 /** A fake jao-kob checkout: the 9 files, their 3 manifests and a git HEAD ref (no commit is made). */
 function fakeUpstream(extra = {}) {
@@ -64,7 +77,7 @@ function fakeUpstream(extra = {}) {
 function synced() {
   const source = fakeUpstream();
   const dest = join(makeTree({}), "assets");
-  syncAssets(source, dest);
+  syncAssets(source, dest, { resizeWebp });
   return { source, dest };
 }
 
@@ -201,10 +214,11 @@ describe("sync-jaokob-assets (FR-MAS-001, DR-W3-001)", () => {
     ]);
   });
 
-  it("W3-02: publishes through a staging dir and leaves only the 10 regular files", () => {
+  it("W3-02: publishes through a staging dir and leaves only the 24 regular files", () => {
     const { source, dest } = synced();
-    syncAssets(source, dest);
-    expect(readdirSync(dest).sort()).toEqual([...ALLOWLIST.map((e) => e.file), LOCK_FILE].sort());
+    syncAssets(source, dest, { resizeWebp });
+    expect(readdirSync(dest)).toHaveLength(24);
+    expect(readdirSync(dest).sort()).toEqual([...SYNCED_FILES].sort());
     expect(checkAssets(dest, source)).toEqual([]);
   });
 
@@ -231,5 +245,130 @@ describe("sync-jaokob-assets (FR-MAS-001, DR-W3-001)", () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  describe("256 and 512 derivatives (FR-P2-HRD-001, DR-W8-001)", () => {
+    const SMALL = "childhood-neutral-left-256.webp";
+    const readLock = (dest) => JSON.parse(readFileSync(join(dest, LOCK_FILE), "utf8"));
+
+    it("nests both sizes inside each portrait record and keeps lock.files at the 9 canonical keys", () => {
+      const { dest } = synced();
+      const { files } = readLock(dest);
+      expect(Object.keys(files)).toEqual(ALLOWLIST.map((e) => e.file));
+      for (const [file, record] of Object.entries(files)) {
+        if (!file.endsWith(".webp")) {
+          expect(record).not.toHaveProperty("derivatives");
+          continue;
+        }
+        for (const size of [256, 512]) {
+          const name = file.replace(".webp", `-${size}.webp`);
+          const bytes = readFileSync(join(dest, name));
+          expect(record.derivatives[size]).toEqual({
+            file: name,
+            sha256: sha256(bytes),
+            byteLength: bytes.length,
+            width: size,
+            height: size,
+          });
+        }
+      }
+      expect(SYNCED_FILES.some((f) => f.includes("miracle-plush"))).toBe(false);
+    });
+
+    it("fails on a tampered or missing derivative", () => {
+      const { dest } = synced();
+      writeFileSync(join(dest, SMALL), sizedWebp(256, "tampered"));
+      rmSync(join(dest, "adult-neutral-left-512.webp"));
+      expect(checkAssets(dest)).toEqual([
+        "adult-neutral-left-512.webp: missing, run --sync",
+        `${SMALL}: sha256 differs from lock`,
+        `${SMALL}: byteLength differs from lock`,
+      ]);
+    });
+
+    it("fails on wrong pixels even when the lock hash is rewritten to match", () => {
+      const { dest } = synced();
+      const bytes = sizedWebp(300);
+      writeFileSync(join(dest, SMALL), bytes);
+      const lock = readLock(dest);
+      Object.assign(lock.files["childhood-neutral-left.webp"].derivatives[256], {
+        sha256: sha256(bytes),
+        byteLength: bytes.length,
+      });
+      writeFileSync(join(dest, LOCK_FILE), JSON.stringify(lock));
+      expect(checkAssets(dest)).toEqual([`${SMALL}: is 300x300, expected 256x256`]);
+    });
+
+    it("fails when the lock drops a derivative or records another size", () => {
+      const { dest } = synced();
+      const lock = readLock(dest);
+      delete lock.files["adult-neutral-left.webp"].derivatives[512];
+      lock.files["childhood-neutral-left.webp"].derivatives[256].width = 512;
+      writeFileSync(join(dest, LOCK_FILE), JSON.stringify(lock));
+      expect(checkAssets(dest)).toEqual([
+        "adult-neutral-left.webp: lock derivatives must be exactly 256 and 512",
+        "adult-neutral-left-512.webp: lock record is missing or not an object",
+        `${SMALL}: lock record must name this file at 256x256`,
+      ]);
+    });
+
+    it("refuses a linked or dangling derivative on --sync and --check, nothing escapes dest", () => {
+      const { source, dest } = synced();
+      const outside = join(makeTree({}), "escaped.webp");
+      rmSync(join(dest, SMALL));
+      symlinkSync(outside, join(dest, SMALL));
+      expect(() => syncAssets(source, dest, { resizeWebp })).toThrow(/symlink or non-regular file/);
+      expect(checkAssets(dest)).toEqual([`${SMALL}: must be a regular file, not a symlink`]);
+      expect(existsSync(outside)).toBe(false);
+    });
+
+    it("a failing or wrong-size resizer changes nothing in dest and leaves no staging dir", () => {
+      const { source, dest } = synced();
+      const before = readFileSync(join(dest, LOCK_FILE));
+      const wrong = (_src, out) => writeFileSync(out, sizedWebp(64));
+      expect(() => syncAssets(source, dest, { resizeWebp: wrong })).toThrow(
+        "adult-neutral-left-256.webp: is 64x64, expected 256x256",
+      );
+      expect(readFileSync(join(dest, LOCK_FILE))).toEqual(before);
+      expect(readdirSync(dest).sort()).toEqual([...SYNCED_FILES].sort());
+    });
+
+    it("without cwebp, --check passes on the lock alone and a sync names the missing tool", () => {
+      const { source, dest } = synced();
+      const git = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+      const bin = makeTree({});
+      symlinkSync(git, join(bin, "git"));
+      vi.stubEnv("PATH", bin);
+      try {
+        expect(() => syncAssets(source, dest)).toThrow(/cwebp not found on PATH/);
+        expect(checkAssets(dest, null)).toEqual([]);
+        expect(checkAssets(ASSETS_DIR, null)).toEqual([]);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
+    it("reads VP8, VP8L and VP8X sizes, and returns null at every truncation instead of throwing", () => {
+      const container = (kind, data) => {
+        const bytes = webp(data);
+        bytes.write(kind, 12, "latin1");
+        return bytes;
+      };
+      const vp8x = container("VP8X", Buffer.from([0, 0, 0, 0, 0xff, 1, 0, 0xff, 0, 0]));
+      const vp8 = container("VP8 ", Buffer.from([0, 0, 0, 0x9d, 1, 0x2a, 0, 2, 0, 1]));
+      expect(webpDimensions(vp8x)).toEqual({ width: 512, height: 256 });
+      expect(webpDimensions(vp8)).toEqual({ width: 512, height: 256 });
+      expect(webpDimensions(sizedWebp(16384))).toEqual({ width: 16384, height: 16384 });
+      expect(webpDimensions(container("VP8 ", Buffer.alloc(10)))).toBeNull();
+      expect(webpDimensions(container("VP8L", Buffer.alloc(5)))).toBeNull();
+      for (const whole of [vp8x, vp8, sizedWebp(256)])
+        for (let end = 0; end < whole.length; end++) {
+          const cut = Buffer.from(whole.subarray(0, end));
+          expect(webpDimensions(cut)).toBeNull();
+          // The RIFF size rewritten to match, so only the per-layout bounds check is left.
+          if (end >= 8) cut.writeUInt32LE(end - 8, 4);
+          expect(webpDimensions(cut)).toBeNull();
+        }
+    });
   });
 });

@@ -1,9 +1,11 @@
 /*
- * Stage 2 · ตู้ ATM ธุรกรรมเดียว: สิทธิ์แบบบิตแฟล็ก + switch-case · โค้ดตั้งต้น
+ * Stage 2 · ตู้ ATM ธุรกรรมเดียว · โค้ดตั้งต้น
+ * สิทธิ์แบบบิตแฟล็ก + switch-case
  * Track university-c · executionProfile standard-c
  *
  * ส่วนรับอินพุต, เมนู 4 และ default ให้มาแล้ว
- * ใน switch มีกับดัก fall-through ซ่อนอยู่ 1 จุด เปิด Branch Path Tracer ดูเส้นทางที่โปรแกรมเดินจริง
+ * ใน switch มีกับดัก fall-through ซ่อนอยู่ 1 จุด
+ * ลองหาว่า case ไหนไหลเลยไปถึง case ถัดไป
  */
 #include <stdio.h>
 
@@ -40,10 +42,15 @@ int main(void) {
     }
     printf("\n");
 
-    /* TODO 1: ถ้า flags ไม่อยู่ในช่วง 0-15 ให้พิมพ์ "Invalid flags: <flags>" แล้วจบ
-       TODO 2: ถ้าเป็นเมนู 1-3 แต่ amount ไม่อยู่ในช่วง 1-MAX_AMOUNT ให้พิมพ์ "Amount must be 1-20000"
-       TODO 3: effective = flags แต่ถ้าบิต FLAG_LOCKED เปิดอยู่ ให้ล้างบิต PERM_WITHDRAW และ PERM_TRANSFER
-               แล้วพิมพ์ "Effective flags: 0x<เลขฐานสิบหก>"                                        */
+    /* TODO 1: ถ้า flags อยู่นอกช่วง 0-15 ให้พิมพ์
+       "Invalid flags: <flags>" แล้วจบ */
+    /* TODO 2: ถ้าเป็นเมนู 1-3 แต่ amount อยู่นอกช่วง
+       1-MAX_AMOUNT ให้พิมพ์
+       "Amount must be 1-20000" แล้วจบ */
+    /* TODO 3: ถ้าบิต FLAG_LOCKED เปิดอยู่ ให้ปิดบิต
+       PERM_WITHDRAW และ PERM_TRANSFER ใน effective
+       แล้วพิมพ์ "Effective flags: 0x<ฐานสิบหก>"
+       (พิมพ์ทุกครั้ง ไม่ว่าจะล็อกหรือไม่) */
     int effective = flags;
 
     switch (choice) {
@@ -55,10 +62,14 @@ int main(void) {
                 printf("Deposited %d. Balance: %d\n", amount, balance);
             }
         case 2:
-            /* TODO 4: ตรวจสิทธิ์ถอน, ต้องเป็นทวีคูณของ 100, ห้ามเกินยอดคงเหลือ แล้วจึงถอน */
+            /* TODO 4: ตรวจตามลำดับ
+               สิทธิ์ถอน → ทวีคูณของ 100 → ยอดพอ
+               ผ่านครบแล้วจึงถอน */
             break;
         case 3:
-            /* TODO 5: ค่าธรรมเนียม fee = amount / 100 (หารจำนวนเต็ม) ตรวจสิทธิ์โอนและยอดเงินก่อนโอน */
+            /* TODO 5: ค่าธรรมเนียม fee = amount / 100
+               ตรวจสิทธิ์โอน และยอดต้องพอทั้ง
+               amount กับ fee ก่อนโอน */
             break;
         case 4:
             printf("Balance: %d\n", balance);

@@ -8,7 +8,7 @@ stageNumber: 0
 titleTh: "Stage 0: บิต ตาราง ASCII และโครงโปรแกรมภาษา C แรก"
 titleEn: "Stage 0: Silicon, Binary, ASCII & Program Skeleton"
 createdAt: "2026-12-10T17:40:02+07:00"
-updatedAt: "2026-12-10T22:51:32+07:00"
+updatedAt: "2026-12-22T22:42:44+07:00"
 workbenchMode: code-and-memory
 masteryTiers:
   tier1:
@@ -22,7 +22,7 @@ masteryTiers:
       เขียนโปรแกรมใบสรุปคะแนนทั้งไฟล์เอง รับชื่อ รหัสนิสิต และคะแนนผ่าน scanf แล้วพิมพ์รายงานตรงรูปแบบทุกไบต์
       รวมร้อยละทศนิยม 2 ตำแหน่ง และอักษรตัวแรกในรูป %c, %d, 0x%X
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 4 เคส (E3) ด้วย Diagnostics เป็น 0 แล้วปลดล็อกการ์ด CARD-TYPE-BIT-BYTE
+      ผ่านชุดตรวจเชิงกำหนดครบ 4 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว แล้วปลดล็อกการ์ด CARD-TYPE-BIT-BYTE
       และ CARD-C-STDIO-PRINTF
   tier3:
     objectiveTh: >-
@@ -75,7 +75,7 @@ misconceptions:
     detectionSignal: >-
       ใช้ `%d` กับ `float` ใน `printf` (Undefined Behavior)
     socraticCounterQuestionTh: >-
-      กบเห็นเธอส่งเลขทศนิยมเข้าช่อง `%d` นะ การตีความบิตแบบ IEEE-754 กับจำนวนเต็มมันคนละภาษาเลย
+      กบเห็นเธอส่งเลขทศนิยมเข้าช่อง `%d` นะ การตีความบิตแบบ IEEE-754 กับจำนวนเต็มเป็นคนละภาษากันเลย
       ลองเช็กตาราง Format Specifier สิว่าเลขทศนิยมต้องใช้ตัวไหน?
 crossLanguageLinks:
   - languageId: python

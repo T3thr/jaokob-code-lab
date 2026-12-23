@@ -1,7 +1,5 @@
-import type { LexiconEntry } from "@cp/curriculum-schema";
 import Link from "next/link";
 import { useId } from "react";
-import { LexiconTerm } from "./LexiconTerm";
 
 export interface TrackLink {
   id: string;
@@ -25,8 +23,6 @@ export interface LessonNavProps {
   /** moduleIds whose checks passed (Dexie ledger). */
   passed: ReadonlySet<string>;
   ledger: { cardsUnlocked: number; cardsTotal: number; seals: number };
-  /** Lexicon index: only where opening a popover from it cannot stack two dialogs. */
-  lexicon?: LexiconEntry[];
 }
 
 const MODE_LABEL = { "code-and-memory": "คอนโซลและหน่วยความจำ", "code-and-circuit": "บอร์ด ESP32 จำลอง" };
@@ -52,10 +48,9 @@ function Meter({ label, value, total }: { label: string; value: number; total: n
   );
 }
 
-/** Track switch, the Stage 0–3 line, the lexicon index and the Mastery Ledger (DESIGN_SYSTEM.md §3.3). */
+/** Track switch, the Stage 0–3 line and the Mastery Ledger (DESIGN_SYSTEM.md §3.3). */
 export function LessonNav(props: LessonNavProps) {
   const { lang, trackId, moduleId } = props;
-  // The nav renders twice (desktop aside and the mobile dialog), so ids must be unique.
   const ledgerId = useId();
   const row =
     "flex min-h-11 items-start gap-2 rounded-[8px] px-2 py-2 text-sm leading-5 transition-colors duration-150 hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent md:min-h-9";
@@ -106,19 +101,6 @@ export function LessonNav(props: LessonNavProps) {
           })}
         </ol>
       </section>
-
-      {props.lexicon && (
-        <section id="lexicon-index" className="grid gap-1">
-          <h2 className="px-2 pb-2 text-xs text-ink-muted">ศัพท์ของบทนี้</h2>
-          <ul className="flex flex-wrap gap-1 px-1">
-            {props.lexicon.map((entry) => (
-              <li key={entry.id}>
-                <LexiconTerm entry={entry} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       <section className="grid gap-3 px-2" aria-labelledby={ledgerId}>
         <h2 id={ledgerId} className="text-xs text-ink-muted">

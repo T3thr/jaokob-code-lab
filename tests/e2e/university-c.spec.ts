@@ -151,6 +151,9 @@ test("an edit followed by an immediate reload is still there after the reload", 
 for (const [module, ext, output] of [
   ["stage-01-types-memory-buffer", "c", "struct_message: fields 41 + padding 3 = 44 bytes"],
   ["stage-03-loops-and-modular-atm", "c", "Deposited 500"],
+  ["stage-04-arrays-strings-pointers", "c", "Top: Malee (88)"],
+  ["stage-05-heap-recursion-files", "c", "Average: 81.00"],
+  ["stage-06-linked-list-stack-queue", "c", "Freed 4 nodes"],
 ] as const) {
   test(`Standard C ${module}: the reference solution runs and passes every E3 check`, async ({ page }) => {
     await page.goto(`/learn/c-cpp/university-c/${module}`);
@@ -162,12 +165,97 @@ for (const [module, ext, output] of [
   });
 }
 
+// FR-P2-RUN-002: the lab-manual dialect runs with teaching warnings, and only while the mode is on.
+test("NU 303203 Compat Mode runs main() with conio.h and getch(), Strict Mode rejects it", async ({ page }) => {
+  await page.goto(UNI_C_STAGE0);
+  await setCode(
+    page,
+    '#include <stdio.h>\n#include "conio.h"\nmain() {\n  char key = getch();\n  printf("key = %c\\n", key);\n}\n',
+  );
+  await page.getByRole("textbox", { name: "ข้อมูลที่ป้อนให้โปรแกรมทาง stdin" }).fill("K");
+  await page.getByText("ตั้งค่าตัวรันขั้นสูง").click();
+  const compat = page.getByRole("checkbox", { name: /^โหมดเข้ากันได้กับสมุดแล็บ NU 303203/ });
+  const run = page.getByRole("button", { name: /^รัน/ });
+  const diagnostics = page.getByRole("list", { name: "ข้อความจากตัวแปลภาษา" });
+  const stdout = page.locator("#workbench pre").first();
+
+  await compat.check();
+  await run.click();
+  await expect(stdout).toHaveText("key = K\n");
+  await expect(diagnostics).toContainText("warning · NU 303203 Compat: 'main()' has no return type");
+  await expect(diagnostics).toContainText("warning · NU 303203 Compat: <conio.h> and getch()");
+  await expect(diagnostics).not.toContainText("error ·");
+
+  await compat.uncheck();
+  await run.click();
+  await expect(diagnostics).toContainText("error · 'conio.h' is a Windows-only header, not ISO C");
+  await expect(stdout).toHaveText("");
+});
+
+// FR-P2-WASM-001: nothing of the 104 MB compiler loads before it is asked for, and Cache Storage alone serves it after.
+test("Clang WASM loads on demand, then compiles a new program from Cache Storage offline", { tag: "@desktop" }, async ({ page, context }) => {
+  test.slow();
+  const CACHE = "cp-yowasp-clang-v1";
+  const TOOLCHAIN = /llvm\.core|llvm-resources/;
+  const downloads: string[] = [];
+  page.on("request", (request) => {
+    if (TOOLCHAIN.test(request.url())) downloads.push(request.url());
+  });
+  await page.goto(UNI_C_STAGE0);
+  await expect(page.locator(".cm-content")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(await page.evaluate(() => caches.keys())).not.toContain(CACHE);
+  expect(downloads).toEqual([]);
+
+  await page.getByText("ตั้งค่าตัวรันขั้นสูง").click();
+  // The radio is visually hidden inside its label, so the learner clicks the label.
+  await page.locator("label").filter({ hasText: "คอมไพเลอร์ Clang WASM" }).click();
+  const stdout = page.locator("#workbench pre").first();
+  /** Runs one C11 program through clang; each prints its own line, so a stale result never passes. */
+  const compile = async (body: string, output: string) => {
+    await setCode(page, `#include <stdio.h>\nint main(void) {\n  ${body}\n  return 0;\n}\n`);
+    await page.getByRole("button", { name: /^รัน/ }).click();
+    await expect(stdout).toHaveText(output, { timeout: 60_000 });
+    await expect(page.getByText("โปรแกรมจบด้วย exit code 0")).toBeVisible();
+    await expect(page.getByText(/^ผลรอบนี้มาจากคอมไพเลอร์ Clang WASM/).first()).toBeVisible();
+  };
+
+  await compile('printf("pointer = %zu bytes\\n", sizeof(void *));', "pointer = 4 bytes\n");
+  // The tracker does see the worker's downloads, which is what makes the empty list below mean something.
+  expect(downloads.some((url) => /llvm\.core\.[\w-]+\.wasm$/.test(url))).toBe(true);
+  expect(downloads.some((url) => /llvm-resources\.[\w-]+\.tar$/.test(url))).toBe(true);
+  const cached = await page.evaluate(
+    async (name) => (await (await caches.open(name)).keys()).map((request) => new URL(request.url).pathname),
+    CACHE,
+  );
+  expect(cached).toContainEqual(expect.stringMatching(/llvm\.core\.[\w-]+\.wasm$/));
+  expect(cached).toContainEqual(expect.stringMatching(/llvm-resources\.[\w-]+\.tar$/));
+
+  downloads.length = 0;
+  await page.route(TOOLCHAIN, (route) => route.abort("internetdisconnected"));
+  await compile('_Static_assert(sizeof(long) == 4, "ILP32"); printf("route blocked, long = %zu\\n", sizeof(long));', "route blocked, long = 4\n");
+  expect(downloads).toEqual([]);
+
+  // A route turns the HTTP cache off, and the worker script itself needs that cache with no network.
+  await page.unroute(TOOLCHAIN);
+  await context.setOffline(true);
+  try {
+    expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+    await compile('printf("offline, sum = %d\\n", 19 + 23);', "offline, sum = 42\n");
+    expect(downloads).toEqual([]);
+  } finally {
+    await context.setOffline(false);
+  }
+});
+
 test("the Stage 0 bit switches sit under the mental-model heading and answer clicks", async ({ page }) => {
   await page.goto(UNI_C_STAGE0);
   const panel = page.getByRole("region", { name: "แผงสวิตช์ 8 บิต" });
   // Exactly one, placed by the authored heading and not by the fallback after the body.
   await expect(panel).toHaveCount(1);
-  const underHeading = page.locator("#mental-model-bits-ascii + div").getByRole("region", { name: "แผงสวิตช์ 8 บิต" });
+  const underHeading = page
+    .locator('#mental-model-bits-ascii ~ [data-slot="mental-model"]')
+    .getByRole("region", { name: "แผงสวิตช์ 8 บิต" });
   await expect(underHeading).toBeVisible();
 
   const status = panel.getByRole("status");

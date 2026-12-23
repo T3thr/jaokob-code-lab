@@ -1,4 +1,4 @@
-# คลังศัพท์ฮาร์ดแวร์และระบบฝังตัว (Phase 1 · Stage 0–3) · LexiconFileSchema
+# คลังศัพท์ฮาร์ดแวร์และระบบฝังตัว (Stage 0–6) · LexiconFileSchema
 # id ทุกตัวห้ามซ้ำกับ lexicon/core-cpp.yaml (ตรวจโดย pnpm verify:schema)
 # ตัวเลขทางไฟฟ้าอ้างอิง docs/integration/sensor-network-hardware-map.md และหลักสูตร SSOT §4.5
 schemaVersion: "1.0.0"
@@ -14,7 +14,7 @@ entries:
       มาจากละติน resistere แปลว่า ยืนต้าน (re- กลับ + sistere ยืน) + -or (ผู้ทำ)
     csMeaningTh: >-
       อุปกรณ์จำกัดกระแสไฟฟ้าตามกฎของโอห์ม I = V ÷ R มีหน่วยเป็นโอห์ม (Ω) วงจร LED ต้องมีตัวต้านทาน
-      อนุกรมเสมอ GPIO 23 ที่ 3.3 V ผ่าน 220 Ω ไปยัง LED สีแดง (V_F ≈ 2.0 V) ได้กระแส
+      อนุกรมเสมอ GPIO 23 ที่ 3.3 V ผ่าน 220 Ω ไปยัง LED สีแดง (Vꜰ ≈ 2.0 V) ได้กระแส
       I = (3.3 − 2.0) ÷ 220 ≈ 5.91 mA ส่วน 330 Ω ได้ ≈ 3.94 mA แถบสีของ 220 Ω คือ แดง-แดง-น้ำตาล-ทอง
       (2, 2, คูณ 10, คลาดเคลื่อน ±5%)
     historyNoteTh: >-
@@ -120,3 +120,210 @@ entries:
       คอมพิวเตอร์นำทางของยาน Apollo (Apollo Guidance Computer ทศวรรษ 1960) มีวงจร "Night Watchman"
       ที่สั่งเริ่มระบบใหม่เมื่อซอฟต์แวร์เงียบหายไปนานเกินกำหนด Watchdog จึงกลายเป็นมาตรฐานของ
       ระบบฝังตัวที่ไม่มีคนคอยกดปุ่มรีเซ็ตให้
+  - id: interrupt
+    termEn: interrupt
+    partOfSpeech: noun
+    stageNumber: 5
+    ipa: /ˈɪn.tə.rʌpt/
+    thaiPhonetic: อิน-เทอ-รัปต์
+    literalRootTh: >-
+      มาจากละติน interrumpere แปลว่า "ทำให้ขาดตอน" (inter = ระหว่าง, rumpere = หัก)
+    csMeaningTh: >-
+      สัญญาณที่ทำให้ซีพียูพักงานตรงหน้า กระโดดไปทำงานเร่งด่วน แล้วกลับมาทำต่อที่เดิม เหมือนกริ่งหน้าบ้านที่ดังเอง
+      เราไม่ต้องเดินไปเปิดประตูดูทุกนาทีว่ามีใครมาหรือยัง
+    historyNoteTh: >-
+      เครื่อง DYSEAC ของ National Bureau of Standards สหรัฐฯ (1954) มักได้รับการยกให้เป็นคอมพิวเตอร์รุ่นแรก ๆ
+      ที่ใช้อินเทอร์รัปต์กับงานรับส่งข้อมูล
+  - id: isr
+    termEn: ISR
+    partOfSpeech: acronym
+    stageNumber: 5
+    ipa: /ˌaɪ.esˈɑːr/
+    thaiPhonetic: ไอ-เอส-อาร์
+    literalRootTh: >-
+      ย่อจาก Interrupt Service Routine แปลว่า "ชุดคำสั่งที่คอยบริการเมื่อมีการขัดจังหวะ"
+    csMeaningTh: >-
+      ฟังก์ชันที่ฮาร์ดแวร์เรียกเมื่อเกิดอินเทอร์รัปต์ ต้องเป็น void และไม่รับพารามิเตอร์เมื่อใช้กับ attachInterrupt
+      ควรสั้นที่สุด คือตั้งธงแล้วออก ห้าม delay, Serial.print และ malloc ข้างใน
+    historyNoteTh: >-
+      หลัก "ทำให้น้อยที่สุดใน ISR แล้วเลื่อนงานที่เหลือออกไปทำข้างนอก" ใช้กันทั่วไปในระบบปฏิบัติการ Linux แบ่งงานเป็น
+      top half กับ bottom half ส่วน FreeRTOS เรียกว่า deferred interrupt processing
+  - id: volatile
+    termEn: volatile
+    partOfSpeech: keyword
+    stageNumber: 5
+    ipa: /ˈvɒl.ə.taɪl/
+    thaiPhonetic: วอ-ลา-ไทล์
+    literalRootTh: >-
+      มาจากละติน volatilis แปลว่า "บินได้" ใช้กับของที่ระเหยหรือเปลี่ยนได้ฉับพลัน
+    csMeaningTh: >-
+      คำที่บอกคอมไพเลอร์ว่าค่านี้อาจเปลี่ยนจากนอกโค้ดที่มองเห็น จึงต้องอ่านและเขียนหน่วยความจำจริงทุกครั้ง
+      ห้ามจำค่าไว้ในรีจิสเตอร์ แต่ volatile ไม่ได้ทำให้ count++ กลายเป็นขั้นตอนเดียวที่แทรกไม่ได้
+    historyNoteTh: >-
+      คณะกรรมการ ANSI เพิ่ม volatile เข้ามาพร้อม const ในมาตรฐาน C ปี 1989 เพราะคอมไพเลอร์เริ่ม optimize เก่งจน
+      ลบการอ่านรีจิสเตอร์ฮาร์ดแวร์ซ้ำ ๆ ทิ้ง
+  - id: iram-attr
+    termEn: IRAM_ATTR
+    partOfSpeech: keyword
+    stageNumber: 5
+    ipa: /ˈaɪ.ræm əˌtrɪb.juːt/
+    thaiPhonetic: ไอ-แรม แอต-ทริ-บิวต์
+    literalRootTh: >-
+      ย่อจาก Instruction RAM attribute แปลว่า "ป้ายสั่งให้วางไว้ในแรมสำหรับคำสั่ง"
+    csMeaningTh: >-
+      มาโครของ ESP-IDF ที่สั่งให้ตัวเชื่อมโยง (linker) วางฟังก์ชันไว้ในแรมภายในชิปแทนแฟลช ISR จึงพร้อมทำงาน
+      แม้ช่วงที่ชิปปิดแคชของแฟลชเพื่อเขียนแฟลช เขียนว่า void IRAM_ATTR onPress()
+    historyNoteTh: >-
+      ESP32 รันโค้ดส่วนใหญ่จากแฟลชภายนอกผ่านแคช ผู้เขียนเฟิร์มแวร์จึงต้องเลือกเองว่าโค้ดไหนรอไม่ได้
+      และย้ายเฉพาะส่วนนั้นมาไว้ในแรมที่มีจำกัด
+  - id: debounce
+    termEn: debounce
+    partOfSpeech: verb
+    stageNumber: 5
+    ipa: /diːˈbaʊns/
+    thaiPhonetic: ดี-เบาซ์
+    literalRootTh: >-
+      de- (เอาออก) + bounce (กระเด้ง) แปลตรงตัวว่า "ตัดการกระเด้งออก"
+    csMeaningTh: >-
+      กรองสัญญาณปุ่มที่กะพริบถี่ช่วงสั้น ๆ ตอนหน้าสัมผัสโลหะกระทบกัน ให้นับเป็นการกดครั้งเดียว วิธีง่ายที่สุดคือ
+      ไม่รับขอบสัญญาณใหม่ภายใน 50 ms หลังขอบที่รับไปแล้ว
+    historyNoteTh: >-
+      Jack Ganssle วัดสวิตช์หลายแบบไว้ใน "A Guide to Debouncing" พบว่าส่วนใหญ่กระเด้งไม่ถึง 10 ms แต่บางตัวนานกว่านั้นมาก
+      ช่วง 20 ถึง 50 ms จึงเป็นค่าที่นิยมเผื่อไว้
+  - id: relay
+    termEn: relay
+    partOfSpeech: noun
+    stageNumber: 5
+    ipa: /ˈriː.leɪ/
+    thaiPhonetic: รี-เลย์
+    literalRootTh: >-
+      มาจากฝรั่งเศสเก่า relai หมายถึงม้าหรือสุนัขชุดใหม่ที่เตรียมไว้ผลัดเปลี่ยนระหว่างทาง
+    csMeaningTh: >-
+      สวิตช์ที่สั่งด้วยแม่เหล็กไฟฟ้า กระแสเล็ก ๆ ในคอยล์ดึงหน้าสัมผัสให้ COM ย้ายจาก NC ไปแตะ NO
+      วงจรฝั่งโหลดจึงแยกจากวงจรฝั่งบอร์ด
+    historyNoteTh: >-
+      Joseph Henry มักได้รับเครดิตเรื่องรีเลย์จากงานในปี 1835 ต่อมาระบบโทรเลขใช้รีเลย์ส่งต่อสัญญาณที่อ่อนลงให้ไปได้ไกลขึ้น
+  - id: optocoupler
+    termEn: optocoupler
+    partOfSpeech: noun
+    stageNumber: 5
+    ipa: /ˈɒp.təʊˌkʌp.lər/
+    thaiPhonetic: ออป-โต-คัป-เปลอร์
+    literalRootTh: >-
+      opto- (กรีก optos = มองเห็น) + coupler (ตัวเชื่อม) แปลตรงตัวว่า "ตัวเชื่อมด้วยแสง"
+    csMeaningTh: >-
+      ชิ้นส่วนที่มี LED กับทรานซิสเตอร์รับแสงอยู่ในตัวถังเดียวกัน ส่งสัญญาณข้ามไปด้วยแสงโดยไม่มีสายไฟเชื่อมกัน
+      โมดูลรีเลย์ใช้แยกขา GPIO ออกจากวงจรคอยล์
+    historyNoteTh: >-
+      Akmenkalns และคณะเสนอการต่อตัวเปล่งแสงกับตัวรับแสงสารกึ่งตัวนำเพื่อแยกวงจรไฟฟ้าไว้ในปี 1963
+      (สิทธิบัตรสหรัฐฯ 3,417,249)
+  - id: flyback-diode
+    termEn: flyback diode
+    partOfSpeech: noun
+    stageNumber: 5
+    ipa: /ˈflaɪ.bæk ˌdaɪ.əʊd/
+    thaiPhonetic: ฟลาย-แบ็ก ได-โอด
+    literalRootTh: >-
+      flyback (ดีดกลับ) + diode (กรีก di = สอง, hodos = ทาง) ไดโอดที่รับแรงดันซึ่งดีดกลับมา
+    csMeaningTh: >-
+      ไดโอดที่ต่อกลับขั้วคร่อมคอยล์ ตอนตัดไฟ คอยล์พยายามรักษากระแสเดิมไว้จนเกิดแรงดันย้อน V = -L × (dI ÷ dt)
+      ไดโอดเปิดทางให้กระแสวนจนหมด แรงดันจึงไม่พุ่งไปทำลายทรานซิสเตอร์
+    historyNoteTh: >-
+      คำว่า flyback มาจากจอ CRT ที่ลำแสงต้องดีดกลับไปต้นบรรทัดอย่างรวดเร็ว ส่วน 1N4007 เป็นไดโอดเรียงกระแส 1 A
+      ทนแรงดันย้อนได้ 1000 V ที่หาซื้อง่ายและราคาถูก
+  - id: h-bridge
+    termEn: H-bridge
+    partOfSpeech: noun
+    stageNumber: 5
+    ipa: /ˈeɪtʃ brɪdʒ/
+    thaiPhonetic: เอช-บริดจ์
+    literalRootTh: >-
+      วงจรที่วาดแล้วเหมือนตัว H มีมอเตอร์เป็นขีดกลาง และสวิตช์ 4 ตัวเป็นขาทั้งสี่
+    csMeaningTh: >-
+      วงจรสวิตช์ 4 ตัวที่กลับทิศกระแสผ่านมอเตอร์ได้ จึงหมุนได้ทั้งตามเข็มและทวนเข็ม ห้ามเปิดสวิตช์บนกับล่างฝั่งเดียวกัน
+      พร้อมกัน เพราะไฟเลี้ยงจะลัดลงกราวด์ (shoot-through)
+    historyNoteTh: >-
+      ชิป L298 ของ SGS (ปัจจุบันคือ STMicroelectronics) รวม H-bridge สองชุดไว้ในตัวเดียว จนโมดูล L298N กลายเป็น
+      ของประจำชุดหุ่นยนต์สำหรับผู้เริ่มต้น
+  - id: pwm
+    termEn: PWM
+    partOfSpeech: acronym
+    stageNumber: 5
+    ipa: /ˌpiː.dʌb.əl.juːˈem/
+    thaiPhonetic: พี-ดับ-เบิล-ยู-เอ็ม
+    literalRootTh: >-
+      ย่อจาก Pulse Width Modulation แปลว่า "การปรับความกว้างของพัลส์"
+    csMeaningTh: >-
+      เปิดปิดขาเร็วมาก แล้วปรับสัดส่วนเวลาที่เปิดเพื่อคุมกำลังเฉลี่ย ขายังจ่ายแค่ 0 V กับ 3.3 V แต่ LED ดูหรี่ลง
+      และมอเตอร์หมุนช้าลง บน ESP32 Core 3.x ใช้ ledcAttach แล้วตามด้วย ledcWrite
+    historyNoteTh: >-
+      Arduino-ESP32 Core 3.0 (2024) รวม ledcSetup กับ ledcAttachPin ของรุ่นก่อนเป็น ledcAttach คำสั่งเดียว
+      ตัวอย่างเก่าบนอินเทอร์เน็ตจึงคอมไพล์ไม่ผ่าน
+  - id: duty-cycle
+    termEn: duty cycle
+    partOfSpeech: noun
+    stageNumber: 5
+    ipa: /ˈdʒuː.ti ˌsaɪ.kəl/
+    thaiPhonetic: ดิว-ตี ไซ-เคิล
+    literalRootTh: >-
+      duty (ช่วงปฏิบัติหน้าที่) + cycle (รอบ) แปลตรงตัวว่า "สัดส่วนเวลาทำงานในหนึ่งรอบ"
+    csMeaningTh: >-
+      เวลาที่สัญญาณเป็น HIGH หารด้วยคาบทั้งหมด ถ้าคาบ 200 µs และเป็น HIGH 100 µs duty คือ 50% ค่าเฉลี่ยของแรงดันจึงเป็น
+      0.5 × 3.3 = 1.65 V
+    historyNoteTh: >-
+      คำนี้ใช้กับเครื่องจักรมาก่อน เช่น เครื่องเชื่อมไฟฟ้าที่ระบุว่าทำงานต่อเนื่องได้กี่นาทีในทุก 10 นาทีก่อนต้องพัก
+  - id: adc
+    termEn: ADC
+    partOfSpeech: acronym
+    stageNumber: 6
+    ipa: /ˌeɪ.diːˈsiː/
+    thaiPhonetic: เอ-ดี-ซี
+    literalRootTh: >-
+      ย่อจาก Analog-to-Digital Converter แปลว่า "ตัวแปลงแอนะล็อกเป็นดิจิทัล"
+    csMeaningTh: >-
+      วงจรที่วัดแรงดันแล้วให้ผลเป็นตัวเลข บน ESP32 ละเอียด 12 บิต จึงได้ 0 ถึง 4095 ใช้ขากลุ่ม ADC1 (GPIO 32 ถึง 39)
+      เพราะ ADC2 ใช้วงจรร่วมกับ Wi-Fi
+    historyNoteTh: >-
+      Alec Reeves คิดระบบ PCM ที่แปลงเสียงพูดเป็นตัวเลขไว้ในปี 1937 ระบบนั้นต้องมีตัวแปลงแอนะล็อกเป็นดิจิทัล
+      เป็นส่วนประกอบสำคัญ
+  - id: ldr
+    termEn: LDR
+    partOfSpeech: acronym
+    stageNumber: 6
+    ipa: /ˌel.diːˈɑːr/
+    thaiPhonetic: แอล-ดี-อาร์
+    literalRootTh: >-
+      ย่อจาก Light Dependent Resistor แปลว่า "ตัวต้านทานที่ขึ้นกับแสง"
+    csMeaningTh: >-
+      ตัวต้านทานที่ยิ่งสว่างค่ายิ่งต่ำ ขา ADC วัดความต้านทานตรง ๆ ไม่ได้ ต้องต่ออนุกรมกับตัวต้านทานค่าคงที่
+      ให้กลายเป็นแรงดันก่อน
+    historyNoteTh: >-
+      Willoughby Smith รายงานในปี 1873 ว่าความต้านทานของซีลีเนียมเปลี่ยนตามแสง LDR รุ่นที่พบบ่อยในห้องแล็บทำจาก
+      แคดเมียมซัลไฟด์ (CdS)
+  - id: voltage-divider
+    termEn: voltage divider
+    partOfSpeech: noun
+    stageNumber: 6
+    ipa: /ˈvəʊl.tɪdʒ dɪˌvaɪ.dər/
+    thaiPhonetic: โวล-เทจ ดิ-ไว-เดอร์
+    literalRootTh: >-
+      voltage (แรงดันไฟฟ้า) + divider (ตัวแบ่ง) แปลตรงตัวว่า "ตัวแบ่งแรงดัน"
+    csMeaningTh: >-
+      ตัวต้านทานสองตัวต่ออนุกรมคร่อมแหล่งจ่าย จุดกลางมีแรงดัน V = 3.3 × R_ล่าง ÷ (R_บน + R_ล่าง) Potentiometer
+      คือวงจรแบ่งแรงดันที่เลื่อนจุดกลางได้ด้วยการหมุน
+    historyNoteTh: >-
+      Johann Christian Poggendorff ใช้หลักการนี้สร้างเครื่องวัดแรงดันแบบเทียบศักย์ในปี 1841 ชื่อ potentiometer
+      มาจากเครื่องวัดแบบนั้น
+  - id: i2c
+    termEn: I²C
+    partOfSpeech: acronym
+    stageNumber: 6
+    ipa: /ˌaɪ ˌskweəd ˈsiː/
+    thaiPhonetic: ไอ-สแควร์-ซี
+    literalRootTh: >-
+      ย่อจาก Inter-Integrated Circuit แปลว่า "ระหว่างวงจรรวม" ตัว I สองตัวจึงเขียนย่อเป็น I²
+    csMeaningTh: >-
+      บัสสองเส้น SDA (ข้อมูล) กับ SCL (นาฬิกา) ที่อุปกรณ์หลายตัวใช้ร่วมกันได้ แต่ละตัวมีแอดเดรส 7 บิต จอ LCD ของเราใช้ 0x27
+      สายทั้งสองต้องมีตัวต้านทาน pull-up และบน ESP32 ต้องดึงขึ้น 3.3 V เท่านั้น
+    historyNoteTh: >-
+      Philips Semiconductors (ปัจจุบันคือ NXP) ออกแบบ I²C ในปี 1982 เพื่อลดจำนวนสายระหว่างชิปในเครื่องรับโทรทัศน์

@@ -8,7 +8,7 @@ stageNumber: 1
 titleTh: "Stage 1: ชนิดข้อมูล หน่วยความจำ ค่าคงที่ และกับดักบัฟเฟอร์ stdin"
 titleEn: "Stage 1: Variables, Data Types, Memory & the stdin Buffer"
 createdAt: "2026-12-10T17:44:34+07:00"
-updatedAt: "2026-12-10T22:51:32+07:00"
+updatedAt: "2026-12-22T23:38:25+07:00"
 workbenchMode: code-and-memory
 masteryTiers:
   tier1:
@@ -16,14 +16,14 @@ masteryTiers:
       เลือกชนิดข้อมูล int, float, double, char และ bool ให้เหมาะกับช่วงค่า ใช้ #define และ const ได้ แปลงชนิดด้วย
       (float) และแก้กับดัก scanf(" %c", &ch) ที่ '\n' ค้างอยู่ในบัฟเฟอร์ได้
     passCriteriaTh: >-
-      ทาย Predict ได้ "2 2.50" พร้อมเหตุผล เรียง Parsons 6 บรรทัดได้ถูก และแก้บรรทัดอ่านเลขโต๊ะในโค้ดตั้งต้นให้ได้ตัวอักษร
+      ทายผลก่อนรันได้ "2 2.50" พร้อมเหตุผล เรียงโค้ดสลับ 6 บรรทัดได้ครบ และแก้บรรทัดอ่านเลขโต๊ะในโค้ดตั้งต้นให้ได้ตัวอักษร
       ที่ผู้ใช้พิมพ์จริง
   tier2:
     objectiveTh: >-
       เขียนโปรแกรมแผนที่หน่วยความจำที่พิสูจน์ sizeof(struct_message) == 44 ด้วยตัวเลขจาก sizeof ทั้งหมด และใบเสร็จ VAT 7%
       ที่อ่าน stdin หลายบรรทัดได้ไม่เพี้ยน พร้อมแปลงยอดรวมเป็นสตางค์ด้วย Type Casting
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 5 เคส (E3) ด้วย Diagnostics เป็น 0 แล้วปลดล็อก CARD-OP-SIZEOF, CARD-C-SCANF-BUFFER
+      ผ่านชุดตรวจเชิงกำหนดครบ 5 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว แล้วปลดล็อก CARD-OP-SIZEOF, CARD-C-SCANF-BUFFER
       และ CARD-MEM-ALIGNMENT-44B
   tier3:
     objectiveTh: >-
@@ -46,7 +46,7 @@ primmWarmup:
     expectedAnswer: "2 2.50"
     explanationTh: >-
       a / b เป็น int หาร int ภาษา C จึงหารแบบจำนวนเต็มและตัดเศษทิ้งเข้าหาศูนย์ ได้ 2 ส่วน (float)a / b ตัวดำเนินการ cast
-      ผูกแน่นกว่าเครื่องหมายหาร จึงแปลง a เป็น 5.0f ก่อน แล้ว b ถูกแปลงเป็น float ตามกฎ usual arithmetic conversion
+      ผูกแน่นกว่าเครื่องหมายหาร จึงแปลง a เป็น 5.0f ก่อน แล้ว b ก็แปลงเป็น float ตามกฎ usual arithmetic conversion
       ได้ 2.5 ซึ่ง %.2f พิมพ์เป็น 2.50 สังเกตว่าไม่มี \n ท้ายสตริงด้วย
   parsons:
     promptTh: >-
@@ -66,8 +66,8 @@ misconceptions:
     detectionSignal: >-
       `ch` ได้ค่า `'\n'` (`ASCII 10`) จากการกด Enter ครั้งก่อน
     socraticCounterQuestionTh: >-
-      ตอนเธอกด Enter หลังพิมพ์ตัวเลข มีตัวอักษรล่องหนอะไรหลงค้างอยู่ในท่อ `stdin` Buffer? ลองดูคิว `stdin`
-      ใน Memory Visualizer สิ
+      ตอนเธอกด Enter หลังพิมพ์ตัวเลข มีตัวอักษรล่องหนอะไรหลงค้างอยู่ในท่อ `stdin`? ลองเดินทีละขั้นในแผง
+      'คิวตัวอักษรใน stdin' ดูสิ
   - id: MC-S1-02
     wrongBeliefTh: >-
       ลืมใส่ `&` หน้าตัวแปรใน `scanf("%d", x)` ก็แค่ส่งค่าตัวแปรไปเก็บ
@@ -75,7 +75,7 @@ misconceptions:
       ขาด address-of `&` ใน `scanf`
     socraticCounterQuestionTh: >-
       `scanf` ต้องรู้ 'เลขที่บ้านใน RAM' เพื่อเอาของไปวาง ถ้าเราส่งแค่ค่าข้างในกล่อง `x` ไปแทนที่อยู่ `&x`
-      มันจะเดินไปวางถูกบ้านได้ยังไง?
+      `scanf` จะเดินไปวางถูกบ้านได้ยังไง?
   - id: MC-S1-03
     wrongBeliefTh: >-
       `int` มีขนาด 4 ไบต์เสมอและบวกเกินค่าสูงสุดแล้วจะวนกลับมาเป็นลบอย่างปลอดภัย
@@ -137,7 +137,7 @@ layers:
         หยิบเฉพาะจานที่เป็นตัวเลข และเดินข้ามจานเปล่าที่อยู่ข้างหน้าได้ แต่ %c หยิบจานถัดไปทันทีไม่ว่าจะเป็นจานอะไร
         ลองนึกดูว่าตอนอ่านเลขโต๊ะ จานแรกบนสายพานคือจานอะไร
       tier2PinpointTh: >-
-        หยุดรันไว้ที่บรรทัดอ่านเลขโต๊ะในส่วน B แล้วเปิด stdin Buffer Visualizer ดูว่ากล่องแรกของคิวคือรหัสอะไร
+        ดูบรรทัดอ่านเลขโต๊ะในส่วน B แล้วเปิดแผง "คิวตัวอักษรใน stdin" เดินทีละขั้นว่ากล่องแรกของคิวคือรหัสอะไร
         %d กับ %f ข้ามกล่องชนิดนั้นให้เอง แต่ %c ไม่ข้าม ในรหัสรูปแบบของ scanf มีอักขระตัวไหนที่สั่งให้ข้าม whitespace ได้?
         พอเลขโต๊ะถูกแล้ว ค่อยไล่ TODO ที่เหลือทีละข้อ
       tier3MinimalSnippetTh: |-
@@ -179,7 +179,7 @@ layers:
         expectedStdout: "== Memory map ==\nchar  : 1 byte\nint   : 4 bytes\nfloat : 4 bytes\ndouble: 8 bytes\nstruct_message: fields 41 + padding 3 = 44 bytes\nQuantity: \nQuantity must be 1-100\n"
       - id: unit-price-over-limit-rejected
         descriptionTh: >-
-          ราคาจานละ 20000 บาทเกินเพดาน MAX_UNIT_PRICE (10000.00) ต้องถูกปฏิเสธก่อนคำนวณ ขอบบนนี้คือสิ่งที่รับประกันว่า
+          ราคาจานละ 20000 บาทเกินเพดาน MAX_UNIT_PRICE (10000.00) โปรแกรมต้องปฏิเสธก่อนคำนวณ ขอบบนนี้คือสิ่งที่รับประกันว่า
           total * 100.0f ไม่มีวันเกินช่วงของ int ตอน cast เป็น totalSatang
         allowedEvidenceTiers:
           - E3

@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { LOTUS_URL } from "./assets.ts";
+import { JAOKOB_ASSETS, type PortraitFile } from "../state-machine.ts";
+import { LOTUS_URL, SPRITE_VARIANTS } from "./assets.ts";
 import { JaoKobLotusMark, JaoKobPortrait, JaoKobTutorDock } from "./index.ts";
 
 const src = (html: string) => [...html.matchAll(/src="([^"]+)"/g)].map((m) => m[1]);
@@ -18,6 +19,42 @@ describe("<JaoKobPortrait /> (Batch 1.7.5 home hero)", () => {
     expect(html).toContain('width="176"');
     expect(html).toContain('height="176"');
     expect(html).toContain('alt=""');
+  });
+
+  it("offers the 256, 512 and 1024 renders, with src at twice the drawn size (FR-P2-HRD-001)", () => {
+    for (const [size, px] of [
+      [56, "-256"],
+      [128, "-256"],
+      [129, "-512"],
+      [176, "-512"],
+      [256, "-512"],
+      [257, ""],
+    ] as const) {
+      const html = renderToStaticMarkup(<JaoKobPortrait size={size} />);
+      expect(src(html)[0]).toMatch(new RegExp(`/childhood-neutral-left${px}\\.webp$`));
+      expect(html).toMatch(
+        /srcSet="\S+-left-256\.webp 256w, \S+-left-512\.webp 512w, \S+-left\.webp 1024w"/,
+      );
+      expect(html).toContain(`sizes="${size}px"`);
+    }
+  });
+
+  it("a class that draws another width passes its own sizes, and width stays intrinsic", () => {
+    const html = renderToStaticMarkup(<JaoKobPortrait size={176} sizes="(min-resolution: 2.5dppx) 128px, 176px" />);
+    expect(html).toContain('sizes="(min-resolution: 2.5dppx) 128px, 176px"');
+    expect(html).toContain('width="176"');
+  });
+
+  it("maps every portrait to its own three files, as the verified lock names them", () => {
+    for (const [file, urls] of Object.entries(SPRITE_VARIANTS)) {
+      const { derivatives } = JAOKOB_ASSETS.files[file as PortraitFile];
+      expect(Object.values(urls).map((url) => url.split("/").at(-1))).toEqual([
+        derivatives[256].file,
+        derivatives[512].file,
+        file,
+      ]);
+    }
+    expect(Object.keys(SPRITE_VARIANTS)).toHaveLength(7);
   });
 
   it("never mirrors: a left request for a pose with only -right draws -right as drawn", () => {

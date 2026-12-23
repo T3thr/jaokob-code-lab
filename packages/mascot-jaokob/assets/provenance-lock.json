@@ -9,49 +9,161 @@
       "sha256": "20c14685ba278725e9f03ab4a0b9dbd2fc65652ced19ef081e123e9f79c92d8c",
       "byteLength": 105440,
       "facing": "left",
-      "eyeAnchorFromTop": 0.22
+      "eyeAnchorFromTop": 0.22,
+      "derivatives": {
+        "256": {
+          "file": "adult-neutral-left-256.webp",
+          "sha256": "66c142a93811e06753076790daa81229cb1a2a4b5b2710dff6202f985f059c50",
+          "byteLength": 10732,
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "adult-neutral-left-512.webp",
+          "sha256": "13c86cc9b046ba594b96d17b2fc8597f8398062ca2d7230a2fc7df8407652ce8",
+          "byteLength": 28006,
+          "width": 512,
+          "height": 512
+        }
+      }
     },
     "adult-neutral-right.webp": {
       "upstreamPath": "assets/images/characters/jao-kob/versions/v2/adult-neutral-right.webp",
       "sha256": "e244e1d4d54cbf57955d1455c55cc2685aff21562507bc0e4d2bbe7ea2c96491",
       "byteLength": 113780,
       "facing": "right",
-      "eyeAnchorFromTop": 0.22
+      "eyeAnchorFromTop": 0.22,
+      "derivatives": {
+        "256": {
+          "file": "adult-neutral-right-256.webp",
+          "sha256": "d8c9d6554622eb80e268dc43d1129c3623cec1c21516c4835adea103e64f8978",
+          "byteLength": 10676,
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "adult-neutral-right-512.webp",
+          "sha256": "79d1a8ea871ed7d6c463f59cd519bf23ada111bc320c1a039af3cd05ecf59261",
+          "byteLength": 28616,
+          "width": 512,
+          "height": 512
+        }
+      }
     },
     "adult-observant-right.webp": {
       "upstreamPath": "assets/images/characters/jao-kob/versions/v2/adult-observant-right.webp",
       "sha256": "ac12366ff83ad876cbb5377bab67b9e0bde5b7fe21af83ed5a22f76f6464d57b",
       "byteLength": 119478,
       "facing": "right",
-      "eyeAnchorFromTop": 0.23
+      "eyeAnchorFromTop": 0.23,
+      "derivatives": {
+        "256": {
+          "file": "adult-observant-right-256.webp",
+          "sha256": "9d666de09f792e60b5212341fdf16277bbacad84cf1ece11d38df8ecf796cf87",
+          "byteLength": 11696,
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "adult-observant-right-512.webp",
+          "sha256": "1e42a275eab54b6e8f8e4c748d25aefcfdfb46c4d4507425e00fc594a9019397",
+          "byteLength": 30718,
+          "width": 512,
+          "height": 512
+        }
+      }
     },
     "adult-determined-right.webp": {
       "upstreamPath": "assets/images/characters/jao-kob/versions/v2/adult-determined-right.webp",
       "sha256": "a259761fe72f74f66750c28a0f615a4cf4119f9a8262d95fc644e1760bd29dd9",
       "byteLength": 123590,
       "facing": "right",
-      "eyeAnchorFromTop": 0.22
+      "eyeAnchorFromTop": 0.22,
+      "derivatives": {
+        "256": {
+          "file": "adult-determined-right-256.webp",
+          "sha256": "2aa05a32806c7a5f590e0dae8996185224265551b9b39323db92221118a8a0b2",
+          "byteLength": 11678,
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "adult-determined-right-512.webp",
+          "sha256": "7fc9a51aafd12f7d24b2285a49ee2bec3b3e33fd2cb89130b515ee08bf914166",
+          "byteLength": 30942,
+          "width": 512,
+          "height": 512
+        }
+      }
     },
     "childhood-neutral-left.webp": {
       "upstreamPath": "assets/images/characters/jao-kob/versions/v2/childhood-neutral-left.webp",
       "sha256": "950865ff5ce56b8a8f74c1d2da0c3c61ef7c501070c3888411284921d42ff887",
       "byteLength": 101976,
       "facing": "left",
-      "eyeAnchorFromTop": 0.22
+      "eyeAnchorFromTop": 0.22,
+      "derivatives": {
+        "256": {
+          "file": "childhood-neutral-left-256.webp",
+          "sha256": "a18fd3252ed54d7acfd4344987aee4af4e3e4654b9e06d6ad919fe359f6c44e2",
+          "byteLength": 10690,
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "childhood-neutral-left-512.webp",
+          "sha256": "9b921b4aeb8e860c9c674dbdd172581441bcbfa2de72660b615dd95e247d6e66",
+          "byteLength": 26336,
+          "width": 512,
+          "height": 512
+        }
+      }
     },
     "childhood-neutral-right.webp": {
       "upstreamPath": "assets/images/characters/jao-kob/versions/v2/childhood-neutral-right.webp",
       "sha256": "4005720d5d2d95be4892ac3d3e7f95420b34149189543bd8741b7481b72bd6f1",
       "byteLength": 97400,
       "facing": "right",
-      "eyeAnchorFromTop": 0.23
+      "eyeAnchorFromTop": 0.23,
+      "derivatives": {
+        "256": {
+          "file": "childhood-neutral-right-256.webp",
+          "sha256": "a8fa7235c5f4cd16b5cf6569a29eda6326d2d022469bef7aabeafda2acb951be",
+          "byteLength": 10020,
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "childhood-neutral-right-512.webp",
+          "sha256": "95bc102e653083c859caeac6f9768edb2404e2620d750251cbc08ab7fbd29d82",
+          "byteLength": 25286,
+          "width": 512,
+          "height": 512
+        }
+      }
     },
     "childhood-curious-right.webp": {
       "upstreamPath": "assets/images/characters/jao-kob/versions/v2/childhood-curious-right.webp",
       "sha256": "43ab0f384fcf8a1489d6921e86f439758358fe2de381fae32e4732b977df2a61",
       "byteLength": 94202,
       "facing": "right",
-      "eyeAnchorFromTop": 0.23
+      "eyeAnchorFromTop": 0.23,
+      "derivatives": {
+        "256": {
+          "file": "childhood-curious-right-256.webp",
+          "sha256": "63eae3a9e74be5d45c8ad2b63685abdea364f532e59de812f55c42831b834014",
+          "byteLength": 9874,
+          "width": 256,
+          "height": 256
+        },
+        "512": {
+          "file": "childhood-curious-right-512.webp",
+          "sha256": "baa66fda3680cfb14dba6ab862f38e270ac45e710e4ca853b1374280b81b2804",
+          "byteLength": 25246,
+          "width": 512,
+          "height": 512
+        }
+      }
     },
     "lotus-mark.svg": {
       "upstreamPath": "assets/images/ui/lotus-mark.svg",

@@ -3,16 +3,15 @@ import { expect, IOT_STAGE0, openDock, setCode, test, UNI_C_STAGE0 } from "./fix
 // FR-MAS-002 · FR-AI-002 · FR-CIR-002: dock keyboard and focus, offline SSE tutor turns, the hazard override.
 const HAZARD = "void setup() {\n  pinMode(6, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(6, HIGH);\n  delay(500);\n}\n";
 
-test("Alt+J and Escape toggle the desktop pane and give focus back", { tag: "@desktop" }, async ({ page }) => {
+test("the desktop pane starts closed; Alt+J, the pill and Escape toggle it and give focus back", { tag: "@desktop" }, async ({ page }) => {
   await page.goto(UNI_C_STAGE0);
   const dock = page.getByRole("complementary", { name: "เจ้ากบ" });
-  await expect(dock).toBeVisible();
+  const pill = page.getByRole("button", { name: "เปิดแผงเจ้ากบ (Alt+J)" });
   const run = page.getByRole("button", { name: /^รัน/ });
   await expect(run).toBeEnabled();
-
-  await run.focus();
-  await page.keyboard.press("Escape");
+  await expect(pill).toBeVisible();
   await expect(dock).toBeHidden();
+
   await run.focus();
   await page.keyboard.press("Alt+KeyJ");
   await expect(dock).toBeVisible();
@@ -20,8 +19,11 @@ test("Alt+J and Escape toggle the desktop pane and give focus back", { tag: "@de
   await page.keyboard.press("Escape");
   await expect(dock).toBeHidden();
   await expect(run).toBeFocused();
-  await page.keyboard.press("Alt+KeyJ");
+  await pill.click();
   await expect(dock).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dock).toBeHidden();
+  await expect(pill).toBeFocused();
 });
 
 test("the tablet drawer is a modal dialog that traps Tab until Escape", { tag: "@tablet" }, async ({ page }) => {
@@ -84,6 +86,11 @@ test("a SPI-flash pin raises circuit-alert with a pin button that focuses the be
   await page.getByRole("button", { name: /^รัน/ }).click();
   const bench = page.getByRole("region", { name: "Virtual ESP32 Bench Tier 1" });
   await expect(bench.getByRole("alert")).toContainText("spi-flash-pin");
+
+  // The desktop pane comes out by itself; the drawer and the sheet would cover the controls, so they wait.
+  const pane = page.locator(".jk-dock");
+  if (test.info().project.name === "desktop") await expect(pane).toBeVisible();
+  else await expect(pane).toBeHidden();
 
   await page.getByRole("tab", { name: "หน่วยความจำและบิต" }).click();
   const dock = await openDock(page);
@@ -197,7 +204,6 @@ test("an oversized /api/ai/tutor body gets 413 with the security headers, on the
 
 test("Alt+J does nothing while the pronunciation dialog is open, and Tab stays inside it", async ({ page }) => {
   await page.goto(UNI_C_STAGE0);
-  const desktop = test.info().project.name === "desktop";
   const pill = page.getByRole("button", { name: "เปิดแผงเจ้ากบ (Alt+J)" });
   if (test.info().project.name === "mobile") {
     // Expanded once and closed: reopening would be the full modal sheet, which must still stay shut.
@@ -207,8 +213,7 @@ test("Alt+J does nothing while the pronunciation dialog is open, and Tab stays i
     await expect(pill).toBeFocused();
   }
   const dock = page.locator(".jk-dock");
-  const dockOpen = await dock.isVisible();
-  expect(dockOpen).toBe(desktop);
+  await expect(dock).toBeHidden();
 
   await page.getByRole("button", { name: "binary", exact: true }).filter({ visible: true }).first().click();
   const popover = page.getByRole("dialog", { name: /binary/ });
@@ -217,9 +222,8 @@ test("Alt+J does nothing while the pronunciation dialog is open, and Tab stays i
   expect(await focusInside()).toBe(true);
 
   await page.keyboard.press("Alt+KeyJ");
-  // Desktop keeps its side pane as it was; tablet and phone never open a dock behind the dialog.
-  if (desktop) await expect(dock).toBeVisible();
-  else await expect(dock).toBeHidden();
+  // No viewport opens a dock behind the dialog.
+  await expect(dock).toBeHidden();
   expect(await focusInside()).toBe(true);
   for (const key of ["Tab", "Shift+Tab"]) {
     for (let i = 0; i < 8; i++) {

@@ -1,0 +1,259 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · หลักสูตร SSOT §3.2 Stage 5 (iot) + NU 303203 Lab 5, Lab 6
+schemaVersion: "1.0.0"
+id: iot-stage-05-isr-relay-motor
+languageId: c-cpp
+trackId: iot
+moduleId: stage-05-isr-relay-motor
+stageNumber: 5
+titleTh: "Stage 5: Interrupt, รีเลย์ และมอเตอร์"
+titleEn: "Stage 5: Interrupts, Relay & DC Motor"
+createdAt: "2026-12-22T23:50:17+07:00"
+updatedAt: "2026-12-23T06:52:15+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      บอกได้ว่าอินเทอร์รัปต์ต่างจากการวนอ่านปุ่มอย่างไร รู้ว่ารีเลย์ Active-Low ทำงานเมื่อขาเป็น LOW และอ่านตาราง IN1, IN2,
+      ENA ของ L298N ได้
+    passCriteriaTh: >-
+      ทาย Predict สถานะรีเลย์กับมอเตอร์ได้ถูก เรียง Parsons ธง volatile ได้ และแก้โค้ดตั้งต้นจนกด BTN1 ค้างแล้วรีเลย์ปล่อย
+  tier2:
+    objectiveTh: >-
+      เขียนปุ่มหยุดด้วย ISR ที่กรองการกระเด้ง สั่งรีเลย์และมอเตอร์ตามตารางขั้นโดยไม่มี delay() ใน loop()
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเชิงกำหนดครบ 6 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว
+      และไม่มี circuit-alert แล้วปลดล็อกการ์ด 5 ใบของด่านนี้
+  tier3:
+    objectiveTh: >-
+      อธิบายแรงดันย้อนกลับของคอยล์ด้วย V = -L × (dI ÷ dt) อธิบายว่า volatile ไม่เท่ากับ atomic ทำไมต้องมี IRAM_ATTR
+      และแปลงวงจรจาก NodeMCU V.3 มาเป็น ESP32 โดยไม่ชนขา Strapping
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      void setup() {
+        pinMode(16, OUTPUT);    // รีเลย์ Active-Low
+        digitalWrite(16, HIGH);
+        pinMode(17, OUTPUT);    // IN1
+        pinMode(19, OUTPUT);    // IN2
+        digitalWrite(17, HIGH);
+        digitalWrite(19, HIGH);
+        ledcAttach(18, 5000, 8);
+        ledcWrite(18, 255);     // ENA เต็มกำลัง
+      }
+
+      void loop() {}
+    questionTh: >-
+      ทุกขาเป็น HIGH หมดเลย ทายว่ารีเลย์ดูดหรือปล่อย และมอเตอร์หมุนไปทางไหน?
+    expectedAnswer: "รีเลย์ปล่อย และมอเตอร์ไม่หมุน (เบรก)"
+    explanationTh: >-
+      โมดูลรีเลย์นี้เป็น Active-Low ขา IN ต้องเป็น LOW จึงจะมีกระแสผ่าน LED ในออปโตคัปเปลอร์ HIGH จึงแปลว่าปล่อย ส่วน L298N
+      ที่ IN1 กับ IN2 เท่ากัน ขั้วมอเตอร์ทั้งสองจะอยู่ที่แรงดันเดียวกัน มอเตอร์จึงเบรก แม้ ENA จะเต็มกำลัง
+  parsons:
+    promptTh: >-
+      เรียง 6 บรรทัดนี้ให้ ISR ตั้งธง แล้ว loop() เป็นคนทำงานหนัก (ประกาศธงก่อน ตามด้วย ISR แล้วค่อย loop)
+    solutionLines:
+      - "volatile bool pressed = false;"
+      - "void IRAM_ATTR onPress() {"
+      - "  pressed = true; }"
+      - "void loop() {"
+      - "  if (pressed) {"
+      - "    pressed = false; startStep(0); } }"
+misconceptions:
+  - id: MC-S5-04
+    wrongBeliefTh: >-
+      ใส่ `volatile` แล้วตัวแปรจะปลอดภัยเมื่อ ISR กับ `loop()` แก้พร้อมกัน
+    detectionSignal: >-
+      ใช้ `count++` ทั้งใน ISR และใน `loop()` แล้วค่าหายเป็นบางครั้ง
+    socraticCounterQuestionTh: >-
+      `count++` คืออ่าน บวก แล้วเขียน ถ้า ISR แทรกเข้ามาหลังอ่านแต่ก่อนเขียน เลขที่ ISR เพิ่งบวกไว้จะไปอยู่ที่ไหน?
+  - id: MC-S5-05
+    wrongBeliefTh: >-
+      ต่อคอยล์รีเลย์หรือมอเตอร์เข้าขา GPIO ตรง ๆ ได้ เพราะแค่ 3.3 V เหมือน LED
+    detectionSignal: >-
+      วงจรไม่มีทรานซิสเตอร์ขับหรือไม่มี `1N4007` คร่อมคอยล์ → Hardware Safety Override (`circuit-alert` `relay-missing-flyback`)
+    socraticCounterQuestionTh: >-
+      หยุดก่อน! คอยล์ 5 V กินราว 70 mA เกินงบ 20 mA ต่อขาของเราไปมาก และตอนตัดไฟจะเกิดแรงดันย้อนหลายร้อยโวลต์
+      ใช้โมดูลที่มีออปโตคัปเปลอร์กับ `1N4007` เสมอ
+    hardwareSafetyOverride: true
+  - id: MC-S5-06
+    wrongBeliefTh: >-
+      แหล่งจ่ายไฟมอเตอร์แยกจากบอร์ด จึงไม่ต้องต่อ `GND` เข้าหากัน
+    detectionSignal: >-
+      L298N ไม่มี `GND` ร่วมกับ ESP32 → Hardware Safety Override (`circuit-alert` `l298n-missing-common-gnd`)
+    socraticCounterQuestionTh: >-
+      หยุดก่อน! `3.3 V` วัดเทียบกับกราวด์ของบอร์ด ถ้า L298N ไม่รู้ว่ากราวด์ของเราอยู่ตรงไหน ก็ตีความ HIGH กับ LOW ไม่ได้
+      ต่อ `GND` ทุกแหล่งจ่ายร่วมกันก่อนจ่ายไฟ
+    hardwareSafetyOverride: true
+crossLanguageLinks:
+  - languageId: python
+    idiom: "MicroPython: Pin.irq(handler, Pin.IRQ_FALLING) + PWM(Pin(18))"
+    contrastTh: >-
+      MicroPython ผูก ISR ด้วย pin.irq() และแนะนำให้ทำน้อยที่สุดเช่นกัน งานที่ต้องจองหน่วยความจำให้เลื่อนไปทำผ่าน
+      micropython.schedule() แต่การตอบสนองช้ากว่า C++ และไม่มี IRAM_ATTR ให้เลือกเอง
+  - languageId: java
+    idiom: "volatile field + AtomicInteger"
+    contrastTh: >-
+      volatile ใน Java รับประกันลำดับการมองเห็นระหว่างเธรดด้วย ซึ่งแรงกว่า volatile ใน C แต่ count++ ก็ยังไม่ atomic เหมือนกัน
+      Java จึงมี AtomicInteger ให้ใช้ ส่วน C++ มี std::atomic
+  - languageId: rust
+    idiom: "AtomicBool / critical_section::Mutex<RefCell<T>>"
+    contrastTh: >-
+      Rust ไม่ยอมให้ ISR กับโค้ดหลักแก้ตัวแปรธรรมดาร่วมกันในโค้ดปกติ ต้องใช้ AtomicBool หรือครอบด้วย critical section
+      คอมไพเลอร์จึงจับความผิดแบบ count++ ชนกันได้ตั้งแต่ก่อนรัน
+layers:
+  history:
+    eraLabel: "1835–2024 · จากรีเลย์โทรเลขถึง LEDC บน ESP32"
+    mdxSectionId: history-actuators
+    sourceRefs:
+      - "Espressif Systems. Arduino-ESP32 Core 3.x documentation: GPIO interrupts and LEDC (ledcAttach, ledcWrite)."
+      - "Espressif Systems. ESP-IDF Programming Guide: Memory Types (IRAM) and Interrupt Allocation."
+      - "STMicroelectronics. L298 Dual Full-Bridge Driver Datasheet (truth table, total drop, enable inputs)."
+      - "NU 303203 Computer Programming Lab Manual, Part 2 theory pp. 39-44, Lab 5 pp. 45-54, Lab 6 pp. 55-68."
+  lexicon:
+    - interrupt
+    - isr
+    - volatile
+    - iram-attr
+    - debounce
+    - relay
+    - optocoupler
+    - flyback-diode
+    - h-bridge
+    - pwm
+    - duty-cycle
+    - active-low
+  mentalModel:
+    visualizerKind: isr-latency
+    mdxSectionId: mental-model-isr-latency
+  guidedLab:
+    starterCodePath: starter.ino
+    unlockCardIds:
+      - CARD-ISR-VOLATILE
+      - CARD-ISR-IRAM-ATTR
+      - CARD-HW-FLYBACK-DIODE
+      - CARD-HW-L298N-HBRIDGE
+      - CARD-HW-NODEMCU-TO-ESP32
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        ISR เหมือนคนรับโทรศัพท์หน้าร้าน รับสายแล้วจดโน้ตแปะไว้ใบเดียว ไม่ออกไปส่งของเอง คนในครัว (loop) เห็นโน้ตแล้วค่อยทำ
+        ส่วนรีเลย์ตัวนี้ทำงานกลับทาง ปล่อยคือ HIGH ลองดูว่าตอนเปิดเครื่องใครเป็นคนบอกให้รีเลย์ปล่อย
+      tier2PinpointTh: >-
+        ใน onPress ขอบสัญญาณที่มาถี่กว่าช่วงล็อกต้องไม่ผ่าน ส่วนขอบที่ผ่านต้องจดทั้งเวลาและธง ใน setup มีสองจุดให้ดู
+        จุดแรกคือสถานะเริ่มต้นของรีเลย์ Active-Low ทันทีหลังตั้งทิศทางขา จุดที่สองคือการลงทะเบียน ISR กับขอบขาลงของปุ่ม
+        ส่วน stopAll ให้คิดเรื่องลำดับ ว่ามอเตอร์กับรีเลย์ควรหยุดอะไรก่อน
+      tier3MinimalSnippetTh: |-
+        unsigned long now = millis();
+        if (now - lastEdgeMs >= LOCKOUT_MS) { lastEdgeMs = now; pressed = true; }
+        attachInterrupt(digitalPinToInterrupt(BUTTON_PIN), onPress, FALLING);
+        ledcWrite(ENA_PIN, 0);
+    benchTier: 2
+    diagramPath: ../../circuits/tier2-actuators-lcd.diagram.json
+    requiredPins:
+      - 4
+      - 16
+      - 17
+      - 18
+      - 19
+    deterministicChecks:
+      - id: runs-clockwise-tick-10-loops-60
+        descriptionTh: >-
+          เปิดเครื่องโดยไม่กดปุ่ม รีเลย์ต้องดูด (GPIO 16 เป็น LOW) และมอเตอร์หมุนตามเข็ม
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "t=0 START relay=ON"
+          - "t=0 CW"
+        expectedPinStates:
+          "4": INPUT_PULLUP
+          "16": LOW
+          "17": HIGH
+          "19": LOW
+      - id: pauses-before-reversing-tick-10-loops-300
+        descriptionTh: >-
+          ครบ 2 วินาทีต้องพัก 0.5 วินาทีก่อน แล้วจึงหมุนทวนเข็มที่ 2500 ms
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "t=0 START relay=ON"
+          - "t=0 CW"
+          - "t=2000 STOP"
+          - "t=2500 CCW"
+        expectedPinStates:
+          "16": LOW
+          "17": LOW
+          "19": HIGH
+      - id: cycle-repeats-tick-10-loops-520
+        descriptionTh: >-
+          จบแถวสุดท้ายของตารางแล้วต้องวนกลับไปหมุนตามเข็มที่ 5000 ms
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "t=0 START relay=ON"
+          - "t=0 CW"
+          - "t=2000 STOP"
+          - "t=2500 CCW"
+          - "t=4500 STOP"
+          - "t=5000 CW"
+        expectedPinStates:
+          "16": LOW
+          "17": HIGH
+          "19": LOW
+      - id: button-stops-everything-tick-10-loops-150-btn1-tap-1000-1200
+        descriptionTh: >-
+          กด BTN1 ที่ 1000 ms รอให้นิ่ง 20 ms แล้วต้องหยุดมอเตอร์และปล่อยรีเลย์ที่ 1020 ms
+          และไม่กลับมาหมุนเองตอนปล่อยปุ่ม
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "t=0 START relay=ON"
+          - "t=0 CW"
+          - "t=1020 BUTTON STOP relay=OFF"
+        expectedPinStates:
+          "16": HIGH
+          "17": LOW
+          "19": LOW
+      - id: short-glitch-is-ignored-tick-10-loops-150-btn1-tap-1000-1010
+        descriptionTh: >-
+          สัญญาณสั้นแค่ 10 ms เป็นสัญญาณรบกวน มอเตอร์ต้องหมุนต่อ
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "t=0 START relay=ON"
+          - "t=0 CW"
+        expectedPinStates:
+          "16": LOW
+          "17": HIGH
+          "19": LOW
+      - id: stop-button-held-at-boot-loops-50-btn1-held
+        descriptionTh: >-
+          ปุ่มหยุดค้างตั้งแต่เปิดเครื่อง รีเลย์ต้องปล่อยและมอเตอร์ต้องไม่เริ่ม
+        allowedEvidenceTiers:
+          - E3
+        expectedSerialLines:
+          - "t=0 BUTTON HELD relay=OFF"
+        expectedPinStates:
+          "4": INPUT_PULLUP
+          "16": HIGH
+          "17": LOW
+          "19": LOW
+  professorDefense:
+    challengePromptTh: >-
+      เล่าให้เจ้ากบฟังตั้งแต่นิ้วแตะ BTN1 จนมอเตอร์หยุด ว่า ISR, ธง volatile, การรอ 20 ms, รีเลย์ และ L298N ทำงานต่อกัน
+      อย่างไร และทำไมต้องปล่อยรีเลย์หลังจาก duty เป็น 0 แล้ว
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมต้องต่อ 1N4007 กลับขั้วคร่อมคอยล์? อธิบายด้วย V = -L × (dI ÷ dt) ว่าอะไรทำให้แรงดันพุ่ง และไดโอดเปลี่ยนตัวแปรไหน
+        ในสูตร
+      edgeCaseProbeTh: >-
+        ตอนปล่อยปุ่ม หน้าสัมผัสกระเด้งทำให้เกิดขอบขาลงอีกครั้ง โปรแกรมเฉลยแยกออกได้อย่างไรว่านี่ไม่ใช่การกดครั้งใหม่?
+        แล้วถ้าต่อรีเลย์ไว้ที่ GPIO 0 ตามเลข D3 ในสมุดแล็บจะเกิดอะไรตอนเปิดเครื่อง?
+      memoryTraceProbeTh: >-
+        pressed กับ lastEdgeMs อยู่ในแรมส่วนไหน ใครเขียน ใครอ่าน? ถ้าลบ volatile ออก คอมไพเลอร์มีสิทธิ์ทำอะไรกับ
+        if (pressed) ใน loop() ได้บ้าง?
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8

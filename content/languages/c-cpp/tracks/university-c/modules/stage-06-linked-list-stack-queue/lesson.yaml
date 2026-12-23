@@ -1,0 +1,197 @@
+# Lesson manifest · LessonManifestSchema (code-and-memory) · หลักสูตร SSOT §3.2 Stage 6
+schemaVersion: "1.0.0"
+id: university-c-stage-06-linked-list-stack-queue
+languageId: c-cpp
+trackId: university-c
+moduleId: stage-06-linked-list-stack-queue
+stageNumber: 6
+titleTh: "Stage 6: Linked List, Stack และ Queue"
+titleEn: "Stage 6: Linked List, Stack, Queue & Complexity"
+createdAt: "2026-12-22T23:50:16+07:00"
+updatedAt: "2026-12-22T23:50:16+07:00"
+workbenchMode: code-and-memory
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      วาดโหนดของ Linked List พร้อมลูกศร next ได้ บอกได้ว่า Stack หยิบตัวไหนก่อนและ Queue หยิบตัวไหนก่อน และอ่าน O(1),
+      O(n), O(n²) ออก
+    passCriteriaTh: >-
+      ทาย Predict ได้ถูกว่าโหนดไหนหลุดจากสาย และเรียง Parsons ฟังก์ชัน push ได้ถูกลำดับ
+  tier2:
+    objectiveTh: >-
+      เขียน pop, enqueue, dequeue, การค้นหา และการคืนทุกโหนดได้เอง โดย Stack กับ Queue ใช้โหนดชนิดเดียวกันบน Heap
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเชิงกำหนดครบ 5 เคส (E3) จำนวนโหนดที่คืนตรงกับที่ค้างอยู่ และไม่มีคำเตือน memory-leak แล้วใช้การ์ด
+      CARD-PTR-CALLBACK ทบทวน forEach
+  tier3:
+    objectiveTh: >-
+      อธิบายได้ว่าทำไม push ต้องรับ struct Node ** ทำไม enqueue แบบไม่มี tail จึงเป็น O(n) และเมื่อไรที่อาร์เรย์เร็วกว่า
+      Linked List ทั้งที่ O เท่ากัน พร้อมเทียบกับ Python, Java และ Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      #include <stdio.h>
+
+      struct Node {
+          int value;
+          struct Node *next;
+      };
+
+      int main(void) {
+          struct Node c = {3, NULL};
+          struct Node b = {2, &c};
+          struct Node a = {1, &b};
+          a.next = b.next;
+          for (struct Node *p = &a; p != NULL; p = p->next) {
+              printf("%d ", p->value);
+          }
+          printf("END\n");
+          return 0;
+      }
+    questionTh: >-
+      ตอนแรกสายคือ a → b → c แล้วมีบรรทัด a.next = b.next; ทายว่าลูปจะพิมพ์เลขอะไรบ้าง?
+    expectedAnswer: "1 3 END"
+    explanationTh: >-
+      b.next คือที่อยู่ของ c พอคัดลอกมาใส่ a.next สายจึงกลายเป็น a → c โหนด b ยังอยู่ในหน่วยความจำแต่ไม่มีใครเดินไปถึง
+      นี่คือวิธีลบโหนดออกจากสาย ถ้า b อยู่บน Heap ต้องเก็บที่อยู่ไว้ก่อนแล้ว free ด้วย ไม่อย่างนั้นหน่วยความจำจะรั่ว
+  parsons:
+    promptTh: >-
+      เรียง 6 บรรทัดนี้ให้เป็นฟังก์ชันวางโหนดใหม่บนหัวกอง โดยไม่ทำของเดิมหลุดหาย
+    solutionLines:
+      - "void push(struct Node **top, struct Node *node) {"
+      - "    if (node != NULL) {"
+      - "        node->next = *top;"
+      - "        *top = node;"
+      - "    }"
+      - "}"
+misconceptions:
+  - id: MC-S6-01
+    wrongBeliefTh: >-
+      คืน Linked List ทั้งสายได้ด้วย `free(head)` ครั้งเดียว
+    detectionSignal: >-
+      คำเตือน `memory-leak` หลังจบโปรแกรม จำนวนโหนดที่คืนน้อยกว่าที่จอง
+    socraticCounterQuestionTh: >-
+      เธอเรียก `malloc` ไปกี่ครั้งตอนสร้างสาย? แล้ว `free(head)` หนึ่งครั้งคืนได้กี่ห้อง?
+  - id: MC-S6-02
+    wrongBeliefTh: >-
+      `free(node)` แล้วค่อยอ่าน `node->next` ก็ได้ เพราะเพิ่งคืนไปเมื่อกี้
+    detectionSignal: >-
+      อ่านฟิลด์ของโหนดหลัง `free` (use after free, Undefined Behavior)
+    socraticCounterQuestionTh: >-
+      ที่อยู่ของโบกี้ถัดไปจดไว้ในโบกี้นี้ ถ้าเธอส่งโบกี้นี้ไปโรงหลอมก่อน จะไปอ่านที่อยู่จากไหน?
+  - id: MC-S6-03
+    wrongBeliefTh: >-
+      O(1) แปลว่าเร็วเสมอ และ O(n) แปลว่าช้าเสมอ
+    detectionSignal: >-
+      เลือก Linked List แทนอาร์เรย์เพราะเห็นว่าแทรกเป็น O(1) โดยไม่ดูว่าต้องเดินหาตำแหน่งก่อน
+    socraticCounterQuestionTh: >-
+      ข้อมูลมีแค่ 5 ตัว เดินหาครบทุกตัวใช้กี่ก้าว? แล้วถ้ามีล้านตัวล่ะ ตัว O บอกอะไรเราในสองกรณีนี้?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "list as stack, collections.deque as queue"
+    contrastTh: >-
+      list ของ Python ใช้เป็น Stack ได้ด้วย append กับ pop แต่ pop(0) เป็น O(n) เพราะต้องเลื่อนทุกตัว งานแถวคอยจึงใช้
+      collections.deque ซึ่งหยิบหัวแถวได้แบบ O(1) และไม่ต้องคืนหน่วยความจำเอง
+  - languageId: java
+    idiom: "ArrayDeque<Integer>, LinkedList<Integer>"
+    contrastTh: >-
+      Java มี ArrayDeque ที่ใช้ได้ทั้ง Stack และ Queue เอกสารของ Java เองแนะนำว่ามักเร็วกว่า LinkedList เมื่อใช้เป็นคิว
+      โหนดที่หลุดจากสายถูกตัวเก็บขยะเก็บให้ ส่วน C ต้อง free เองทุกโหนด
+  - languageId: rust
+    idiom: "VecDeque<i32>, Option<Box<Node>>"
+    contrastTh: >-
+      สายโหนดใน Rust เขียนด้วย Option<Box<Node>> ซึ่งแทน NULL ด้วย None และโหนดหนึ่งตัวมีเจ้าของได้คนเดียว จึงเก็บทั้ง head
+      และ tail แบบใน C ตรง ๆ ไม่ได้ งานทั่วไปใช้ VecDeque ที่อยู่ในไลบรารีมาตรฐาน
+layers:
+  history:
+    eraLabel: "1955–1976 · จาก Logic Theorist ถึงสัญลักษณ์ O"
+    mdxSectionId: history-lists
+    sourceRefs:
+      - "Newell, A. & Shaw, J. C. (1957). Programming the Logic Theory Machine. Proceedings of the Western Joint Computer Conference."
+      - "Knuth, D. E. (1976). Big Omicron and Big Omega and Big Theta. ACM SIGACT News 8(2)."
+      - "Kernighan, B. W. & Ritchie, D. M. (1988). The C Programming Language, 2nd ed., §6.5 (Self-referential Structures)."
+  lexicon:
+    - linked-list
+    - stack
+    - queue
+    - big-o
+    - heap
+    - pointer
+    - memory-leak
+    - function-pointer
+  mentalModel:
+    visualizerKind: call-stack
+    mdxSectionId: mental-model-call-stack
+  guidedLab:
+    starterCodePath: starter.c
+    unlockCardIds:
+      - CARD-PTR-CALLBACK
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        ขบวนรถไฟที่แต่ละโบกี้จดเลขโบกี้ถัดไปไว้ในตัว ก่อนจะปลดโบกี้หัวขบวนทิ้ง ต้องอ่านเลขโบกี้ถัดไปมาจดไว้ก่อน
+        ไม่อย่างนั้นทั้งขบวนที่เหลือจะหายไป ส่วนแถวซื้อข้าวต้องรู้ทั้งคนหัวแถวและคนท้ายแถว
+      tier2PinpointTh: >-
+        pop มี 4 จังหวะ คือเก็บค่าลง *out, ให้ *top ชี้ node->next, free(node) แล้วคืน 1 ส่วน enqueue ต้องแยกกรณี tail
+        เป็น NULL และ dequeue ต้องตั้ง tail เป็น NULL เมื่อแถวว่าง freeAll ใช้ pop วนได้เลย
+      tier3MinimalSnippetTh: |-
+        *out = node->value;
+        *top = node->next;
+        free(node);
+        q->tail->next = node; q->tail = node;
+    deterministicChecks:
+      - id: stack-and-queue-orders
+        descriptionTh: >-
+          ใส่ 1 2 3 เหมือนกัน แต่ pop ได้ 3 และ deq ได้ 1 โหนดที่ค้างอยู่ 4 ตัวต้องคืนครบ
+        allowedEvidenceTiers:
+          - E3
+        stdin: "push 1 push 2 push 3 enq 1 enq 2 enq 3 show pop deq show quit\n"
+        expectedStdout: "Stack: 3 2 1\nQueue: 1 2 3\npop 3\ndeq 1\nStack: 2 1\nQueue: 2 3\nFreed 4 nodes\n"
+      - id: empty-and-refill
+        descriptionTh: >-
+          หยิบจากกองว่างต้องไม่พัง และแถวที่ว่างแล้วกลับมาต่อใหม่ได้ ถ้าลืมตั้ง tail เป็น NULL เคสนี้จะพัง
+        allowedEvidenceTiers:
+          - E3
+        stdin: "pop deq enq 5 deq enq 6 show quit\n"
+        expectedStdout: "Stack is empty\nQueue is empty\ndeq 5\nStack:\nQueue: 6\nFreed 1 nodes\n"
+      - id: linear-search-counts-steps
+        descriptionTh: >-
+          หาเจอที่หัวแถวใช้ 1 ก้าว ท้ายแถวใช้ 3 ก้าว และไม่เจอก็ใช้ 3 ก้าว
+        allowedEvidenceTiers:
+          - E3
+        stdin: "enq 10 enq 20 enq 30 find 10 find 30 find 99 quit\n"
+        expectedStdout: "Found 10 after 1 steps\nFound 30 after 3 steps\nNo 99 after 3 steps\nFreed 3 nodes\n"
+      - id: bad-command-still-frees
+        descriptionTh: >-
+          ข้ามคำสั่งที่ไม่รู้จัก ส่วน push ที่ไม่มีตัวเลขทำให้หยุด แต่ยังต้องคืนโหนดที่ค้างอยู่
+        allowedEvidenceTiers:
+          - E3
+        stdin: "push 4 jump push x\n"
+        expectedStdout: "Unknown command: jump\npush needs a number\nFreed 1 nodes\n"
+      - id: end-of-input-without-quit
+        descriptionTh: >-
+          stdin หมดโดยไม่มี quit โปรแกรมต้องจบเองและคืนครบ 2 โหนด
+        allowedEvidenceTiers:
+          - E3
+        stdin: "push 7 enq 8\n"
+        expectedStdout: "Freed 2 nodes\n"
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่าทำไม push และ pop ต้องรับ struct Node **top ถ้ารับแค่ struct Node *top แล้วเขียน top = node;
+      ข้างใน ตัวแปร stack ใน main จะเป็นอย่างไร และโหนดที่เพิ่ง malloc มาจะไปอยู่ที่ไหน
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไม Queue ต้องเก็บ tail ไว้ด้วย? ถ้ามีแค่ head การต่อท้ายแถวที่มี n คนต้องเดินกี่ก้าว และการต่อ n คนตั้งแต่แถวว่าง
+        รวมแล้วเป็น O อะไร?
+      edgeCaseProbeTh: >-
+        ถ้า dequeue หยิบคนสุดท้ายออกแล้วลืมตั้ง tail เป็น NULL การ enq ครั้งถัดไปจะเขียนลงที่ไหน? ทำไมบางครั้งโปรแกรมดูเหมือน
+        ยังทำงานได้?
+      memoryTraceProbeTh: >-
+        วาดกล่องของ stack หลัง push 1 และ push 2 บอกว่าตัวแปรไหนอยู่บน Stack ของโปรแกรม โหนดไหนอยู่บน Heap และ next
+        ของแต่ละโหนดชี้ไปที่ไหน
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8

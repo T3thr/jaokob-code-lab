@@ -13,7 +13,7 @@ export const SYSTEM_PREFIX = `${LAYER_1_CORE_SOUL}\n${LAYER_2_CPP_IOT}`;
 /**
  * Deterministic lower-bound token estimate: 1 token per symbol, per Latin/digit run of up to
  * 6 chars, per Thai run of up to 4 chars. Real tokenizers split at least this finely.
- * shortcut: heuristic estimate, confirm with models.countTokens once CI has a GEMINI_API_KEY secret
+ * The server gets the model's own count from createTutorServer().countPrefixTokens().
  */
 export function estimateTokens(text: string): number {
   let tokens = 0;

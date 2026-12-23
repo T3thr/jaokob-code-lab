@@ -128,7 +128,13 @@ export function BenchSchematic() {
             เจ้ากบ เพื่อนร่วมแล็บประจำโต๊ะนี้
           </footer>
         </blockquote>
-        <JaoKobPortrait size={176} className="mt-2 size-32 shrink-0 md:mt-0 md:size-44" />
+        {/* 3x screens are phones, where size-32 draws 128 px. A width query here loses a race with the
+            phone viewport on first load, and the 1024 px master gets fetched as well. */}
+        <JaoKobPortrait
+          size={176}
+          sizes="(min-resolution: 2.5dppx) 128px, 176px"
+          className="mt-2 size-32 shrink-0 md:mt-0 md:size-44"
+        />
       </div>
     </figure>
   );

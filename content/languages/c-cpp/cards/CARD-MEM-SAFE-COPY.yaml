@@ -1,0 +1,22 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 4 Track iot และ university-c
+schemaVersion: "1.0.0"
+id: CARD-MEM-SAFE-COPY
+titleEn: Bounds-Checked Copy
+titleTh: คัดลอกหน่วยความจำแบบตรวจขอบ
+stageNumber: 4
+trackIds:
+  - iot
+  - university-c
+evidenceTier: E3
+visualKind: code-snippet
+summaryTh: >-
+  ก่อน memcpy ต้องรู้ขนาดปลายทางและขนาดที่ส่งมา if (len == sizeof(myData)) memcpy(&myData, data, len); ·
+  ไม่ตรงก็ทิ้งทั้งแพ็กเก็ต อย่าคัดลอกบางส่วน · สตริงใช้ strncpy(dst, src, sizeof(dst) - 1); แล้วปิดเอง
+  dst[sizeof(dst) - 1] = '\0'; เพราะ strncpy ไม่เติม '\0' เมื่อต้นทางยาวเท่ากับหรือเกินจำนวนที่สั่ง · memcpy
+  ใช้กับพื้นที่ที่ทับซ้อนกันเป็น UB ให้ใช้ memmove
+review:
+  questionTh: >-
+    char dst[4]; strncpy(dst, "NUCPE", 4); แล้ว printf("%s", dst); ผิดตรงไหน?
+  answerTh: >-
+    dst ได้ N U C P ครบ 4 ช่องโดยไม่มี '\0' printf จึงอ่านเลยขอบกล่องและเป็น UB ต้องคัดลอกไม่เกิน 3 ตัวแล้วตั้ง
+    dst[3] = '\0'

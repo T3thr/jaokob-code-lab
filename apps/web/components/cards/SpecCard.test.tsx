@@ -20,6 +20,22 @@ const PHASE_1 = [
   "CARD-TYPE-BIT-BYTE",
 ];
 
+const PHASE_2 = [
+  "CARD-BUS-ADC1-GPIO34",
+  "CARD-BUS-I2C-LCD",
+  "CARD-BUS-PWM-LEDC",
+  "CARD-HW-FLYBACK-DIODE",
+  "CARD-HW-L298N-HBRIDGE",
+  "CARD-HW-LDR-DIVIDER",
+  "CARD-HW-NODEMCU-TO-ESP32",
+  "CARD-ISR-IRAM-ATTR",
+  "CARD-ISR-VOLATILE",
+  "CARD-MEM-SAFE-COPY",
+  "CARD-PTR-CALLBACK",
+  "CARD-STRUCT-TABLE",
+];
+const CATALOG = [...PHASE_1, ...PHASE_2].sort();
+
 const cards = loadCards("c-cpp");
 const render = (card: Card) => renderToStaticMarkup(<SpecCard card={card} unlocked />);
 const figure = (html: string) => html.match(/<figure[\s\S]*<\/figure>/)?.[0] ?? "";
@@ -31,10 +47,10 @@ const byId = (id: string) => {
 };
 
 describe("<SpecCard /> per-card IC-datasheet diagrams (Batch 1.7.5)", () => {
-  it("the 13 Phase 1 cards each draw their own diagram, never a shared placeholder", () => {
-    expect(cards.map((c) => c.id).sort()).toEqual(PHASE_1);
+  it("the 25 Phase 1 and Phase 2 cards each draw their own diagram, never a shared placeholder", () => {
+    expect(cards.map((c) => c.id).sort()).toEqual(CATALOG);
     const drawn = cards.map((card) => svg(render(card)));
-    expect(new Set(drawn).size).toBe(13);
+    expect(new Set(drawn).size).toBe(CATALOG.length);
     for (const card of cards) {
       const html = figure(render(card));
       expect(html).toContain(`data-diagram="${card.id}"`);
@@ -74,6 +90,26 @@ describe("<SpecCard /> per-card IC-datasheet diagrams (Batch 1.7.5)", () => {
     expect(byId("CARD-FLOW-MILLIS-GUARD")).toContain("0xFFFFFFF0");
     expect(byId("CARD-FLOW-MILLIS-GUARD")).toContain("0x00000010");
     expect(byId("CARD-FSM-SOS")).toContain("6800");
+  });
+
+  it("Phase 2 diagrams carry the pins and numbers their summaries state", () => {
+    expect(byId("CARD-PTR-CALLBACK")).toContain("void (*handler)(int);");
+    // Same pins, in the same order, as BENCH_TIER1 LED2 to LED5.
+    expect([...byId("CARD-STRUCT-TABLE").matchAll(/>(26|27|25|33)</g)].map((m) => m[1])).toEqual(["26", "27", "25", "33"]);
+    expect(byId("CARD-MEM-SAFE-COPY")).toContain("len == sizeof(myData)");
+    expect(byId("CARD-ISR-VOLATILE")).toContain("volatile ≠ atomic");
+    expect(byId("CARD-ISR-IRAM-ATTR")).toContain("void IRAM_ATTR onPress()");
+    expect(byId("CARD-HW-FLYBACK-DIODE")).toContain("V = -L × (dI ÷ dt)");
+    expect(byId("CARD-HW-L298N-HBRIDGE")).toContain("GPIO 17 · 19 · 18");
+    expect(byId("CARD-HW-NODEMCU-TO-ESP32")).toMatch(/A0 0–1023.*GPIO 34 0–4095/s);
+    expect(byId("CARD-BUS-ADC1-GPIO34")).toContain("V = raw × 3.3 ÷ 4095");
+    for (const [ohms, raw] of [[1, 372], [10, 2048], [100, 3723]] as const) {
+      expect(Math.round((4095 * ohms) / (10 + ohms))).toBe(raw);
+      expect(byId("CARD-HW-LDR-DIVIDER")).toContain(`>${raw}<`);
+    }
+    expect((0x27).toString(2).padStart(7, "0")).toBe("0100111");
+    expect(byId("CARD-BUS-I2C-LCD")).toContain("0x27");
+    expect(byId("CARD-BUS-PWM-LEDC")).toContain("ledcAttach(18, 5000, 8)");
   });
 
   it("the SOS waveform follows SOS_PATTERN[18]: one level segment per step over 6800 ms", () => {

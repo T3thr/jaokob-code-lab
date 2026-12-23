@@ -1,4 +1,4 @@
-# คลังศัพท์แกนภาษา C (Phase 1 · Stage 0–3) · LexiconFileSchema
+# คลังศัพท์แกนภาษา C (Stage 0–6) · LexiconFileSchema
 # id ทุกตัวห้ามซ้ำกับ lexicon/embedded-iot.yaml (ตรวจโดย pnpm verify:schema)
 # คำอ่านไทยเขียนแบบแยกพยางค์ด้วยขีด เพื่อแสดงด้วยฟอนต์ Noto Sans Thai Looped ในป๊อปโอเวอร์ศัพท์
 schemaVersion: "1.0.0"
@@ -390,3 +390,254 @@ entries:
       Edsger Dijkstra เขียนบันทึก EWD831 "Why numbering should start at zero" (1982) อธิบายว่า
       ช่วงแบบครึ่งเปิด 0 ≤ i < N ทำให้จำนวนรอบเท่ากับ N - 0 พอดีและต่อช่วงกันได้โดยไม่ซ้ำ
       ภาษา C ที่นับดัชนีอาร์เรย์จาก 0 จึงเข้ากับรูป i < N อย่างลงตัว
+  - id: array
+    termEn: array
+    partOfSpeech: noun
+    stageNumber: 4
+    ipa: /əˈreɪ/
+    thaiPhonetic: อะ-เรย์
+    literalRootTh: >-
+      มาจากภาษาฝรั่งเศสเก่า areer แปลว่า "จัดให้เป็นระเบียบ" เช่น การจัดแถวทหาร
+    csMeaningTh: >-
+      ข้อมูลชนิดเดียวกันหลายตัววางติดกันในหน่วยความจำ int a[5] ใช้ 5 × 4 = 20 ไบต์ ช่องแรกคือ a[0]
+      ช่องสุดท้ายคือ a[4] ภาษา C ไม่ตรวจขอบให้ อ่านหรือเขียน a[5] จึงเป็น Undefined Behavior
+    historyNoteTh: >-
+      FORTRAN ของ IBM (1957) รองรับอาร์เรย์สูงสุด 3 มิติผ่านคำสั่ง DIMENSION ส่วนใน C เดนนิส ริตชีออกแบบ
+      ให้ชื่ออาร์เรย์แปลงเป็นที่อยู่ของช่องแรกเมื่ออยู่ในนิพจน์ กฎนี้ต่างจากภาษา B ที่เก็บพอยน์เตอร์ไว้อีกช่องหนึ่งจริง ๆ
+  - id: null-terminator
+    termEn: null terminator
+    partOfSpeech: noun
+    stageNumber: 4
+    ipa: /ˌnʌl ˈtɜː.mɪ.neɪ.tər/
+    thaiPhonetic: นัล เทอร์-มิ-เน-เทอร์
+    literalRootTh: >-
+      null มาจากละติน nullus (ไม่มีเลย) + terminator (ผู้ทำให้จบ) แปลตรงตัวว่า "ตัวว่างที่ปิดท้าย"
+    csMeaningTh: >-
+      ไบต์ค่า 0 เขียนว่า '\0' ที่บอกว่าสตริงจบตรงนี้ คำว่า "Somchai" ยาว 7 ตัวอักษรแต่ใช้ 8 ไบต์ strlen นับถึงก่อน
+      '\0' จึงได้ 7 ถ้า '\0' หายไป ฟังก์ชันสตริงจะอ่านเลยขอบกล่องต่อไปเรื่อย ๆ ซึ่งเป็น Undefined Behavior
+    historyNoteTh: >-
+      ภาษา BCPL เก็บความยาวไว้ในไบต์แรกของสตริง ภาษา B เปลี่ยนมาใช้อักขระปิดท้ายที่เขียนว่า *e แล้วภาษา C
+      รับแนวคิดนี้ต่อเป็น '\0' (Ritchie, The Development of the C Language, 1993)
+  - id: pointer
+    termEn: pointer
+    partOfSpeech: noun
+    stageNumber: 4
+    ipa: /ˈpɔɪn.tər/
+    thaiPhonetic: พอยน์-เทอร์
+    literalRootTh: >-
+      point (ชี้) + -er (ผู้กระทำ) แปลตรงตัวว่า "ตัวชี้"
+    csMeaningTh: >-
+      ตัวแปรที่เก็บที่อยู่ของข้อมูลอื่น แทนที่จะเก็บตัวข้อมูลเอง int *p = &x; ทำให้ p เก็บที่อยู่ของ x บน ESP32
+      พอยน์เตอร์ทุกชนิดมีขนาด 4 ไบต์ ชนิดที่ประกาศไว้บอกว่า *p ต้องอ่านกี่ไบต์ และ p + 1 ต้องเลื่อนไปกี่ไบต์
+    historyNoteTh: >-
+      Harold Lawson ได้รับการยกย่องว่าเป็นผู้คิดตัวแปรพอยน์เตอร์สำหรับภาษา PL/I ในปี 1964 และได้รับรางวัล
+      IEEE Computer Pioneer Award ในปี 2000 จากผลงานนี้
+  - id: address-of
+    termEn: address-of
+    partOfSpeech: operator
+    stageNumber: 4
+    ipa: /əˈdres ɒv/
+    thaiPhonetic: อะ-เดรส ออฟ
+    literalRootTh: >-
+      address (ที่อยู่) + of (ของ) แปลตรงตัวว่า "ที่อยู่ของ"
+    csMeaningTh: >-
+      ตัวดำเนินการ & วางหน้าตัวแปร ให้ผลเป็นที่อยู่ของตัวแปรนั้น เช่น scanf("%d", &x) ส่งที่อยู่ของ x ให้ scanf
+      เอาค่าไปวาง ระวังสับสนกับ & ที่คั่นระหว่างสองค่า ซึ่งเป็น AND ระดับบิต
+    historyNoteTh: >-
+      ภาษา B ของ Ken Thompson ใช้ & กับ * เป็นคู่ตรงข้ามกันอยู่ก่อนแล้ว ภาษา C รับทั้งสองเครื่องหมายมาใช้ต่อ
+      จนกลายเป็นธรรมเนียมของ C++, Go และ Rust
+  - id: dereference
+    termEn: dereference
+    partOfSpeech: verb
+    stageNumber: 4
+    ipa: /ˌdiːˈref.ər.əns/
+    thaiPhonetic: ดี-เรฟ-เฟอ-เรนซ์
+    literalRootTh: >-
+      de- (ถอดออก) + reference (การอ้างถึง) แปลตรงตัวว่า "แกะการอ้างถึงออกให้เห็นของจริง"
+    csMeaningTh: >-
+      เดินตามที่อยู่ในพอยน์เตอร์ไปหาข้อมูลจริง *p = 5; เขียนเลข 5 ลงกล่องที่ p ชี้อยู่ ส่วน p->score เป็นวิธีเขียนย่อ
+      ของ (*p).score การ dereference พอยน์เตอร์ที่เป็น NULL หรือชี้ไปที่ที่คืนไปแล้วเป็น Undefined Behavior
+    historyNoteTh: >-
+      เครื่องหมาย * มาจากตัวดำเนินการ indirection ของภาษา B ริตชีเลือกให้การประกาศหน้าตาเหมือนตอนใช้งาน
+      int *p; จึงอ่านได้ว่า "*p เป็น int"
+  - id: struct
+    termEn: struct
+    partOfSpeech: keyword
+    stageNumber: 4
+    ipa: /strʌkt/
+    thaiPhonetic: สตรักต์
+    literalRootTh: >-
+      ย่อจาก structure มาจากละติน structura แปลว่า "สิ่งที่ก่อขึ้นเป็นโครง"
+    csMeaningTh: >-
+      คำสำคัญที่รวมข้อมูลหลายชนิดเป็นก้อนเดียว เช่น ชื่อ รหัส และคะแนนของนิสิตหนึ่งคน เข้าถึงด้วยจุด s.score
+      หรือลูกศร p->score เมื่อถือเป็นพอยน์เตอร์ ขนาดจริงอาจมากกว่าผลรวมของฟิลด์เพราะคอมไพเลอร์เติม padding
+    historyNoteTh: >-
+      struct เพิ่มเข้ามาในภาษา C ราวปี 1973 และเป็นชิ้นส่วนสำคัญที่ทำให้ทีม Bell Labs เขียนเคอร์เนล Unix ใหม่ด้วย
+      ภาษา C ได้สำเร็จในปีเดียวกัน
+  - id: callback
+    termEn: callback
+    partOfSpeech: noun
+    stageNumber: 4
+    ipa: /ˈkɔːl.bæk/
+    thaiPhonetic: คอล-แบ็ก
+    literalRootTh: >-
+      call (เรียก) + back (กลับ) เหมือนฝากเบอร์ไว้แล้วให้อีกฝ่ายโทรกลับเมื่อถึงเวลา
+    csMeaningTh: >-
+      ฟังก์ชันที่เราส่งให้โค้ดส่วนอื่นเก็บไว้เรียกทีหลัง เช่น attachInterrupt(pin, onPress, FALLING) ฝาก onPress ไว้ให้ชิป
+      เรียกตอนมีคนกดปุ่ม คนเรียกกำหนดเวลา ส่วนเรากำหนดว่าจะให้ทำอะไร
+    historyNoteTh: >-
+      qsort ในไลบรารีมาตรฐานของ C เป็นตัวอย่างคลาสสิก ผู้ใช้ส่งฟังก์ชันเปรียบเทียบของตัวเองเข้าไป qsort จึงเรียงข้อมูล
+      ชนิดใดก็ได้โดยไม่ต้องรู้จักชนิดนั้นล่วงหน้า
+  - id: function-pointer
+    termEn: function pointer
+    partOfSpeech: noun
+    stageNumber: 4
+    ipa: /ˈfʌŋk.ʃən ˌpɔɪn.tər/
+    thaiPhonetic: ฟังก์-ชัน พอยน์-เทอร์
+    literalRootTh: >-
+      function (หน้าที่) + pointer (ตัวชี้) แปลตรงตัวว่า "ตัวชี้ไปยังฟังก์ชัน"
+    csMeaningTh: >-
+      ตัวแปรที่เก็บที่อยู่ของฟังก์ชัน void (*handler)(int) อ่านว่า handler ชี้ไปยังฟังก์ชันที่รับ int และไม่คืนค่า
+      วงเล็บรอบ *handler ขาดไม่ได้ เพราะ void *handler(int) คือฟังก์ชันที่คืน void * ซึ่งเป็นคนละเรื่องกัน
+    historyNoteTh: >-
+      ภาษา C ยุคแรกต้องเรียกผ่าน (*fp)() เสมอ มาตรฐาน ANSI C ปี 1989 อนุญาตให้เขียน fp() ได้ด้วย
+      ทั้งสองแบบให้ผลเหมือนกัน
+  - id: heap
+    termEn: heap
+    partOfSpeech: noun
+    stageNumber: 5
+    ipa: /hiːp/
+    thaiPhonetic: ฮีป
+    literalRootTh: >-
+      คำอังกฤษเก่า heap แปลว่า "กองของ" ที่สุมไว้โดยไม่เรียงลำดับ
+    csMeaningTh: >-
+      พื้นที่หน่วยความจำที่ขอเพิ่มระหว่างรันด้วย malloc และต้องคืนเองด้วย free ข้อมูลอยู่ได้แม้ฟังก์ชันที่ขอจบไปแล้ว
+      ต่างจากตัวแปรบน Stack ที่หายไปพร้อมเฟรม
+    historyNoteTh: >-
+      ภาษา ALGOL 68 ใช้คำว่า heap เป็นคำสำคัญสำหรับการจองแบบนี้ ชื่อพ้องกับโครงสร้างข้อมูล heap ที่
+      J. W. J. Williams เสนอในปี 1964 สำหรับ heapsort แต่เป็นคนละเรื่องกัน
+  - id: malloc
+    termEn: malloc
+    partOfSpeech: noun
+    stageNumber: 5
+    ipa: /ˈmæl.ɒk/
+    thaiPhonetic: แมล-ล็อก
+    literalRootTh: >-
+      ย่อจาก memory allocation แปลว่า "การจัดสรรหน่วยความจำ"
+    csMeaningTh: >-
+      ฟังก์ชันใน <stdlib.h> ที่ขอพื้นที่บน Heap ตามจำนวนไบต์ คืนที่อยู่ของไบต์แรก หรือคืน NULL เมื่อไม่มีที่พอ
+      พื้นที่ที่ได้ยังมีค่าไม่แน่นอน ถ้าต้องการให้เป็นศูนย์ทั้งหมดใช้ calloc และต้องตรวจ NULL ก่อนใช้ทุกครั้ง
+    historyNoteTh: >-
+      malloc อยู่ในไลบรารีของ Unix Version 7 (1979) หนังสือของ Kernighan กับ Ritchie บทที่ 8 แสดงวิธีเขียน
+      ตัวจัดสรรแบบง่ายไว้ให้ศึกษาทั้งชุด
+  - id: free
+    termEn: free
+    partOfSpeech: verb
+    stageNumber: 5
+    ipa: /friː/
+    thaiPhonetic: ฟรี
+    literalRootTh: >-
+      คำอังกฤษเก่า frēo แปลว่า "เป็นอิสระ" ในที่นี้คือปล่อยพื้นที่ให้คนอื่นใช้ต่อ
+    csMeaningTh: >-
+      ฟังก์ชันที่คืนพื้นที่ซึ่งได้จาก malloc หรือ calloc เรียกหนึ่งครั้งต่อการจองหนึ่งครั้ง free(NULL) ไม่ทำอะไรและปลอดภัย
+      แต่ free ที่อยู่เดิมซ้ำสองครั้งเป็น Undefined Behavior
+    historyNoteTh: >-
+      ภาษา C ให้คนเขียนคืนหน่วยความจำเอง ส่วน LISP มีตัวเก็บขยะอัตโนมัติ (garbage collection) มาตั้งแต่ราวปี 1959
+      Python และ Java เดินตามแนวทางของ LISP
+  - id: memory-leak
+    termEn: memory leak
+    partOfSpeech: noun
+    stageNumber: 5
+    ipa: /ˈmem.ər.i liːk/
+    thaiPhonetic: เมม-มอ-รี ลีก
+    literalRootTh: >-
+      memory (ความจำ) + leak (รั่ว) เหมือนถังที่น้ำซึมหายทีละหยด
+    csMeaningTh: >-
+      พื้นที่ Heap ที่จองไว้แล้วไม่มีพอยน์เตอร์ตัวไหนชี้ถึงอีก จึง free ไม่ได้จนกว่าโปรแกรมจะจบ โปรแกรมสั้น ๆ อาจไม่เห็นผล
+      แต่บอร์ดที่เปิดทั้งปีจะค่อย ๆ หมดหน่วยความจำจน malloc คืน NULL
+    historyNoteTh: >-
+      Reed Hastings กับ Bob Joyce เสนอเครื่องมือ Purify สำหรับจับการรั่วในงาน USENIX ปี 1992 ปัจจุบันใช้ Valgrind
+      หรือ LeakSanitizer ตรวจได้ฟรี
+  - id: dangling-pointer
+    termEn: dangling pointer
+    partOfSpeech: noun
+    stageNumber: 5
+    ipa: /ˈdæŋ.ɡəl.ɪŋ ˌpɔɪn.tər/
+    thaiPhonetic: แดง-เกิล-ลิง พอยน์-เทอร์
+    literalRootTh: >-
+      dangle (ห้อยต่องแต่ง) + pointer (ตัวชี้) เหมือนป้ายบอกทางที่ยังชี้ไปบ้านซึ่งรื้อไปแล้ว
+    csMeaningTh: >-
+      พอยน์เตอร์ที่ยังเก็บที่อยู่เดิมไว้หลังคืนพื้นที่นั้นไปแล้วหรือพื้นที่นั้นหมดอายุ การใช้ต่อเป็น Undefined Behavior (use after free)
+      ตั้งค่าเป็น NULL ทันทีหลัง free ช่วยให้ตรวจเจอได้ง่ายขึ้น
+    historyNoteTh: >-
+      ภาษา Rust (รุ่น 1.0 ปี 2015) ออกแบบ borrow checker ให้คอมไพเลอร์ปฏิเสธโค้ดที่อาจเกิดพอยน์เตอร์ห้อยแบบนี้
+      ตั้งแต่ก่อนรัน
+  - id: recursion
+    termEn: recursion
+    partOfSpeech: noun
+    stageNumber: 5
+    ipa: /rɪˈkɜː.ʃən/
+    thaiPhonetic: รี-เคอร์-ชัน
+    literalRootTh: >-
+      มาจากละติน recurrere แปลว่า "วิ่งย้อนกลับ" (re- = กลับ, currere = วิ่ง)
+    csMeaningTh: >-
+      ฟังก์ชันที่เรียกตัวเองกับปัญหาที่เล็กลง ต้องมีกรณีฐาน (base case) ที่ตอบได้ทันทีโดยไม่เรียกต่อ ถ้าไม่มี
+      เฟรมจะซ้อนกันจน Stack เต็ม
+    historyNoteTh: >-
+      บทความของ John McCarthy ปี 1960 เรื่อง LISP ใช้ฟังก์ชันเวียนเกิดเป็นแกนของภาษา และ ALGOL 60
+      ที่ออกในปีเดียวกันก็ให้ฟังก์ชันเรียกตัวเองได้
+  - id: linked-list
+    termEn: linked list
+    partOfSpeech: noun
+    stageNumber: 6
+    ipa: /ˌlɪŋkt ˈlɪst/
+    thaiPhonetic: ลิงก์ ลิสต์
+    literalRootTh: >-
+      linked (ร้อยต่อกัน) + list (รายการ) เหมือนโบกี้รถไฟที่เกี่ยวกันเป็นขบวน
+    csMeaningTh: >-
+      โครงสร้างข้อมูลที่แต่ละโหนดเก็บค่ากับที่อยู่ของโหนดถัดไป โหนดสุดท้ายชี้ NULL แทรกที่หัวแถวใช้ O(1)
+      แต่จะหาตัวที่ n ต้องเดินจากหัวไปทีละโหนด จึงเป็น O(n)
+    historyNoteTh: >-
+      Allen Newell, Cliff Shaw และ Herbert Simon พัฒนารายการแบบนี้ในภาษา IPL ราวปี 1955 ถึง 1956
+      เพื่อเขียนโปรแกรม Logic Theorist
+  - id: stack
+    termEn: stack
+    partOfSpeech: noun
+    stageNumber: 6
+    ipa: /stæk/
+    thaiPhonetic: สแตก
+    literalRootTh: >-
+      แปลว่า "กองซ้อน" เช่น กองจานที่วางซ้อนกันเป็นตั้ง
+    csMeaningTh: >-
+      โครงสร้างแบบเข้าทีหลังออกก่อน (LIFO) push วางบนสุด pop หยิบจากบนสุด ทั้งคู่เป็น O(1) Call Stack ที่เก็บเฟรม
+      ของฟังก์ชันก็ทำงานแบบเดียวกัน
+    historyNoteTh: >-
+      Friedrich L. Bauer กับ Klaus Samelson ยื่นจดสิทธิบัตรหลักการนี้ในเยอรมนีปี 1957 โดยเรียกว่า Kellerprinzip
+      (หลักการห้องใต้ดิน)
+  - id: queue
+    termEn: queue
+    partOfSpeech: noun
+    stageNumber: 6
+    ipa: /kjuː/
+    thaiPhonetic: คิว
+    literalRootTh: >-
+      ภาษาฝรั่งเศส queue แปลว่า "หาง" มาจากละติน cauda ใช้เรียกแถวคนที่ต่อยาวเหมือนหาง
+    csMeaningTh: >-
+      โครงสร้างแบบเข้าก่อนออกก่อน (FIFO) enqueue ต่อท้ายแถว dequeue หยิบจากหัวแถว ถ้าเก็บพอยน์เตอร์ทั้งหัวและท้าย
+      ทั้งคู่จะเป็น O(1) บัฟเฟอร์ของ Serial ก็เป็นคิว
+    historyNoteTh: >-
+      Agner Krarup Erlang วางรากฐานทฤษฎีแถวคอยในปี 1909 จากงานคำนวณจำนวนสายโทรศัพท์ที่โคเปนเฮเกนต้องมี
+  - id: big-o
+    termEn: big O notation
+    partOfSpeech: noun
+    stageNumber: 6
+    ipa: /ˌbɪɡ ˈəʊ nəʊˌteɪ.ʃən/
+    thaiPhonetic: บิ๊ก โอ โน-เท-ชัน
+    literalRootTh: >-
+      ตัว O มาจากคำเยอรมัน Ordnung แปลว่า "อันดับ" หรือขนาดของการเติบโต
+    csMeaningTh: >-
+      วิธีบอกว่างานโตเร็วแค่ไหนเมื่อข้อมูล n โตขึ้น O(1) คงที่ O(n) โตตามจำนวนข้อมูล O(n²) ข้อมูลเพิ่ม 10 เท่า
+      งานเพิ่มราว 100 เท่า สัญลักษณ์นี้บอกอัตราการเติบโต ไม่ได้บอกเวลาเป็นวินาที
+    historyNoteTh: >-
+      Paul Bachmann ใช้สัญลักษณ์นี้ในหนังสือทฤษฎีจำนวนปี 1894 แล้ว Edmund Landau ทำให้แพร่หลาย ต่อมา Donald Knuth
+      วางธรรมเนียมการใช้ในวิทยาการคอมพิวเตอร์ไว้ในบทความปี 1976
