@@ -1,7 +1,7 @@
-import Link from "next/link";
 import type { AnchorHTMLAttributes } from "react";
 import { resolveContentLink } from "@/lib/lesson-links";
 import { source } from "@/lib/source";
+import { PeekLink } from "./PeekPreview";
 
 const docsUrl = (path: string) => source.getPages().find((page) => page.path === path)?.url;
 
@@ -27,10 +27,11 @@ export function contentAnchor(fromPath: string) {
           {children}
         </a>
       );
+    // Peeks where the page has previews of the target, and is a plain next/link everywhere else.
     return (
-      <Link href={target} {...rest}>
+      <PeekLink href={target} {...rest}>
         {children}
-      </Link>
+      </PeekLink>
     );
   };
 }

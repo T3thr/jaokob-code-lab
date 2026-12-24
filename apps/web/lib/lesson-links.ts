@@ -21,6 +21,9 @@ export function resolveContentLink(
   // An authored circuit downloads as that exact file, not the bench's generic full export.
   const circuit = /^([a-z0-9-]+)\/tracks\/([a-z0-9-]+)\/circuits\/([a-z0-9-]+\.diagram\.json)$/.exec(target);
   if (circuit) return `/api/circuits/${circuit[1]}/${circuit[2]}/${circuit[3]}`;
+  // Cards are a flat deck on one page, so a card file maps to its anchor there and any hash of its own is moot.
+  const card = /^[a-z0-9-]+\/cards\/(CARD-[A-Z0-9-]+)\.yaml$/.exec(target);
+  if (card) return `/cards#${card[1]}`;
   if (target.startsWith("../../docs/")) {
     const url = docsUrl(target.slice("../../docs/".length));
     return url ? withHash(url, hash) : null;

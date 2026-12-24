@@ -5,11 +5,15 @@ import {
   type FrameSnapshot,
   type HardwareEvent,
   type HardwareInputs,
+  type HeapBlockSnapshot,
   type InterruptMode,
   type LogicLevel,
   MAX_STDOUT_BYTES,
+  type MemorySnapshot,
+  type PinEvent,
   type RunGuard,
   type RunResult,
+  type StepKind,
 } from "../core/port.ts";
 import { STRICT_REJECT } from "../core/nu-compat.ts";
 import type { Expr, FunctionDef, Initializer, LcdDevice, Program, Stmt, VarDecl } from "./ast.ts";
@@ -74,6 +78,12 @@ const INTERRUPT_MODES: Record<number, InterruptMode> = {
 };
 /** Live malloc/calloc bytes; past this malloc returns NULL, the way a full heap does. */
 export const MAX_HEAP_BYTES = 64 * 1024;
+/**
+ * Heap scalars one memory snapshot shows, so a 10,000-step trace of a full heap still fits in memory and
+ * inside the run's time limit. Every block counts as at least HEAP_BLOCK_COST, which allows 64 blocks.
+ */
+export const HEAP_SNAPSHOT_CELLS = 256;
+const HEAP_BLOCK_COST = 4;
 const VOID_PTR: CType = { kind: "pointer", to: T.void };
 const CHAR_PTR: CType = { kind: "pointer", to: T.char };
 
@@ -159,6 +169,54 @@ interface HeapBlock {
   line: number;
   zeroed: boolean;
   typed: boolean;
+  /** The last snapshot and the contents it shows; steps that did not write the block share it. */
+  shown?: { contents: unknown[]; block: HeapBlockSnapshot };
+}
+
+/** What an object stores, flattened: equal lists mean equal snapshots. */
+function contentsOf(slot: Slot, out: unknown[] = []): unknown[] {
+  if (slot.items) for (const item of slot.items) contentsOf(item, out);
+  else if (slot.fields) for (const field of slot.fields.values()) contentsOf(field, out);
+  else out.push(slot.n, slot.init, slot.ref?.base, slot.ref?.index);
+  return out;
+}
+
+/** Scalars one object of a type holds, without walking an object. */
+function scalarsIn(type: CType): number {
+  if (type.kind === "array") return type.length * scalarsIn(type.of);
+  if (type.kind === "struct") return type.fields.reduce((sum, f) => sum + scalarsIn(f.type), 0);
+  return 1;
+}
+
+/** The object with its inner arrays cut once `room` scalars are used up; each keeps one element. */
+function trimmed(slot: Slot, room: { cells: number }): Slot {
+  if (slot.items) {
+    const items: Slot[] = [];
+    for (const item of slot.items) {
+      if (room.cells <= 0 && items.length > 0) break;
+      items.push(trimmed(item, room));
+    }
+    return { ...slot, items };
+  }
+  if (slot.fields)
+    return {
+      ...slot,
+      fields: new Map([...slot.fields].map(([name, field]) => [name, trimmed(field, room)])),
+    };
+  room.cells--;
+  return slot;
+}
+
+/** Whether a pin going from one level to another triggers the interrupt mode. */
+function triggers(mode: InterruptMode, from: LogicLevel, to: LogicLevel): boolean {
+  if (from === to) return false;
+  // shortcut: ONLOW/ONHIGH fire once when the level arrives, re-fire while it holds when a lesson uses a level interrupt
+  return (
+    mode === "CHANGE" ||
+    (to === "HIGH"
+      ? mode === "RISING" || mode === "ONHIGH"
+      : mode === "FALLING" || mode === "ONLOW")
+  );
 }
 
 class RunAbort extends Error {
@@ -196,7 +254,20 @@ export class Machine {
   private readonly warned = new Set<string>();
   private readonly pins = new Map<number, { mode: ArduinoPinMode; level: LogicLevel }>();
   private stdout = "";
+  /** Decodes the output as it grows, so a step's length never ends inside a UTF-8 character. */
+  private readonly decoder = new TextDecoder();
+  private stdoutLength = 0;
+  /** Set while a function's first step is still to come. */
+  private entering: "call" | "isr" | null = null;
   private clockMs = 0;
+  /** Timed level changes in time order; `nextPinEvent` is the first one still ahead of the clock. */
+  private readonly pinEvents: PinEvent[];
+  private nextPinEvent = 0;
+  private readonly externalLevels = new Map<number, LogicLevel>();
+  private readonly interrupts = new Map<number, { handler: FunctionDef; mode: InterruptMode }>();
+  /** Pins whose edge waits for the running ISR; one entry per pin, like the GPIO status register. */
+  private readonly pendingInterrupts = new Set<number>();
+  private inIsr = false;
   private serialBegun = false;
   private readonly serialIn: StdinQueue;
   /** Live blocks only: free() drops a block here, so its memory can be reclaimed. */
@@ -221,10 +292,14 @@ export class Machine {
     this.result = result;
     this.stdin = { text: toBytes(options.stdin), pos: 0 };
     this.serialIn = { text: toBytes(options.hardware.serialInput ?? ""), pos: 0 };
+    this.pinEvents = [...(options.hardware.pinEvents ?? [])].sort((a, b) => a.atMs - b.atMs);
+    for (const [pin, level] of Object.entries(options.hardware.pinLevels ?? {}))
+      this.externalLevels.set(Number(pin), level);
   }
 
   run(): RunResult {
     try {
+      this.advance(0);
       for (const decl of this.program.globals) this.declareVar(decl, this.globals, true);
       let endLine: number;
       if (this.options.profile === "standard-c") {
@@ -245,7 +320,7 @@ export class Machine {
         this.callUser(setup, [], setup);
         for (let i = 0; i < this.options.maxLoopIterations; i++) {
           this.callUser(loop, [], loop);
-          this.clockMs += this.options.loopTickMs;
+          this.advance(this.options.loopTickMs);
         }
         endLine = loop.endLine;
         this.reportLeaks();
@@ -270,6 +345,9 @@ export class Machine {
     }
     if (this.events.length) this.result.hardwareEvents = this.events;
     this.result.stdout = decodeBytes(this.stdout);
+    // A UTF-8 character the program left unfinished only shows (as U+FFFD) once the output is complete.
+    const last = this.result.steps.at(-1);
+    if (last?.event === "end") last.stdoutLength = this.result.stdout.length;
     this.result.stdinRemaining = decodeBytes(this.stdin.text.slice(this.stdin.pos));
     this.result.pinTelemetry = [...this.pins]
       .sort(([a], [b]) => a - b)
@@ -310,12 +388,17 @@ export class Machine {
         at,
       );
     }
-    this.stdout += bytes.slice(0, Math.max(room, 0));
+    const kept = bytes.slice(0, Math.max(room, 0));
+    this.stdout += kept;
+    this.stdoutLength += this.decoder.decode(
+      Uint8Array.from(kept, (c) => c.charCodeAt(0)),
+      { stream: true },
+    ).length;
   }
 
   // ── trace ──────────────────────────────────────────────────────────────────
 
-  private step(line: number, event: "statement" | "end" = "statement"): void {
+  private step(line: number, kind: StepKind = "statement"): void {
     const { steps } = this.result;
     if (steps.length >= this.options.maxSteps) {
       this.fail(
@@ -330,11 +413,14 @@ export class Machine {
     steps.push({
       index: steps.length,
       line,
-      event,
+      event: kind === "end" ? "end" : "statement",
       function: frame?.fn ?? "",
       depth: this.frames.length,
       clockMs: this.clockMs,
+      kind: this.entering ?? kind,
+      stdoutLength: this.stdoutLength,
     });
+    this.entering = null;
     const callStack: FrameSnapshot[] = this.frames.map((f) => ({
       function: f.fn,
       line: f.line,
@@ -346,7 +432,49 @@ export class Machine {
       step: steps.length - 1,
       callStack,
       globals: [...this.globals].map(([name, slot]) => snapshotSlot(name, slot)),
+      ...this.heapSnapshot(),
     });
+  }
+
+  /** Live blocks in allocation order, up to HEAP_SNAPSHOT_CELLS; nothing at all for an empty heap. */
+  private heapSnapshot(): Pick<MemorySnapshot, "heap" | "heapOmitted"> {
+    if (this.heap.size === 0) return {};
+    const heap: HeapBlockSnapshot[] = [];
+    let room = HEAP_SNAPSHOT_CELLS;
+    for (const [slot, block] of this.heap) {
+      if (room <= 0) break;
+      const cells = slot.type.kind === "array" ? scalarsIn(slot.type.of) || 1 : 1;
+      const fits = Math.floor(room / cells);
+      // A block with no room for one element counts as left out, never as an empty one; the first block
+      // has nothing before it to blame, so it always shows, trimmed to the cap.
+      if (fits < 1 && heap.length > 0) break;
+      const items =
+        fits < 1
+          ? (slot.items?.slice(0, 1) ?? []).map((item) => trimmed(item, { cells: room }))
+          : (slot.items?.slice(0, fits) ?? []);
+      room -= Math.max(HEAP_BLOCK_COST, items.length * cells);
+      const contents = contentsOf({ ...slot, items });
+      const last = block.shown;
+      if (
+        last?.block.typed !== block.typed ||
+        last.contents.length !== contents.length ||
+        last.contents.some((value, i) => !Object.is(value, contents[i]))
+      ) {
+        block.shown = {
+          contents,
+          block: {
+            label: slot.label,
+            allocLine: block.line,
+            bytes: block.bytes,
+            typed: block.typed,
+            snapshot: snapshotSlot(slot.label, { ...slot, items }),
+          },
+        };
+      }
+      if (block.shown) heap.push(block.shown.block);
+    }
+    const heapOmitted = this.heap.size - heap.length;
+    return heapOmitted ? { heap, heapOmitted } : { heap };
   }
 
   // ── declarations ───────────────────────────────────────────────────────────
@@ -503,12 +631,12 @@ export class Machine {
         this.eval(s.expr);
         return undefined;
       case "if":
-        this.step(s.line);
+        this.step(s.line, "branch");
         if (this.truthy(this.eval(s.cond))) return this.exec(s.then);
         return s.otherwise ? this.exec(s.otherwise) : undefined;
       case "while":
         for (;;) {
-          this.step(s.line);
+          this.step(s.line, "loop");
           if (!this.truthy(this.eval(s.cond))) return undefined;
           const flow = this.exec(s.body);
           if (flow === "break") return undefined;
@@ -519,7 +647,7 @@ export class Machine {
           const flow = this.exec(s.body);
           if (flow === "break") return undefined;
           if (flow && flow !== "continue") return flow;
-          this.step(s.condLine);
+          this.step(s.condLine, "loop");
           if (!this.truthy(this.eval(s.cond))) return undefined;
         }
       case "for":
@@ -528,7 +656,7 @@ export class Machine {
             for (const d of s.init.decls) this.declareVar(d, this.scope(), false);
           else if (s.init?.kind === "expr") this.eval(s.init.expr);
           for (;;) {
-            this.step(s.line);
+            this.step(s.line, "loop");
             if (s.cond && !this.truthy(this.eval(s.cond))) return undefined;
             const flow = this.exec(s.body);
             if (flow === "break") return undefined;
@@ -537,7 +665,7 @@ export class Machine {
           }
         });
       case "switch": {
-        this.step(s.line);
+        this.step(s.line, "branch");
         const value = this.integer(this.eval(s.expr), s.expr);
         let start = s.body.findIndex(
           (c) => c.kind === "case" && this.integer(this.eval(c.value), c.value) === value,
@@ -559,7 +687,7 @@ export class Machine {
         this.step(s.line);
         return s.kind;
       case "return":
-        this.step(s.line);
+        this.step(s.line, "return");
         return { ret: s.value ? this.eval(s.value) : VOID };
     }
   }
@@ -1275,7 +1403,7 @@ export class Machine {
     return fn;
   }
 
-  private callUser(fn: FunctionDef, args: Value[], at: At): Value {
+  private callUser(fn: FunctionDef, args: Value[], at: At, entry: "call" | "isr" = "call"): Value {
     if (!fn.body)
       return this.fail("undefined-reference", `undefined reference to '${fn.name}'`, at);
     if (this.frames.length >= MAX_CALL_DEPTH) {
@@ -1292,10 +1420,14 @@ export class Machine {
       params.set(param.name, slot);
     });
     this.frames.push({ fn: fn.name, line: fn.line, scopes: [params] });
+    const outer = this.entering;
+    this.entering = entry;
     let flow: Flow;
     try {
       flow = this.execBlock(fn.body);
     } finally {
+      // An empty body took no step, so its mark must not land on the caller's next one.
+      this.entering = outer;
       this.endScope(this.frames.pop()?.scopes[0]);
     }
     const value = flow && typeof flow === "object" ? flow.ret : VOID;
@@ -1497,7 +1629,7 @@ export class Machine {
       }
       case "delay": {
         const ms = this.integer(args()[0] ?? VOID, e);
-        this.clockMs += convert(ms, T.ulong);
+        this.advance(convert(ms, T.ulong));
         return VOID;
       }
       case "millis":
@@ -1706,7 +1838,10 @@ export class Machine {
             "the interrupt mode must be RISING, FALLING, CHANGE, ONLOW or ONHIGH",
             e,
           );
-        // shortcut: the ISR is recorded, not run on pinEvents edges; call it at delay()/loop-tick edges when a lesson checks an ISR counter
+        this.interrupts.set(pin, {
+          handler: this.program.functions.get(handler.base.label) as FunctionDef,
+          mode,
+        });
         this.events.push({
           device: "interrupt",
           op: "attach",
@@ -1821,7 +1956,6 @@ export class Machine {
 
   // ── heap and <string.h> ────────────────────────────────────────────────────
 
-  // shortcut: heap blocks show in memorySnapshots only as pointer targets (&heap#1[0]), add a heap section when the Stage 5 Heap Visualizer lesson lands
   private allocate(bytes: number, zeroed: boolean, at: At): Value {
     const none: Value = { k: "ptr", type: VOID_PTR, base: null, index: null };
     if (bytes === 0) {
@@ -2122,11 +2256,46 @@ export class Machine {
 
   /** Level an outside circuit drives onto the pin right now, from pinLevels then timed pinEvents. */
   private externalLevel(pin: number): LogicLevel | undefined {
-    let level = this.options.hardware.pinLevels?.[pin];
-    for (const event of this.options.hardware.pinEvents ?? []) {
-      if (event.pin === pin && event.atMs <= this.clockMs) level = event.level;
+    return this.externalLevels.get(pin);
+  }
+
+  /**
+   * Moves the virtual clock, stopping at every pinEvents edge on the way so an attached ISR runs at the
+   * edge's own time. An ISR that itself waits moves the same clock; its edges stay pending until it ends.
+   */
+  private advance(ms: number): void {
+    const target = this.clockMs + ms;
+    for (;;) {
+      const event = this.pinEvents[this.nextPinEvent];
+      if (!event || !(event.atMs <= target)) break;
+      this.nextPinEvent++;
+      this.clockMs = Math.max(this.clockMs, event.atMs);
+      const mode = this.pins.get(event.pin)?.mode ?? "INPUT";
+      const before = this.inputLevel(event.pin, mode);
+      this.externalLevels.set(event.pin, event.level);
+      const interrupt = this.interrupts.get(event.pin);
+      // An OUTPUT pin reads back its own latch, so an outside level makes no edge on it.
+      if (interrupt && mode !== "OUTPUT" && triggers(interrupt.mode, before, event.level)) {
+        this.pendingInterrupts.add(event.pin);
+        this.serviceInterrupts();
+      }
     }
-    return level;
+    this.clockMs = Math.max(this.clockMs, target);
+  }
+
+  /** Runs pending handlers one at a time: an ISR never interrupts an ISR. */
+  private serviceInterrupts(): void {
+    if (this.inIsr) return;
+    this.inIsr = true;
+    try {
+      for (const pin of this.pendingInterrupts) {
+        this.pendingInterrupts.delete(pin);
+        const handler = this.interrupts.get(pin)?.handler;
+        if (handler) this.callUser(handler, [], handler, "isr");
+      }
+    } finally {
+      this.inIsr = false;
+    }
   }
 
   /** INPUT_PULLUP idles HIGH (3.3 V) and reads LOW only while a button shorts it to GND. */

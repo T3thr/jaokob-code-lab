@@ -2,6 +2,7 @@ import { BookOpenIcon, LayersIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { BRAND_CONFIG } from "@/lib/brand";
+import { DueCardsBadge } from "./DueCardsBadge";
 import { ThemeToggle } from "./ThemeToggle";
 
 const LINKS = [
@@ -29,10 +30,11 @@ export function TopBar({ start, current }: { start?: ReactNode; current?: string
             key={link.href}
             href={link.href}
             aria-current={current === link.href ? "page" : undefined}
-            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-[8px] text-sm font-medium whitespace-nowrap text-ink-secondary transition-colors duration-150 hover:bg-raised hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-accent aria-[current=page]:text-ink-primary sm:px-3 md:min-h-9"
+            className="relative inline-flex min-h-11 min-w-11 items-center justify-center rounded-[8px] text-sm font-medium whitespace-nowrap text-ink-secondary transition-colors duration-150 hover:bg-raised hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-accent aria-[current=page]:text-ink-primary sm:px-3 md:min-h-9"
           >
             <link.Icon size={18} strokeWidth={1.5} aria-hidden className="sm:hidden" />
             <span className="sr-only sm:not-sr-only">{link.label}</span>
+            {link.href === "/cards" && <DueCardsBadge />}
           </Link>
         ))}
       </nav>

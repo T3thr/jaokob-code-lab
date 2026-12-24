@@ -48,7 +48,7 @@ export async function setCode(page: Page, code: string) {
 }
 
 /** Waits until the debounced Dexie write has landed, then reads one store of the learner database. */
-export function readStore<T>(page: Page, store: "drafts" | "lessons" | "cards"): Promise<T[]> {
+export function readStore<T>(page: Page, store: "drafts" | "lessons" | "cards" | "logbook"): Promise<T[]> {
   return page.evaluate(
     (name) =>
       new Promise<T[]>((resolve, reject) => {
@@ -75,4 +75,39 @@ export async function openDock(page: Page): Promise<Locator> {
   if (await pill.isVisible()) await pill.click();
   await expect(dock).toBeVisible();
   return dock;
+}
+
+/**
+ * Every lesson diagram on the page, measured as the learner sees it, folded details opened first:
+ * its smallest rendered text in CSS px, and what is wrong with it (nothing, when it is fine).
+ */
+export function measureDiagrams(page: Page): Promise<{ title: string; minFontPx: number; overflow: number; faults: string[] }[]> {
+  return page.evaluate(async () => {
+    for (const details of document.querySelectorAll("details")) details.open = true;
+    await document.fonts.ready;
+    return [...document.querySelectorAll<HTMLElement>("figure[data-slot=diagram]")].map((figure) => {
+      const svg = figure.querySelector("svg") as SVGSVGElement;
+      const scale = svg.getScreenCTM()?.a ?? 0;
+      const { width, height } = svg.viewBox.baseVal;
+      // Ink height around the baseline, not the font's line box: Thai faces reserve far more than they draw.
+      const texts = [...svg.querySelectorAll("text")].map((text) => {
+        const { x, width: w } = text.getBBox();
+        const y = Number(text.getAttribute("y"));
+        return { text: text.textContent ?? "", x1: x, x2: x + w, y1: y - 11, y2: y + 3, px: Number.parseFloat(getComputedStyle(text).fontSize) * scale };
+      });
+      const faults = texts.flatMap((a, i) => [
+        ...(a.x1 < -0.5 || a.x2 > width + 0.5 || a.y1 < 0 || a.y2 > height ? [`"${a.text}" leaves the drawing`] : []),
+        ...texts
+          .slice(i + 1)
+          .filter((b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2)
+          .map((b) => `"${a.text}" overlaps "${b.text}"`),
+      ]);
+      return {
+        title: svg.querySelector("title")?.textContent ?? "",
+        minFontPx: Math.min(...texts.map((text) => text.px)),
+        overflow: Math.max(figure.scrollWidth - figure.clientWidth, svg.getBoundingClientRect().right - figure.getBoundingClientRect().right),
+        faults,
+      };
+    });
+  });
 }

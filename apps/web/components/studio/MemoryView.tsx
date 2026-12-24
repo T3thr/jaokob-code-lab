@@ -1,8 +1,14 @@
 "use client";
 
-import type { RunResult, VariableSnapshot } from "@cp/code-runner";
+import type {
+  HeapBlockSnapshot,
+  MemorySnapshot,
+  RunResult,
+  VariableSnapshot,
+} from "@cp/code-runner";
 import { PauseIcon, PlayIcon, RotateCcwIcon, StepBackIcon, StepForwardIcon } from "lucide-react";
 import { type ReactNode, useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
+import { ExecutionFlowView } from "./ExecutionFlowView";
 
 const PLAY_MS = 800;
 
@@ -11,7 +17,8 @@ const printable = (byte: number) => (byte >= 32 && byte < 127 ? String.fromCharC
 
 /** Bytes as hex, ASCII and, for values of 4 bytes or less, the bit pattern (little-endian, MSB first). */
 function Bytes({ v, bits }: { v: VariableSnapshot; bits: boolean }) {
-  if (!v.bytes) return <span className="text-ink-muted">ยังไม่ถูกเขียน</span>;
+  // Pointers, structs and arrays carry no bytes of their own, which does not make them unwritten.
+  if (!v.bytes) return v.value === "?" ? <span className="text-ink-muted">ยังไม่ถูกเขียน</span> : null;
   const msbFirst = [...v.bytes].reverse();
   return (
     <span className="grid gap-1">
@@ -77,6 +84,9 @@ function Variables({
     list.flatMap((v, i) => {
       const was = earlier ? twin(v, list, earlier) : undefined;
       const wrote = earlier !== null && changed(v, was);
+      const shown = v.children?.length ?? 0;
+      const elements =
+        v.type.endsWith("]") && v.children?.[0] ? Math.floor(v.size / v.children[0].size) : shown;
       return [
         <tr
           // biome-ignore lint/suspicious/noArrayIndexKey: shadowed variables share a name; the slot tells them apart
@@ -97,6 +107,11 @@ function Variables({
           </td>
           <td className="py-2 pr-3 font-mono text-xs">
             {v.value}
+            {shown < elements && (
+              <span className="block font-sans text-ink-muted">
+                แสดง {shown} ช่องแรกจาก {elements} ช่อง
+              </span>
+            )}
             {wrote && (
               <span className="block font-sans text-link">
                 {was?.bytes && !v.children?.length ? `เปลี่ยนจาก ${was.value}` : "เพิ่งเขียน"}
@@ -128,6 +143,82 @@ function Variables({
   );
 }
 
+/** Live malloc/calloc blocks, what this step wrote in them, and the blocks it freed. */
+function Heap({
+  snapshot,
+  previous,
+  bits,
+}: {
+  snapshot: MemorySnapshot;
+  previous: MemorySnapshot | undefined;
+  bits: boolean;
+}) {
+  const blocks = snapshot.heap ?? [];
+  const live = new Set(blocks.map((block) => block.label));
+  const serial = (block: HeapBlockSnapshot) => Number(block.label.slice("heap#".length));
+  const lastShown = blocks.at(-1);
+  // Past the last block of a capped list, a missing block may only have stopped fitting.
+  const freed = (previous?.heap ?? []).filter(
+    (block) =>
+      !live.has(block.label) &&
+      (!snapshot.heapOmitted || (lastShown && serial(block) < serial(lastShown))),
+  );
+  if (!blocks.length && !freed.length) return null;
+  const elements = ({ snapshot: block }: HeapBlockSnapshot) => block.children ?? [];
+  return (
+    <section aria-label="Heap" className="grid min-w-0 grid-cols-1 gap-3">
+      <h3 className="text-sm font-medium">กล่องบน Heap</h3>
+      {freed.map((block) => (
+        <p
+          key={block.label}
+          data-freed={block.label}
+          className="w-fit rounded-[4px] border border-hairline-strong px-2 py-1 text-xs text-ink-secondary"
+        >
+          <span className="font-mono">{block.label}</span> คืนด้วย free() แล้ว ({block.bytes} ไบต์)
+        </p>
+      ))}
+      {blocks.map((block) => {
+        const was = previous?.heap?.find((old) => old.label === block.label);
+        const shown = elements(block);
+        const total = shown[0] ? Math.floor(block.bytes / shown[0].size) : 0;
+        return (
+          <div
+            key={block.label}
+            data-heap={block.label}
+            className="min-w-0 rounded-[8px] border border-hairline p-3"
+          >
+            <p className="mb-2 flex flex-wrap gap-x-3 font-mono text-xs">
+              <span>{block.label}</span>
+              <span className="text-ink-muted">
+                จองที่บรรทัด {block.allocLine} · {block.bytes} B
+              </span>
+              {!was && previous && <span className="font-sans text-link">เพิ่งจอง</span>}
+            </p>
+            <Variables
+              title={
+                shown.length < total
+                  ? `แสดง ${shown.length} ช่องแรกจาก ${total} ช่อง`
+                  : block.typed
+                    ? "ช่องในกล่อง"
+                    : "ไบต์ดิบ ยังไม่มีตัวชี้กำหนดชนิดให้กล่องนี้"
+              }
+              vars={shown}
+              // A new block has nothing to compare with; what calloc zeroed is not the program's own write.
+              before={was ? elements(was) : null}
+              bits={bits}
+            />
+          </div>
+        );
+      })}
+      {snapshot.heapOmitted !== undefined && (
+        <p className="text-xs leading-5 text-ink-muted">
+          ยังมีกล่องบน Heap อีก {snapshot.heapOmitted} กล่องที่ไม่ได้แสดง
+        </p>
+      )}
+    </section>
+  );
+}
+
 const control =
   "inline-flex min-h-11 items-center gap-2 rounded-[8px] border border-hairline-strong bg-raised px-3 text-sm font-medium transition-colors duration-150 hover:border-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98] aria-disabled:cursor-not-allowed aria-disabled:opacity-60 md:min-h-9";
 
@@ -139,6 +230,8 @@ export interface MemoryViewProps {
    * no step to stand on and when the view unmounts.
    */
   onStepLineChange?: (line: number | null) => void;
+  /** The learner moved through the trace: a step, a jump or play. Showing a new result is not that. */
+  onInspect?: () => void;
 }
 
 /**
@@ -146,7 +239,7 @@ export interface MemoryViewProps {
  * globals, every value's bytes, ASCII and (with `bits`) the bit pattern of the Bitwise Trace.
  * What a step wrote is marked against the step before it.
  */
-export function MemoryView({ result, bits = false, onStepLineChange }: MemoryViewProps) {
+export function MemoryView({ result, bits = false, onStepLineChange, onInspect }: MemoryViewProps) {
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
   // A new run starts from its first step, stopped: the old position means nothing in it.
@@ -184,16 +277,20 @@ export function MemoryView({ result, bits = false, onStepLineChange }: MemoryVie
   const previous = result.memorySnapshots[index - 1];
   const go = (next: number) => {
     setPlaying(false);
-    setAt(Math.min(last, Math.max(0, next)));
+    const to = Math.min(last, Math.max(0, next));
+    setAt(to);
+    if (to !== index) onInspect?.();
   };
   function toggle() {
     if (last === 0) return;
     if (!running && index === last) setAt(0);
     setPlaying(!running);
+    if (!running) onInspect?.();
   }
   return (
     // minmax(0) tracks: the wide tables scroll in their own box instead of widening a phone page.
-    <div className="grid min-w-0 grid-cols-1 gap-4">
+    // No ligatures: "->" in a value must stay the two characters the program holds.
+    <div className="grid min-w-0 grid-cols-1 gap-4 [font-variant-ligatures:none]">
       <div className="grid gap-2">
         <label className="grid gap-2 text-sm">
           <span className="flex flex-wrap items-baseline gap-x-3 font-mono text-xs tabular-nums text-ink-secondary">
@@ -256,6 +353,7 @@ export function MemoryView({ result, bits = false, onStepLineChange }: MemoryVie
           </button>
         </fieldset>
       </div>
+      <ExecutionFlowView result={result} index={index} onSelectStep={go} bits={bits} />
       <section aria-label="Call stack" className="grid min-w-0 grid-cols-1 gap-3">
         {snapshot.callStack
           .map((frame, depth) => {
@@ -282,6 +380,7 @@ export function MemoryView({ result, bits = false, onStepLineChange }: MemoryVie
           })
           .reverse()}
       </section>
+      <Heap snapshot={snapshot} previous={previous} bits={bits} />
       <Variables
         title="ตัวแปร global"
         vars={snapshot.globals}

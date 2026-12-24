@@ -1,7 +1,7 @@
 "use client";
 
 import { XIcon } from "lucide-react";
-import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useId, useRef } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useEffectEvent, useId, useReducer, useRef } from "react";
 import { createPortal } from "react-dom";
 
 const FOCUSABLE =
@@ -21,25 +21,28 @@ export interface DialogProps {
   children: ReactNode;
 }
 
-/** Fixed coordinates under (or, near the bottom, over) the anchor, kept inside the viewport. */
+/**
+ * Fixed coordinates under (or, near the bottom, over) the anchor. The anchor may have scrolled or
+ * reflowed out of view since it was clicked, so the edge is clamped: 16 px margins, 240 px to read in.
+ */
 function placement(anchor: HTMLElement | null | undefined): CSSProperties {
   if (!anchor) return {};
   const rect = anchor.getBoundingClientRect();
-  const left = Math.max(16, Math.min(rect.left, window.innerWidth - 376));
-  const below = rect.bottom < window.innerHeight / 2;
-  const vars = below
-    ? { "--pop-left": `${left}px`, "--pop-top": `${rect.bottom + 8}px`, "--pop-bottom": "auto" }
-    : {
-        "--pop-left": `${left}px`,
-        "--pop-top": "auto",
-        "--pop-bottom": `${window.innerHeight - rect.top + 8}px`,
-      };
-  return vars as CSSProperties;
+  const height = window.innerHeight;
+  const below = rect.bottom < height / 2;
+  const lowest = height - 16 - Math.min(240, height - 32);
+  const edge = Math.max(16, Math.min(below ? rect.bottom + 8 : height - rect.top + 8, lowest));
+  return {
+    "--pop-left": `${Math.max(16, Math.min(rect.left, window.innerWidth - 376))}px`,
+    "--pop-top": below ? `${edge}px` : "auto",
+    "--pop-bottom": below ? "auto" : `${edge}px`,
+    "--pop-max": `${height - edge - 16}px`,
+  } as CSSProperties;
 }
 
 const PANEL = {
   popover:
-    "md:inset-x-auto md:top-(--pop-top) md:bottom-(--pop-bottom) md:left-(--pop-left) md:w-[360px] md:max-h-[min(560px,calc(100dvh-32px))] md:rounded-[16px]",
+    "md:inset-x-auto md:top-(--pop-top) md:bottom-(--pop-bottom) md:left-(--pop-left) md:w-[360px] md:max-h-[min(560px,var(--pop-max,calc(100dvh-32px)))] md:rounded-[16px]",
   navigation:
     "md:inset-y-0 md:right-auto md:left-0 md:w-[320px] md:max-h-none md:rounded-none md:border-r",
 };
@@ -52,6 +55,7 @@ export function Dialog({ open, onClose, title, variant, anchor, children }: Dial
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const close = useEffectEvent(onClose);
+  const [, place] = useReducer((renders: number) => renders + 1, 0);
 
   useEffect(() => {
     if (!open) return;
@@ -87,8 +91,11 @@ export function Dialog({ open, onClose, title, variant, anchor, children }: Dial
       }
     };
     document.addEventListener("keydown", onKey);
+    // Coordinates of the old viewport can put the panel, and its close button, outside the new one.
+    window.addEventListener("resize", place);
     return () => {
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", place);
       if (returnTo?.isConnected) returnTo.focus();
     };
   }, [open]);
@@ -110,7 +117,7 @@ export function Dialog({ open, onClose, title, variant, anchor, children }: Dial
         style={variant === "popover" ? placement(anchor) : undefined}
         className={`fixed inset-x-0 bottom-0 z-50 flex max-h-[85dvh] flex-col overflow-y-auto rounded-t-[16px] border border-hairline bg-surface text-ink-primary shadow-[var(--elevation-popover)] outline-none transition-[opacity,transform] duration-200 ease-workbench starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none ${PANEL[variant]}`}
       >
-        <header className="flex min-h-14 items-center gap-3 border-b border-hairline px-4">
+        <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-hairline px-4">
           <h2 id={titleId} className="min-w-0 flex-1 text-base font-medium">
             {title}
           </h2>

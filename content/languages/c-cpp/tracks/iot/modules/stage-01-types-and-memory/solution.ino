@@ -45,7 +45,7 @@ void setup() {
 }
 
 void loop() {
-  level = level + 1;               // บวกกันแบบ int ก่อน (255 + 1 = 256) แล้วตอนเก็บกลับ uint8_t ค่าถูกลดแบบโมดูโล 256 เหลือ 0
+  level = level + 1;               // บวกกันแบบ int ก่อน (255 + 1 = 256) แล้วตอนเก็บกลับ uint8_t ค่าลดแบบโมดูโล 256 เหลือ 0
   myData.b = myData.b % PACKET_ID_LIMIT + 1; // ตัวนับแพ็กเก็ต 1 ถึง 1000000: int ล้นเป็น UB จึงวนกลับเองด้วย %
   myData.c = myData.c + 0.5f;      // อุณหภูมิจำลอง
   myData.d = !myData.d;            // สลับ true/false ทุกรอบ

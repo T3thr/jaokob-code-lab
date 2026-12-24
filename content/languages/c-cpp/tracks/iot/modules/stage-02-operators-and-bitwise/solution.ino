@@ -20,7 +20,7 @@ void setup() {
   pinMode(LED3_PIN, OUTPUT);
   pinMode(LED4_PIN, OUTPUT);
   pinMode(LED5_PIN, OUTPUT);
-  pinMode(BUTTON_PIN, INPUT_PULLUP); // ปล่อย = ถูกดึงขึ้น 3.3 V (HIGH), กด = ลัดลง GND (LOW)
+  pinMode(BUTTON_PIN, INPUT_PULLUP); // ปล่อย = Pull-up ดึงขึ้น 3.3 V (HIGH), กด = ลัดลง GND (LOW)
 }
 
 void loop() {

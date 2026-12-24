@@ -22,6 +22,21 @@ describe("links inside lesson and history MDX", () => {
     expect(resolveContentLink(LESSON, "../../circuits/notes.json", docs)).toBeNull();
   });
 
+  it("maps an IC-Datasheet card file to its anchor in the deck", () => {
+    expect(resolveContentLink(LESSON, "../../../../cards/CARD-OP-BITMASK.yaml", docs)).toBe("/cards#CARD-OP-BITMASK");
+    expect(resolveContentLink(HISTORY, "../cards/CARD-MEM-ALIGNMENT-44B.yaml", docs)).toBe("/cards#CARD-MEM-ALIGNMENT-44B");
+    for (const href of [
+      "../../../../cards/card-op-bitmask.yaml",
+      "../../../../cards/CARD-.yaml",
+      "../../../../cards/CARD-OP_BITMASK.yaml",
+      "../../../../cards/OP-BITMASK.yaml",
+      "../../../../cards/nested/CARD-OP-BITMASK.yaml",
+      "../../../../lexicon/CARD-OP-BITMASK.yaml",
+      "../../../../../../cards/CARD-OP-BITMASK.yaml",
+    ])
+      expect(resolveContentLink(LESSON, href, docs), href).toBeNull();
+  });
+
   it("links public docs and leaves private ones as text", () => {
     expect(resolveContentLink(HISTORY, "../../../../docs/curriculum/2026-12-04-cpp-iot-syllabus-ssot.md", docs)).toBe(
       "/docs/curriculum/2026-12-04-cpp-iot-syllabus-ssot",

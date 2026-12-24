@@ -122,7 +122,8 @@ export function CardDeck({ cards }: { cards: Card[] }) {
           {cards.map((card) => {
             const progress = owned?.get(card.id);
             return (
-              <li key={card.id}>
+              // The target of every /cards#<CARD-ID> link; the margin keeps the Pin-1 notch in view.
+              <li key={card.id} id={card.id} className="scroll-mt-4">
                 <SpecCard card={card} unlocked={Boolean(progress)} meta={progress && dueLabel(progress, now)} />
               </li>
             );

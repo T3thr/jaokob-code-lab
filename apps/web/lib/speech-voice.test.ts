@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickVoice } from "./speech-voice";
+import { pickLocalVoice, pickVoice } from "./speech-voice";
 
 const v = (name: string, lang = "en-US") => ({ name, lang });
 // Chrome on macOS, in the order getVoices() returned it on the owner's machine.
@@ -40,5 +40,29 @@ describe("pickVoice: a clear English voice instead of the macOS novelty default"
     expect(pickVoice([v("Kanya", "th-TH"), v("Rishi", "en_IN")])?.name).toBe("Rishi");
     expect(pickVoice([v("Kanya", "th-TH")])).toBeUndefined();
     expect(pickVoice([])).toBeUndefined();
+  });
+});
+
+describe("pickLocalVoice: the fallback when a cloud voice cannot speak", () => {
+  const cloud = (name: string, lang?: string) => ({ ...v(name, lang), localService: false });
+  const local = (name: string, lang?: string) => ({ ...v(name, lang), localService: true });
+
+  it("keeps the ranks but skips cloud voices; a voice that does not say counts as local", () => {
+    const voices = [local("Albert"), local("Karen", "en-AU"), cloud("Google US English"), local("Samantha")];
+    expect(pickVoice(voices)?.name).toBe("Google US English");
+    expect(pickLocalVoice(voices)?.name).toBe("Samantha");
+    expect(pickLocalVoice([v("Samantha"), local("Karen", "en-AU")])?.name).toBe("Samantha");
+  });
+
+  it("never returns the voice that just failed", () => {
+    const voices = [local("Samantha"), local("Karen", "en-AU")];
+    expect(pickLocalVoice(voices, "Samantha")?.name).toBe("Karen");
+    expect(pickLocalVoice([local("Samantha")], "Samantha")).toBeUndefined();
+  });
+
+  it("keeps the novelty and language filters", () => {
+    expect(
+      pickLocalVoice([local("Albert"), local("Kanya", "th-TH"), cloud("Google US English")]),
+    ).toBeUndefined();
   });
 });

@@ -144,6 +144,8 @@ export interface WorkbenchProps {
   onCodeChange: (code: string) => void;
   onResult: (result: RunResult) => void;
   onChecked: (outcomes: CheckOutcome[]) => void;
+  /** The learner moved through the memory trace of a run. */
+  onInspect?: () => void;
   /** A GPIO the tutor asked to inspect; the nonce repeats a request for the same pin. */
   focusPin: { gpio: number; nonce: number } | null;
 }
@@ -378,24 +380,29 @@ export function Workbench(props: WorkbenchProps) {
       </header>
 
       {/* Heights that leave stdout, or LED1 under a safety warning, above a 900 px fold. */}
-      <div className={circuit ? "h-[320px]" : "h-[360px]"}>
-        {doc ? (
-          <CodeEditor
-            key={lessonKey}
-            initialCode={doc.code}
-            label={circuit ? "สเก็ตช์ ESP32 (.ino)" : "โปรแกรมภาษา C (main.c)"}
-            onChange={(value) => {
-              code.current = value;
-              setStepLine(null);
-              props.onCodeChange(value);
-              persist();
-            }}
-            onRun={() => void run()}
-            activeLine={tab === "memory" || tab === "trace" ? stepLine : null}
-          />
-        ) : (
-          <div className="h-full rounded-[8px] border border-hairline bg-surface" aria-busy="true" />
-        )}
+      <div className="min-w-0">
+        <div className={circuit ? "h-[320px]" : "h-[360px]"}>
+          {doc ? (
+            <CodeEditor
+              key={lessonKey}
+              initialCode={doc.code}
+              label={circuit ? "สเก็ตช์ ESP32 (.ino)" : "โปรแกรมภาษา C (main.c)"}
+              onChange={(value) => {
+                code.current = value;
+                setStepLine(null);
+                props.onCodeChange(value);
+                persist();
+              }}
+              onRun={() => void run()}
+              activeLine={tab === "memory" || tab === "trace" ? stepLine : null}
+            />
+          ) : (
+            <div className="h-full rounded-[8px] border border-hairline bg-surface" aria-busy="true" />
+          )}
+        </div>
+        <p className="mt-1 text-xs leading-4 text-ink-muted">
+          Tab / Shift+Tab ย่อหน้า · Esc แล้ว Tab ออกจากช่องโค้ด
+        </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -544,7 +551,7 @@ export function Workbench(props: WorkbenchProps) {
                 hidden={tab !== "trace"}
                 className="grid gap-4"
               >
-                <MemoryView result={result} bits onStepLineChange={markStep} />
+                <MemoryView result={result} bits onStepLineChange={markStep} onInspect={props.onInspect} />
                 {result?.pinCommands.length ? (
                   <ol className="grid gap-1 font-mono text-xs tabular-nums" aria-label="ลำดับคำสั่งที่ขา GPIO">
                     {result.pinCommands.map((c, i) => (
@@ -640,7 +647,7 @@ export function Workbench(props: WorkbenchProps) {
                 {result && resultEngine === "clang" ? (
                   <p className="text-sm leading-6 text-ink-secondary">{CLANG_NO_TRACE}</p>
                 ) : (
-                  <MemoryView result={result} onStepLineChange={markStep} />
+                  <MemoryView result={result} onStepLineChange={markStep} onInspect={props.onInspect} />
                 )}
               </div>
             </>

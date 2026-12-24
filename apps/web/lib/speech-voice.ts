@@ -2,6 +2,8 @@
 export interface VoiceLike {
   name: string;
   lang: string;
+  /** false for a cloud voice such as Google US English, which needs the network to speak. */
+  localService?: boolean;
 }
 
 /**
@@ -45,4 +47,12 @@ export function pickVoice<T extends VoiceLike>(voices: readonly T[]): T | undefi
     if (hit) return hit;
   }
   return usable.find((v) => /^en[-_]US$/i.test(v.lang)) ?? usable[0];
+}
+
+/** The clearest voice that speaks without the network, for when the picked one (`excludeName`) fails. */
+export function pickLocalVoice<T extends VoiceLike>(
+  voices: readonly T[],
+  excludeName?: string,
+): T | undefined {
+  return pickVoice(voices.filter((v) => v.localService !== false && v.name !== excludeName));
 }

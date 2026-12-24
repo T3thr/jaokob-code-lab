@@ -216,6 +216,41 @@ test("Stage 5 runs the relay and motor on Bench Tier 2, and BTN1 releases both",
   expect(errors).toEqual([]);
 });
 
+// FR-P25-FLOW-002: the trace tab replays the same relay, PWM and interrupt calls step by step.
+test("Stage 5 flow view replays pins, PWM duty, the interrupt and Serial up to the step", async ({ page }) => {
+  await page.goto("/learn/c-cpp/iot/stage-05-isr-relay-motor");
+  await setCode(page, sketch("stage-05-isr-relay-motor"));
+  await page.getByRole("button", { name: /^รัน/ }).click();
+  await expect(page.getByText(/^รันเสร็จ \d+ ขั้น$/)).toBeAttached();
+  await page.getByRole("tab", { name: "หน่วยความจำและบิต" }).click();
+  const flow = page.locator('#workbench [data-slot="execution-flow"]');
+  const pins = flow.getByRole("list", { name: "สถานะขาถึงขั้นนี้" });
+  const log = flow.getByRole("list", { name: "คำสั่งฮาร์ดแวร์ถึงขั้นนี้" });
+  await expect(flow).toContainText("ยังไม่มีคำสั่งถึงขา GPIO");
+  await expect(pins).toHaveCount(0);
+
+  const next = page.locator("#workbench").getByRole("button", { name: "ถัดไป" });
+  const stepUntil = async (text: string) => {
+    for (let i = 0; i < 60 && !(await log.allTextContents()).join().includes(text); i++) await next.click();
+    await expect(log).toContainText(text);
+  };
+  await stepUntil("digitalWrite(16, HIGH)");
+  await expect(log.getByRole("listitem").last()).toContainText("บรรทัดนี้");
+  await expect(pins).toContainText("GPIO 16OUTPUT HIGH");
+  await stepUntil("attachInterrupt(4, onPress, FALLING)");
+  await expect(pins).toContainText("GPIO 4INPUT_PULLUPFALLING → onPress()");
+  await stepUntil("ledcWrite(18, 128)");
+  await expect(pins).toContainText("GPIO 16OUTPUT LOW");
+  await expect(pins).toContainText("GPIO 18PWM 50% · duty 128 = 0b10000000");
+  await expect(flow.locator('[data-slot="flow-stdout"]')).toContainText("t=0 START relay=ON");
+  await expect(flow.locator('[data-slot="flow-stdout"]')).not.toContainText("t=0 CW");
+
+  await flow.getByRole("list", { name: "ขั้นการทำงาน" }).getByRole("button").first().press("End");
+  await expect(flow.locator('[data-slot="flow-stdout"]')).toContainText("t=0 CW");
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
 // NFR-P2-E2E-001: the sensor slider reaches the LCD text and the motor through the learner's own sketch.
 test("Stage 6 POT-1 slider on GPIO 34 drives the LCD readout and the L298N speed", async ({ page }) => {
   await page.goto(IOT_STAGE6);

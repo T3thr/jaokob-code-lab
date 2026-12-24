@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { emptyResult, type RunRequest, type RunResult } from "@cp/code-runner";
+import { emptyResult, type RunRequest, type RunResult, runCpp } from "@cp/code-runner";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -519,5 +519,42 @@ describe("<Workbench /> step debugger line", () => {
       ),
     );
     expect(line(host)).toBe("none");
+  });
+});
+
+describe("<Workbench /> editor keyboard hint (DR-W9-001)", () => {
+  it.each([
+    ["university-c", "stage-00-binary-ascii-stdio"],
+    ["iot", "stage-00-silicon-and-binary"],
+  ])("%s says how to indent and how to leave the editor, right under it", async (track, module) => {
+    const host = await mount(track, module);
+    const editor = host.querySelector('textarea[aria-label="code"]');
+    expect(editor?.parentElement?.nextElementSibling?.textContent).toBe(
+      "Tab / Shift+Tab ย่อหน้า · Esc แล้ว Tab ออกจากช่องโค้ด",
+    );
+  });
+});
+
+describe("<Workbench /> execution flow (DR-W10-001)", () => {
+  it.each([
+    ["university-c", "stage-06-linked-list-stack-queue", ["คอนโซล", "หน่วยความจำ", "ผลตรวจ"], 1],
+    [
+      "iot",
+      "stage-05-isr-relay-motor",
+      ["บอร์ด ESP32", "หน่วยความจำและบิต", "Serial และผลตรวจ", "บอร์ดจริง (E1)"],
+      1,
+    ],
+  ])("%s %s keeps its tabs, and a timeline click marks that line in the editor", async (track, module, labels, memory) => {
+    runner.run.mockImplementation(async (request) => runCpp(request));
+    const host = await mount(track, module);
+    const tabs = [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    expect(tabs.map((tab) => tab.textContent)).toEqual(labels);
+    await act(async () => button(host, /^รัน/).click());
+    act(() => tabs[memory]?.click());
+    const node = [...host.querySelectorAll<HTMLButtonElement>("ol button[data-kind]")][3];
+    act(() => node?.click());
+    const line = /บรรทัด (\d+)/.exec(node?.textContent ?? "")?.[1];
+    expect(host.querySelector('textarea[aria-label="code"]')?.getAttribute("data-line")).toBe(line);
+    expect(host.textContent).toContain("ขั้น 4/");
   });
 });

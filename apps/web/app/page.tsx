@@ -14,10 +14,9 @@ function entryTracks(): EntryTrack[] {
       return [
         {
           key: `${lang}/${trackId}`,
-          href: `/learn/${lang}/${trackId}/${first}`,
           titleTh: track.titleTh,
           mode: track.workbenchMode,
-          stages: trackLessons.map(({ stageNumber, titleTh }) => ({ stageNumber, titleTh })),
+          stages: trackLessons.map(({ moduleId, stageNumber, titleTh }) => ({ moduleId, stageNumber, titleTh })),
         },
       ];
     }),

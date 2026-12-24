@@ -1,9 +1,9 @@
 ---
 title: "Stage 4: ตาราง struct, memcpy แบบตรวจขอบ และ Callback"
 description: "Track iot · เปลี่ยนโค้ด LED 4 ดวงที่ซ้ำกันเป็นตาราง struct, แกะแพ็กเก็ตดิบด้วย memcpy หลังตรวจความยาว และฝากฟังก์ชันไว้ให้เรียกกลับด้วย Function Pointer"
-timestamp: "2026-12-22T23:50:16+07:00"
+timestamp: "2026-12-23T20:10:55+07:00"
 created_at: "2026-12-22T23:50:16+07:00"
-updated_at: "2026-12-22T23:50:16+07:00"
+updated_at: "2026-12-23T20:10:55+07:00"
 status: "active"
 owner: "main-director"
 ---
@@ -16,15 +16,20 @@ owner: "main-director"
 
 ## แผนผังขาก่อนเห็นโค้ด [#pin-ground-diagram]
 
-วงจรเดิมจาก Stage 2 ไม่ต้องต่ออะไรเพิ่ม
+วงจรเดิมจาก [Stage 2](../stage-02-operators-and-bitwise/lesson.mdx#four-leds) ไม่ต้องต่ออะไรเพิ่ม
 
-```text
- GPIO 26 --- 330 ohm --- LED2 ---+
- GPIO 27 --- 330 ohm --- LED3 ---+
- GPIO 25 --- 330 ohm --- LED4 ---+--- GND
- GPIO 33 --- 330 ohm --- LED5 ---+
- GPIO 4  --- BTN1 ---------------+
-```
+<PinoutWiringDiagram
+  title="LED สี่ดวงกับปุ่มดับไฟ"
+  caption="ลำดับในภาพคือลำดับแถวในตาราง OUTPUTS ที่เราจะเขียน"
+  board="ESP32-DevKitC V4"
+  connections={[
+    { gpio: "GPIO 26", role: "OUTPUT แถว 0", component: "330 Ω → LED2 → GND", detail: "I ≈ 3.94 mA", caution: "safe" },
+    { gpio: "GPIO 27", role: "OUTPUT แถว 1", component: "330 Ω → LED3 → GND", detail: "I ≈ 3.94 mA", caution: "safe" },
+    { gpio: "GPIO 25", role: "OUTPUT แถว 2", component: "330 Ω → LED4 → GND", detail: "I ≈ 3.94 mA", caution: "safe" },
+    { gpio: "GPIO 33", role: "OUTPUT แถว 3", component: "330 Ω → LED5 → GND", detail: "I ≈ 3.94 mA", caution: "safe" },
+    { gpio: "GPIO 4", role: "INPUT_PULLUP", component: "BTN1 → GND", detail: "กด = ดับทุกดวง", caution: "safe" },
+  ]}
+/>
 
 แต่ละดวงได้กระแส (3.3 − 2.0) ÷ 330 ≈ 3.94 mA โดยคิด Vꜰ ของ LED ที่ 2.0 V ไฟล์วงจรอยู่ที่ [tier1-4led-shift.diagram.json](../../circuits/tier1-4led-shift.diagram.json)
 
@@ -36,7 +41,7 @@ owner: "main-director"
 
 ## ภาพจำในหัว: สมุดรายชื่อกับใบส่งของ [#mental-model-stack-heap]
 
-ตาราง `struct` เหมือนสมุดรายชื่อ ทุกแถวมีช่องเหมือนกันคือ เลขขา ชื่อ และสถานะ ส่วนแพ็กเก็ตที่มาจากวิทยุเหมือนพัสดุที่มีแค่ไบต์เรียงกัน เราต้องรู้ผังข้างในก่อนถึงจะแกะได้ ลองดูว่าไบต์ของ struct วางเรียงกันอย่างไร
+ตาราง <Term id="struct">struct</Term> เหมือนสมุดรายชื่อ ทุกแถวมีช่องเหมือนกันคือ เลขขา ชื่อ และสถานะ ส่วนแพ็กเก็ตที่มาจากวิทยุเหมือนพัสดุที่มีแค่ไบต์เรียงกัน เราต้องรู้ผังข้างในก่อนถึงจะแกะได้ ลองดูว่าไบต์ของ struct วางเรียงกันอย่างไร
 
 <MentalModelSlot />
 
@@ -70,14 +75,23 @@ for (int i = 0; i < OUTPUT_COUNT; i++) {
 }
 ```
 
-ขนาดทั้งตารางหารด้วยขนาดหนึ่งแถวได้จำนวนแถว อยากเพิ่ม LED ดวงที่ห้าก็เพิ่มแถวเดียว ลูปทุกตัวทำงานต่อได้เองโดยไม่ต้องแก้
+ขนาดทั้งตารางหารด้วยขนาดหนึ่งแถวได้จำนวนแถว อยากเพิ่ม LED ดวงที่ห้าก็เพิ่มแถวเดียว ลูปทุกตัวทำงานต่อได้เองโดยไม่ต้องแก้ แบบแผนนี้สรุปไว้ในการ์ด <CardRef id="CARD-STRUCT-TABLE">ตารางข้อมูลด้วยอาร์เรย์ของ struct</CardRef>
 
-| ฟิลด์ | offset | ขนาด | หมายเหตุ |
-| :--- | :---: | :---: | :--- |
-| `pin` | 0 | 1 | ตามด้วย padding 3 ไบต์ |
-| `name` | 4 | 4 | ที่อยู่ของข้อความ ต้องเริ่มที่เลขหาร 4 ลงตัว |
-| `on` | 8 | 1 | ตามด้วย padding 3 ไบต์ |
-| หนึ่งแถว | | 12 | 4 แถวรวม 48 ไบต์ |
+<MemoryLayoutDiagram
+  title="หนึ่งแถวของ OUTPUTS บน ESP32"
+  caption="ข้อมูลจริง 6 ไบต์ แต่หนึ่งแถวกว้าง 12 เพราะพอยน์เตอร์ต้องเริ่มที่เลขซึ่งหาร 4 ลงตัว"
+  totalBytes={12}
+  cells={[
+    { label: "pin", value: "26", offset: 0, bytes: 1, kind: "data" },
+    { label: "padding", value: "ว่าง", offset: 1, bytes: 3, kind: "padding" },
+    { label: "name", value: "LED2", offset: 4, bytes: 4, kind: "pointer" },
+    { label: "on", value: "false", offset: 8, bytes: 1, kind: "data" },
+    { label: "padding", value: "ว่าง", offset: 9, bytes: 3, kind: "padding" },
+  ]}
+  note="สี่แถวรวม 48 ไบต์ ถ้าย้าย on มาต่อท้าย pin หนึ่งแถวจะเหลือ 8 ไบต์"
+/>
+
+ช่อง `name` เก็บแค่ที่อยู่ ตัวหนังสือ `LED2` อยู่ที่อื่นในหน่วยความจำ กฎการเติมช่องว่างเป็นชุดเดียวกับ [Stage 1](../stage-01-types-and-memory/lesson.mdx#mental-model-xtensa-memory)
 
 ### แกะพัสดุ: ตรวจก่อน คัดลอกทีหลัง
 
@@ -95,6 +109,41 @@ if (command.index >= OUTPUT_COUNT) return;     // ชั้นที่ 2: ค�
   fix={<>เทียบ <code>len</code> กับ <code>sizeof(command)</code> ก่อนทุกครั้ง ไม่ตรงก็ทิ้งทั้งแพ็กเก็ต</>}
 />
 
+<FlowDiagram
+  title="สองด่านใน onReceive"
+  caption="ขนาดต้องถูกก่อนถึงคัดลอกได้ ค่าข้างในต้องอยู่ในตารางก่อนถึงใช้เป็นเลขแถวได้"
+  direction="vertical"
+  steps={[
+    { id: "in", label: "ไบต์ดิบ + len", kind: "start" },
+    { id: "len", label: "len = 2 ไหม", kind: "decision" },
+    { id: "copy", label: "memcpy", detail: "2 ไบต์ลง command", kind: "process" },
+    { id: "idx", label: "index < 4 ไหม", kind: "decision" },
+    { id: "set", label: "setOutput", detail: "ไฟเปลี่ยน", kind: "end" },
+    { id: "drop", label: "Drop", detail: "ทิ้งทั้งแพ็กเก็ต", kind: "end" },
+  ]}
+  edges={[
+    { from: "in", to: "len" },
+    { from: "len", to: "copy", label: "ใช่" },
+    { from: "copy", to: "idx" },
+    { from: "idx", to: "set", label: "ใช่" },
+    { from: "len", to: "drop", label: "ไม่ใช่", style: "dashed" },
+    { from: "idx", to: "drop", label: "ไม่ใช่", style: "dashed" },
+  ]}
+/>
+
+ลำดับตรวจก่อนคัดลอกอยู่ในการ์ด <CardRef id="CARD-MEM-SAFE-COPY">คัดลอกหน่วยความจำแบบตรวจขอบ</CardRef>
+
+<DeepDive title="ทำไมต้อง memcpy ทั้งที่ cast พอยน์เตอร์สั้นกว่า">
+
+โค้ดบนอินเทอร์เน็ตจำนวนมากเขียน `const struct Command *c = (const struct Command *)data;` แล้วอ่าน `c->index` ตรงจากบัฟเฟอร์ วิธีนี้มีปัญหาสองชั้น
+
+1. **แนวของที่อยู่** บัฟเฟอร์จากวิทยุเริ่มที่เลขใดก็ได้ ถ้า `struct` มี `int` หรือ `float` แล้วที่อยู่หาร 4 ไม่ลงตัว การเข้าถึงเป็น Undefined Behavior และบางกรณีบน Xtensa จะเกิด exception ทันที
+2. **กฎเรื่องชนิด** ภาษา C และ C++ ไม่อนุญาตให้อ่านอาร์เรย์ของ `uint8_t` ผ่านพอยน์เตอร์ของ `struct` คนละชนิด (strict aliasing) คอมไพเลอร์มีสิทธิ์จัดลำดับคำสั่งโดยถือว่าสองอย่างนี้ไม่เกี่ยวกัน
+
+`memcpy` ถูกต้องทั้งสองข้อ เพราะคัดลอกทีละไบต์ลงตัวแปรที่ประกาศชนิดถูกต้องและตรงแนวอยู่แล้ว ข้อมูลไม่กี่ไบต์คอมไพเลอร์มักแปลงเป็นคำสั่งโหลดธรรมดา จึงไม่ได้ช้ากว่า
+
+</DeepDive>
+
 ### Callback: ฝากฟังก์ชันไว้ให้เรียก
 
 ```cpp
@@ -106,7 +155,7 @@ changeHandler = printChange;               // ฝากเบอร์ ไม่
 if (changeHandler != NULL) changeHandler(0, true);   // โทรกลับ
 ```
 
-อ่าน `void (*changeHandler)(int, bool)` จากข้างในออกมา `changeHandler` เป็นพอยน์เตอร์ ชี้ไปยังฟังก์ชันที่รับ `int` กับ `bool` และไม่คืนค่า
+อ่าน `void (*changeHandler)(int, bool)` จากข้างในออกมา `changeHandler` เป็น <Term id="function-pointer">พอยน์เตอร์ฟังก์ชัน</Term> ชี้ไปยังฟังก์ชันที่รับ `int` กับ `bool` และไม่คืนค่า ส่วนฟังก์ชันที่ฝากไว้ชื่อว่า <Term id="callback">callback</Term> ทวนรูปแบบได้ในการ์ด <CardRef id="CARD-PTR-CALLBACK">พอยน์เตอร์ฟังก์ชันและ Callback</CardRef>
 
 <TrapCard
   belief={<>ฝาก Callback ด้วย <code>changeHandler = printChange();</code></>}
@@ -154,6 +203,25 @@ if (changeHandler != NULL) changeHandler(0, true);   // โทรกลับ
 | `2` | 1 | `Drop len=1` | สั้นไป ไม่มีไบต์ `on` |
 | `9, 1` | 2 | `Drop index=9` | ขนาดถูก แต่ตารางมีแค่แถว 0 ถึง 3 |
 | `1, 1, 7` | 3 | `Drop len=3` | ยาวไป อาจมาจากโปรแกรมคนละรุ่น |
+
+<DeepDive title="ทุกคำและทุกเลขในไฟล์เฉลย มีไว้ทำไม">
+
+| ในโค้ด | ทำไมต้องเขียนแบบนี้ |
+| :--- | :--- |
+| `uint8_t pin;` | เลขขาบน ESP32 ไม่เกิน 39 หนึ่งไบต์จึงพอ |
+| `const char *name;` | ชี้ไปที่ข้อความในโค้ด `const` กันไม่ให้เผลอเขียนทับ เพราะการแก้ string literal เป็น Undefined Behavior |
+| `OUTPUTS[]` ไม่ใส่จำนวน | ให้คอมไพเลอร์นับจากแถวที่เขียน เพิ่มแถวแล้วไม่มีเลขที่ต้องแก้ตาม |
+| `sizeof(OUTPUTS) / sizeof(OUTPUTS[0])` | 48 ÷ 12 = 4 คำนวณตอนคอมไพล์ และใช้ได้เฉพาะจุดที่ยังเห็นอาร์เรย์ทั้งตัว |
+| `PACKETS[PACKET_COUNT][3]` | ทุกแถวต้องกว้างเท่ากัน แพ็กเก็ตสั้นจึงมี 0 ต่อท้าย ความยาวจริงดูจาก `PACKET_LENGTHS` แบบเดียวกับที่วิทยุส่ง `len` มาให้ |
+| `changeHandler = NULL` | ยังไม่มีใครฝากฟังก์ชัน ถ้าเรียกผ่าน `NULL` บอร์ดจะรีเซ็ต จึงต้องตรวจก่อนเรียกทุกครั้ง |
+| `index < 0 \|\| index >= OUTPUT_COUNT` ใน `setOutput` | `onReceive` ตรวจแล้วก็จริง แต่ฟังก์ชันนี้มีผู้เรียกมากกว่าหนึ่งที่ จึงต้องป้องกันตัวเอง |
+| `OUTPUTS[index].on == on` แล้ว `return` | สถานะเดิมไม่ต้องสั่งซ้ำ กดปุ่มค้างจึงไม่มีรายงานท่วมจอ |
+| `command.on == 1` | ไบต์จากภายนอกเป็นได้ตั้งแต่ 0 ถึง 255 เรารับเฉพาะ 1 ว่าติด ค่าอื่นนับเป็นดับ |
+| `const uint8_t *data` | ฟังก์ชันอ่านอย่างเดียว และ `uint8_t` บอกว่านี่คือไบต์ดิบ ยังไม่มีความหมาย |
+| `delay(100)` ใน `setup()` | ทดสอบหลอดทีละดวงให้ตาเห็น ใช้ `delay` ได้เพราะยังไม่มีงานอื่นให้รอ |
+| `return;` ใน `loop()` ตอนกดปุ่ม | จบรอบนี้เลย แพ็กเก็ตที่ค้างจะไม่เปิดไฟสวนกับปุ่มดับ |
+
+</DeepDive>
 
 ## ปฏิบัติการ: ตัวรับคำสั่งคุม LED [#guided-lab]
 

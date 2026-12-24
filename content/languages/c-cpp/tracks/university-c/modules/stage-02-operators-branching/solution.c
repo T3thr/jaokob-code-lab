@@ -12,7 +12,7 @@
 #define PERM_DEPOSIT (1 << 0)  /* 0001 = 1  ฝากได้ */
 #define PERM_WITHDRAW (1 << 1) /* 0010 = 2  ถอนได้ */
 #define PERM_TRANSFER (1 << 2) /* 0100 = 4  โอนได้ */
-#define FLAG_LOCKED (1 << 3)   /* 1000 = 8  บัญชีถูกล็อก */
+#define FLAG_LOCKED (1 << 3)   /* 1000 = 8  บัญชีล็อกอยู่ */
 #define MAX_AMOUNT 20000
 #define START_BALANCE 5000
 

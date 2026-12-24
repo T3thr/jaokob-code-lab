@@ -2,24 +2,9 @@
 
 import { ChevronLeftIcon, ChevronRightIcon, RotateCcwIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
+import { paint } from "@/lib/svg";
 
-/** SVG paints: design tokens only, so every diagram follows the light and dark themes. */
-export const paint = {
-  ink: "var(--color-text-primary)",
-  soft: "var(--color-text-secondary)",
-  muted: "var(--color-text-muted)",
-  surface: "var(--color-bg-surface)",
-  raised: "var(--color-bg-raised)",
-  deepest: "var(--color-bg-deepest)",
-  line: "var(--color-border-strong)",
-  accent: "var(--color-accent-primary)",
-  tint: "var(--color-accent-tint)",
-  high: "var(--color-voltage-high)",
-  low: "var(--color-voltage-low)",
-  pass: "var(--color-semantic-pass)",
-  warn: "var(--color-semantic-warn)",
-  error: "var(--color-semantic-error)",
-};
+export { paint };
 
 /** 44 px at every width: these are touch controls first. */
 export const control =

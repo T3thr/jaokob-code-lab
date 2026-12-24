@@ -5,7 +5,7 @@ import { simulateBench } from "@cp/circuit-sim";
 import type { LexiconEntry } from "@cp/curriculum-schema";
 import { type MascotEvent, type MascotState, transition } from "@cp/mascot-jaokob";
 import { JaoKobTutorDock, type TutorChatMessage } from "@cp/mascot-jaokob/react";
-import { ChevronDownIcon, MenuIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, MenuIcon, Volume2Icon } from "lucide-react";
 import {
   type CSSProperties,
   type KeyboardEvent,
@@ -13,6 +13,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -20,12 +21,13 @@ import { Dialog } from "@/components/Dialog";
 import { MASTERY_TIERS, type MasteryTier as Tier } from "@/components/tiers";
 import { TopBar } from "@/components/TopBar";
 import type { CheckOutcome } from "@/lib/checks";
-import { type LessonProgress, learnerStore } from "@/lib/db";
+import { type LessonProgress, type LogbookEntry, learnerStore } from "@/lib/db";
+import { achieved, MILESTONES, type Milestone } from "@/lib/mastery";
 import { readSse } from "@/lib/sse";
 import { type DefenseGradeView, DefensePanel } from "./DefensePanel";
 import { MentalModelContext, MentalModelExplorer } from "./explorables";
-import { LessonNav, type NavLesson, type TrackLink } from "./LessonNav";
-import { LexiconTerm } from "./LexiconTerm";
+import { EvidenceTag, LessonNav, type NavLesson, type TrackLink } from "./LessonNav";
+import { LexiconContext, LexiconTerm } from "./LexiconTerm";
 import type { ClientLesson } from "./types";
 import { WarmupContext, WarmupPanel } from "./Warmup";
 import { Workbench } from "./Workbench";
@@ -77,14 +79,67 @@ function hazardPins({ pinCommands, hardwareEvents }: RunResult, tier: 1 | 2 | 3)
   return [...new Set(pins)];
 }
 
+const CHALLENGES = Object.entries(MILESTONES) as [Milestone, (typeof MILESTONES)[Milestone]][];
+
+/** The lesson's four milestones, folded so the first paragraph and the bench keep their place. */
+function MicroChallenges({ done }: { done: ReadonlySet<Milestone> }) {
+  return (
+    <details data-slot="micro-challenges" className="group border-b border-hairline md:py-1">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-[8px] text-sm text-ink-secondary transition-colors duration-150 hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-accent md:min-h-9 [&::-webkit-details-marker]:hidden">
+        <span className="font-medium">ภารกิจย่อยของบทนี้</span>
+        <span className="font-mono text-xs text-ink-muted tabular-nums">
+          {done.size}/{CHALLENGES.length}
+        </span>
+        <ChevronDownIcon
+          size={16}
+          strokeWidth={1.5}
+          aria-hidden
+          className="mr-2 ml-auto transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+        />
+      </summary>
+      <ul className="grid gap-3 pt-2 pb-3">
+        {CHALLENGES.map(([kind, { titleTh, hintTh, evidenceTier }]) => (
+          <li
+            key={kind}
+            data-done={done.has(kind) || undefined}
+            className="flex items-start gap-2 text-sm leading-6"
+          >
+            <span aria-hidden="true" className="inline-flex h-6 w-4 shrink-0 items-center justify-center">
+              {done.has(kind) ? (
+                <CheckIcon size={16} strokeWidth={1.5} className="text-pass" />
+              ) : (
+                <span className="size-2 rounded-full border border-ink-muted" />
+              )}
+            </span>
+            <span className="grid min-w-0 flex-1">
+              <span>
+                {titleTh}
+                <span className="sr-only">{done.has(kind) ? " (ทำแล้ว)" : " (ยังไม่ได้ทำ)"}</span>
+              </span>
+              <span className="text-xs leading-5 text-ink-muted">{hintTh}</span>
+            </span>
+            {evidenceTier && (
+              <span className="inline-flex h-6 shrink-0 items-center">
+                <EvidenceTag tier={evidenceTier} />
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export function Studio(props: StudioProps) {
   const { lang, trackId, moduleId, lesson } = props;
   const lessonKey = `${lang}/${trackId}/${moduleId}`;
   const circuit = lesson.workbenchMode === "code-and-circuit";
+  const lexiconById = useMemo(() => new Map(props.lexicon.map((e) => [e.id, e])), [props.lexicon]);
 
   const [tier, setTier] = useState<Tier>(1);
   const [progress, setProgress] = useState<LessonProgress[]>([]);
   const [cardsUnlocked, setCardsUnlocked] = useState(0);
+  const [log, setLog] = useState<LogbookEntry[]>([]);
   const [storage, setStorage] = useState<"indexeddb" | "memory">("indexeddb");
   const [mascot, setMascot] = useState<MascotState>("idle");
   const [reply, setReply] = useState("");
@@ -102,6 +157,8 @@ export function Studio(props: StudioProps) {
   const draftTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** The defense explanation the 400 ms debounce has not written yet. */
   const pendingDefense = useRef<string | null>(null);
+  /** The lesson whose trace this page already logged as inspected, so stepping writes once. */
+  const inspected = useRef("");
 
   const dispatch = (event: MascotEvent) => setMascot((state) => transition(state, event));
 
@@ -123,21 +180,23 @@ export function Studio(props: StudioProps) {
 
   const refresh = useCallback(async () => {
     const store = learnerStore();
-    const [rows, cards] = await Promise.all([store.lessons(), store.cards()]);
+    const [rows, cards, entries] = await Promise.all([store.lessons(), store.cards(), store.logbook()]);
     setProgress(rows);
     setCardsUnlocked(cards.length);
+    setLog(entries);
     setStorage(store.status());
     return rows;
   }, []);
 
   // Target tier: ?tier= from the home page wins once, else the ledger, else Tier 1.
   useEffect(() => {
+    const lastVisitedAt = Date.now();
     void refresh().then((rows) => {
       const fromQuery = Number(new URLSearchParams(window.location.search).get("tier"));
       const saved = rows.find((row) => row.key === lessonKey)?.targetTier;
       const next = ([1, 2, 3] as const).find((t) => t === fromQuery) ?? saved ?? 1;
       setTier(next);
-      if (next !== saved) void learnerStore().updateLesson(lessonKey, { targetTier: next });
+      void learnerStore().updateLesson(lessonKey, { lastVisitedAt, ...(next !== saved && { targetTier: next }) });
     });
   }, [lessonKey, refresh]);
 
@@ -161,8 +220,32 @@ export function Studio(props: StudioProps) {
 
   const update = async (patch: Omit<LessonProgress, "key">) => {
     await learnerStore().updateLesson(lessonKey, patch);
-    await refresh();
+    return refresh();
   };
+
+  /** Marks a milestone in the ledger and the Lab Logbook together; the logbook keeps only the first time. */
+  async function achieve(kind: Milestone, patch: Omit<LessonProgress, "key"> = {}) {
+    const { titleTh, evidenceTier } = MILESTONES[kind];
+    const detailTh = `Stage ${lesson.stageNumber} · ${props.trackTitleTh}`;
+    await Promise.all([
+      learnerStore().updateLesson(lessonKey, { ...patch, milestones: [kind] }),
+      learnerStore().recordLog({ kind, lessonKey, titleTh, detailTh, evidenceTier }),
+    ]);
+    await refresh();
+  }
+
+  const hasParsons = Boolean(lesson.primmWarmup.parsons);
+  async function onWarmup(patch: Omit<LessonProgress, "key">) {
+    const rows = await update(patch);
+    const row = rows.find(({ key }) => key === lessonKey);
+    if (achieved(row, hasParsons).has("warmup-done")) await achieve("warmup-done");
+  }
+
+  function onInspect() {
+    if (inspected.current === lessonKey) return;
+    inspected.current = lessonKey;
+    if (!current?.milestones?.includes("memory-inspected")) void achieve("memory-inspected");
+  }
 
   function chooseTier(next: Tier) {
     setTier(next);
@@ -189,7 +272,7 @@ export function Studio(props: StudioProps) {
   async function onChecked(outcomes: CheckOutcome[]) {
     if (!outcomes.length || !outcomes.every((o) => o.passed)) return;
     const unlocked = await learnerStore().unlockCards(lesson.layers.guidedLab.unlockCardIds);
-    await update({ checksPassedAt: Date.now() });
+    await achieve("checks-passed", { checksPassedAt: Date.now() });
     const names = props.unlockCards.filter((c) => unlocked.includes(c.id)).map((c) => c.titleTh);
     dispatch({ type: "TUTOR_REPLY", state: "celebrating" });
     say(
@@ -284,7 +367,7 @@ export function Studio(props: StudioProps) {
     if (!response.ok || !body.available) throw new Error(`defense ${response.status}`);
     const { grade } = body;
     if (grade.passed) {
-      await update({ defenseSealedAt: Date.now() });
+      await achieve("defense-sealed", { defenseSealedAt: Date.now() });
       dispatch({ type: "TUTOR_REPLY", state: "celebrating" });
       say(`ได้ ${grade.total}/10 ผ่าน Professor Defense แล้ว รับตราประทับของด่านนี้ไปได้เลย`, "celebrating");
     } else {
@@ -334,18 +417,19 @@ export function Studio(props: StudioProps) {
     window.addEventListener("pointerup", stop);
   }
 
-  const passed = new Set(
-    progress
-      .filter((row) => row.checksPassedAt && row.key.startsWith(`${lang}/${trackId}/`))
-      .map((row) => row.key.split("/")[2] ?? ""),
-  );
   const nav = {
     lang,
     trackId,
     moduleId,
     tracks: props.tracks,
     lessons: props.trackLessons,
-    passed,
+    progress: new Map(
+      props.trackLessons.flatMap(({ moduleId: id }) => {
+        const row = progress.find(({ key }) => key === `${lang}/${trackId}/${id}`);
+        return row ? [[id, row] as const] : [];
+      }),
+    ),
+    log,
     ledger: {
       cardsUnlocked,
       cardsTotal: props.cardsTotal,
@@ -368,8 +452,8 @@ export function Studio(props: StudioProps) {
       warmup={lesson.primmWarmup}
       seed={lesson.id}
       done={{ predict: current?.predictDone === true, parsons: current?.parsonsDone === true }}
-      onPredictDone={() => void update({ predictDone: true })}
-      onParsonsDone={() => void update({ parsonsDone: true })}
+      onPredictDone={() => void onWarmup({ predictDone: true })}
+      onParsonsDone={() => void onWarmup({ parsonsDone: true })}
     />
   );
   const explorer = <MentalModelExplorer kind={layers.mentalModel.visualizerKind} />;
@@ -494,15 +578,18 @@ export function Studio(props: StudioProps) {
               </details>
             </section>
 
+            <MicroChallenges done={achieved(current, hasParsons)} />
+
             {/* One scrolling row on a phone keeps the first paragraph in the upper half of the screen; the edge fade says there is more. */}
             <section
               id="lexicon"
               aria-labelledby="lexicon-title"
               className="mt-2 flex scroll-mt-14 items-baseline gap-x-3 md:mt-3"
             >
-              <h2 id="lexicon-title" className="shrink-0 text-sm font-medium max-md:sr-only">
+              <h2 id="lexicon-title" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium max-md:sr-only">
                 ศัพท์
                 <span className="sr-only">และเสียงอ่านของบทนี้</span>
+                <Volume2Icon size={16} strokeWidth={1.5} aria-hidden className="text-ink-muted" />
               </h2>
               <ul className="flex min-w-0 gap-1 max-md:-mx-4 max-md:scroll-px-12 max-md:overflow-x-auto max-md:mask-r-from-[calc(100%-3rem)] max-md:pr-12 max-md:pl-3 md:flex-wrap">
                 {props.lexicon.map((entry) => (
@@ -515,7 +602,9 @@ export function Studio(props: StudioProps) {
 
             <MentalModelContext value={explorer}>
               <WarmupContext value={warmup}>
-                <div className="prose mt-8 max-w-none min-w-0">{props.children}</div>
+                <LexiconContext value={lexiconById}>
+                  <div className="prose mt-8 max-w-none min-w-0">{props.children}</div>
+                </LexiconContext>
               </WarmupContext>
             </MentalModelContext>
             {!props.mentalModelInBody && <div className="mt-8">{explorer}</div>}
@@ -582,6 +671,7 @@ export function Studio(props: StudioProps) {
               }}
               onResult={onResult}
               onChecked={(outcomes) => void onChecked(outcomes)}
+              onInspect={onInspect}
               focusPin={focusPin}
             />
           </div>

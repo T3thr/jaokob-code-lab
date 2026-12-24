@@ -64,6 +64,13 @@ export interface RunRequest {
   compatMode?: CompatMode;
 }
 
+/**
+ * How control reached or leaves a step. "call" and "isr" mark the first step inside a function just
+ * entered, whatever statement it is; "return" is a return statement; "branch" is an if or switch;
+ * "loop" is one evaluation of a loop condition.
+ */
+export type StepKind = "statement" | "call" | "return" | "branch" | "loop" | "isr" | "end";
+
 export interface ExecutionStep {
   index: number;
   line: number;
@@ -71,6 +78,9 @@ export interface ExecutionStep {
   function: string;
   depth: number;
   clockMs: number;
+  kind?: StepKind;
+  /** UTF-16 length of the output on arrival here: `result.stdout.slice(0, stdoutLength)`. */
+  stdoutLength?: number;
 }
 
 /** One object in memory with its Xtensa ILP32 size; `bytes` is little-endian and null until written. */
@@ -91,11 +101,28 @@ export interface FrameSnapshot {
   locals: VariableSnapshot[];
 }
 
+/**
+ * One live malloc/calloc block. `label` is what pointers show (`&heap#1[0]`) and `typed` turns true once
+ * a pointer type claims the block. A block past the snapshot cap keeps its full `bytes` and
+ * `snapshot.size`, with only its first elements in `snapshot.children`.
+ */
+export interface HeapBlockSnapshot {
+  label: string;
+  allocLine: number;
+  bytes: number;
+  typed: boolean;
+  snapshot: VariableSnapshot;
+}
+
 /** memorySnapshots[i] is the state on arrival at steps[i]. */
 export interface MemorySnapshot {
   step: number;
   callStack: FrameSnapshot[];
   globals: VariableSnapshot[];
+  /** Live blocks in allocation order; absent while the heap is empty. */
+  heap?: HeapBlockSnapshot[];
+  /** Live blocks the snapshot cap left out of `heap`; absent when `heap` is complete. */
+  heapOmitted?: number;
 }
 
 export interface StdinBufferSnapshot {

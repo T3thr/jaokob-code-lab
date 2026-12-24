@@ -2,16 +2,18 @@
 
 import { ArrowRightIcon, CpuIcon, SquareTerminalIcon } from "lucide-react";
 import Link from "next/link";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
+import { type LessonProgress, learnerStore } from "@/lib/db";
+import { lastVisited, resumeIndex } from "@/lib/mastery";
 import { MASTERY_TIERS, type MasteryTier } from "./tiers";
 
 export interface EntryTrack {
+  /** "<lang>/<track>": the prefix of its lessons' ledger keys and of their /learn URLs. */
   key: string;
-  href: string;
   titleTh: string;
   /** Drives the icon and the one-line promise; never shown as text. */
   mode: "code-and-memory" | "code-and-circuit";
-  stages: { stageNumber: number; titleTh: string }[];
+  stages: { moduleId: string; stageNumber: number; titleTh: string }[];
 }
 
 const MODE = {
@@ -28,24 +30,58 @@ const MODE = {
 /** Lesson titles are authored as "Stage N: ..."; the rail already carries the number. */
 const bare = (title: string) => title.replace(/^Stage \d+:\s*/, "");
 
+/** A rail node by what its stage has earned; `here` is where the learner starts or continues. */
+function node(row: LessonProgress | undefined, here: boolean) {
+  const fill = row?.checksPassedAt ? "bg-pass" : "";
+  if (row?.defenseSealedAt) return `border-accent ring-1 ring-accent ${fill}`;
+  if (fill) return `border-pass ${fill}`;
+  return here
+    ? "border-ink-muted bg-ink-muted group-has-[:checked]:border-accent group-has-[:checked]:bg-accent"
+    : "border-ink-muted";
+}
+
 const focusRing =
   "has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent";
 
-/** Pick a track and a goal, then go straight into Stage 0. Native radios keep it keyboard-ready. */
+/**
+ * Pick a track and a goal, then go straight into Stage 0, or back to where the ledger says the learner
+ * left off. Native radios keep it keyboard-ready.
+ */
 export function HomeEntry({ tracks }: { tracks: EntryTrack[] }) {
-  const [track, setTrack] = useState(tracks[0]?.key ?? "");
-  const [tier, setTier] = useState<MasteryTier>(1);
+  // Null until the learner picks: the ledger, read after hydration, then sets the default.
+  const [picked, setPicked] = useState<string | null>(null);
+  const [pickedTier, setPickedTier] = useState<MasteryTier | null>(null);
+  const [ledger, setLedger] = useState<ReadonlyMap<string, LessonProgress>>(new Map());
   const helpId = useId();
-  const chosen = tracks.find((t) => t.key === track) ?? tracks[0];
+
+  useEffect(() => {
+    void learnerStore()
+      .lessons()
+      .then((rows) => setLedger(new Map(rows.map((row) => [row.key, row]))));
+  }, []);
+
+  const entries = tracks.map((t) => {
+    const rows = t.stages.map((stage) => ledger.get(`${t.key}/${stage.moduleId}`));
+    const resume = resumeIndex(rows);
+    return { ...t, rows, resume, here: resume ?? 0, last: lastVisited(rows) };
+  });
+  const recent = lastVisited(entries.map((t) => (t.resume === null ? undefined : t.last)));
+  const chosen =
+    entries.find((t) => t.key === picked) ?? entries.find((t) => recent && t.last === recent) ?? entries[0];
+  const next = chosen?.stages[chosen.here];
+  // The link carries ?tier=, which overrides the saved goal, so it must start from that goal.
+  const tier = pickedTier ?? chosen?.rows[chosen.here]?.targetTier ?? chosen?.last?.targetTier ?? 1;
   const goal = MASTERY_TIERS.find((t) => t.tier === tier) ?? MASTERY_TIERS[0];
   return (
     <form className="grid gap-6" onSubmit={(event) => event.preventDefault()}>
       <fieldset className="grid gap-3">
         <legend className="mb-2 text-base font-medium">อยากเริ่มจากทางไหน</legend>
         <div className="grid gap-3 md:grid-cols-2">
-          {tracks.map((t) => {
+          {entries.map((t) => {
             const { Icon, promiseTh } = MODE[t.mode];
-            const first = t.stages[0];
+            const here = t.stages[t.here];
+            const passed = t.rows.filter((row) => row?.checksPassedAt).length;
+            const seals = t.rows.filter((row) => row?.defenseSealedAt).length;
             return (
               <label
                 key={t.key}
@@ -55,20 +91,25 @@ export function HomeEntry({ tracks }: { tracks: EntryTrack[] }) {
                   type="radio"
                   name="track"
                   value={t.key}
-                  checked={track === t.key}
-                  onChange={() => setTrack(t.key)}
+                  checked={chosen?.key === t.key}
+                  onChange={() => setPicked(t.key)}
                   className="sr-only"
                 />
                 <span className="flex items-center gap-2 text-ink-secondary">
                   <Icon size={18} strokeWidth={1.5} aria-hidden />
-                  <span className="sr-only">{t.stages.length} ด่าน</span>
-                  {/* The stage rail: one node per stage on a hairline, the first filled because it is where you start. */}
+                  <span className="sr-only">
+                    {t.stages.length} ด่าน{seals > 0 && ` ได้ตรา Defense ${seals} ด่าน`}
+                  </span>
+                  {/* The stage rail: one node per stage on a hairline. Green is passed, an accent ring is a
+                      Defense seal, and the filled neutral node is where you start or continue. */}
                   <span className="flex min-w-0 flex-1 items-center gap-1" aria-hidden="true">
                     {t.stages.map((stage, i) => (
                       <Fragment key={stage.stageNumber}>
                         {i > 0 && <span className="h-px flex-1 bg-ink-muted/40" />}
                         <span
-                          className={`size-2 shrink-0 rounded-full border ${i === 0 ? "border-ink-muted bg-ink-muted group-has-[:checked]:border-accent group-has-[:checked]:bg-accent" : "border-ink-muted"}`}
+                          data-passed={Boolean(t.rows[i]?.checksPassedAt) || undefined}
+                          data-sealed={Boolean(t.rows[i]?.defenseSealedAt) || undefined}
+                          className={`size-2 shrink-0 rounded-full border ${node(t.rows[i], i === t.here)}`}
                         />
                         <span className="font-mono text-xs text-ink-muted tabular-nums">
                           {stage.stageNumber}
@@ -87,9 +128,17 @@ export function HomeEntry({ tracks }: { tracks: EntryTrack[] }) {
                   </span>
                 </span>
                 <span className="text-sm leading-6 text-ink-secondary">{promiseTh}</span>
-                {first && (
-                  <span className="text-xs leading-5 text-ink-muted">
-                    เริ่มที่ {bare(first.titleTh)}
+                {/* Always two lines tall beside another card, so the ledger arriving after hydration moves nothing. */}
+                {here && (
+                  <span className="line-clamp-2 text-xs leading-5 text-ink-muted md:min-h-10">
+                    {passed > 0 && (
+                      <span className="text-ink-secondary tabular-nums">
+                        ผ่านแล้ว {passed}/{t.stages.length} ด่าน
+                      </span>
+                    )}
+                    {passed > 0 && passed < t.stages.length && " · "}
+                    {passed < t.stages.length &&
+                      `${t.resume === null ? "เริ่มที่" : "ต่อที่"} ${bare(here.titleTh)}`}
                   </span>
                 )}
               </label>
@@ -111,7 +160,7 @@ export function HomeEntry({ tracks }: { tracks: EntryTrack[] }) {
                 name="tier"
                 value={t.tier}
                 checked={tier === t.tier}
-                onChange={() => setTier(t.tier)}
+                onChange={() => setPickedTier(t.tier)}
                 className="sr-only"
               />
               {t.label}
@@ -127,12 +176,12 @@ export function HomeEntry({ tracks }: { tracks: EntryTrack[] }) {
       </fieldset>
 
       <div className="flex flex-wrap items-center gap-3">
-        {chosen && (
+        {chosen && next && (
           <Link
-            href={`${chosen.href}?tier=${tier}`}
+            href={`/learn/${chosen.key}/${next.moduleId}?tier=${tier}`}
             className="inline-flex min-h-11 items-center gap-2 rounded-[8px] bg-ink-primary px-4 text-sm font-medium text-canvas transition-colors duration-150 hover:bg-ink-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent active:scale-[0.98]"
           >
-            เริ่มเรียน Stage 0
+            {chosen.resume === null ? "เริ่มเรียน" : "เรียนต่อ"} Stage {next.stageNumber}
             <ArrowRightIcon size={16} strokeWidth={1.5} aria-hidden />
           </Link>
         )}

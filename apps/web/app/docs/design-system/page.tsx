@@ -2,6 +2,7 @@ import meta from "@cp/design-tokens/tokens-meta.json";
 import tokens from "@cp/design-tokens/tokens.json";
 import { DocsBody, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
 import type { Metadata } from "next";
+import { DiagramShowcase } from "./DiagramShowcase";
 
 export const metadata: Metadata = { title: "Design System (Live tokens)" };
 
@@ -152,6 +153,11 @@ export default function DesignSystemPage() {
           ease {tokens.motion.ease} · press {tokens.motion.durationMs.press}ms · popover {tokens.motion.durationMs.popover}ms ·
           drawer {tokens.motion.durationMs.drawer}ms · stagger {tokens.motion.staggerMs}ms
         </p>
+
+        <h2 id="diagrams">แผนภาพในบทเรียน</h2>
+        <div className="@container">
+          <DiagramShowcase />
+        </div>
       </DocsBody>
     </DocsPage>
   );

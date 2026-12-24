@@ -110,4 +110,65 @@ describe("<Dialog /> W3C APG modal dialog", () => {
     act(() => (document.querySelector('[aria-hidden="true"].fixed') as HTMLElement).click());
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  /** Where the popover goes for an anchor of 20 px height at `top`. */
+  function placed(top: number) {
+    const anchor = document.createElement("a");
+    anchor.getBoundingClientRect = () => ({ top, bottom: top + 20, left: 40 }) as DOMRect;
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root?.render(<Dialog open onClose={() => {}} title="x" variant="popover" anchor={anchor}>x</Dialog>));
+    const { style } = document.querySelector('[role="dialog"]') as HTMLElement;
+    const read = ["--pop-top", "--pop-bottom", "--pop-max"].map((name) => style.getPropertyValue(name));
+    act(() => root?.unmount());
+    return read;
+  }
+
+  it("ends inside the viewport on either side of its anchor", () => {
+    const height = window.innerHeight;
+    expect(placed(100)).toEqual(["128px", "auto", `${height - 144}px`]);
+    expect(placed(height - 60)).toEqual(["auto", "68px", `${height - 84}px`]);
+  });
+
+  it("stays in the viewport, full height, when its anchor has scrolled or reflowed out of it (W11-01)", () => {
+    const full = `${window.innerHeight - 32}px`;
+    expect(placed(12_000)).toEqual(["auto", "16px", full]);
+    expect(placed(-500)).toEqual(["16px", "auto", full]);
+  });
+
+  it("moves with its anchor when the window resizes, without another render from its owner", () => {
+    let top = 100;
+    const anchor = document.createElement("a");
+    anchor.getBoundingClientRect = () => ({ top, bottom: top + 20, left: 40 }) as DOMRect;
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    act(() => root?.render(<Dialog open onClose={() => {}} title="x" variant="popover" anchor={anchor}>x</Dialog>));
+    const { style } = document.querySelector('[role="dialog"]') as HTMLElement;
+    expect(style.getPropertyValue("--pop-top")).toBe("128px");
+    top = 12_000;
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    expect([style.getPropertyValue("--pop-top"), style.getPropertyValue("--pop-bottom")]).toEqual(["auto", "16px"]);
+  });
+
+  it("keeps a usable height in a short viewport, wherever the anchor is", () => {
+    const { innerHeight } = window;
+    try {
+      for (const height of [200, 320, 480, 900]) {
+        window.innerHeight = height;
+        for (const top of [-12_000, -10, 0, height / 2 - 21, height / 2, height - 5, height + 5, 12_000]) {
+          const [above, below, max] = placed(top).map(Number.parseFloat);
+          const edge = Number.isNaN(above) ? below : above;
+          expect(edge, `${top} in ${height}`).toBeGreaterThanOrEqual(16);
+          expect(max, `${top} in ${height}`).toBeGreaterThanOrEqual(Math.min(240, height - 32));
+          expect((edge ?? 0) + (max ?? 0), `${top} in ${height}`).toBeLessThanOrEqual(height - 16);
+        }
+      }
+    } finally {
+      window.innerHeight = innerHeight;
+    }
+  });
 });

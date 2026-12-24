@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, IOT_STAGE0, IOT_STAGE2, test, UNI_C_STAGE0 } from "./fixtures.ts";
+import { expect, IOT_STAGE0, IOT_STAGE2, measureDiagrams, test, UNI_C_STAGE0 } from "./fixtures.ts";
 
 // NFR-A11Y-001 · FR-UI-001 · FR-MAS-002: every page at 1440×900, 768×1024 and 390×844.
 const PAGES = ["/", UNI_C_STAGE0, IOT_STAGE0, "/cards", "/docs", "/docs/design-system"];
@@ -95,6 +95,12 @@ for (const path of LESSONS) {
       explorable: section.scrollWidth - section.clientWidth,
     }));
     expect(overflow).toEqual({ page: 0, explorable: 0 });
+    // FR-P25-VIS-001: whatever diagrams the lesson embeds, also inside its folded details.
+    for (const { title, minFontPx, overflow, faults } of await measureDiagrams(page)) {
+      expect(faults, title).toEqual([]);
+      expect(minFontPx, title).toBeGreaterThanOrEqual(11);
+      expect(overflow, title).toBeLessThanOrEqual(0);
+    }
   });
 }
 

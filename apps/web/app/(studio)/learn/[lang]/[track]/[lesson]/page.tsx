@@ -5,8 +5,17 @@ import type { Metadata } from "next";
 import type { ComponentProps } from "react";
 import { notFound } from "next/navigation";
 import { contentAnchor } from "@/components/ContentAnchor";
+import {
+  BitFieldDiagram,
+  FlowDiagram,
+  MemoryLayoutDiagram,
+  PinoutWiringDiagram,
+  TimingDiagram,
+} from "@/components/diagrams";
+import { CardRef, PeekProvider } from "@/components/PeekPreview";
 import { MentalModelSlot } from "@/components/studio/explorables";
 import { DeepDive, TrapCard } from "@/components/studio/LessonBlocks";
+import { Term } from "@/components/studio/LexiconTerm";
 import { Studio } from "@/components/studio/Studio";
 import { toClientLesson } from "@/components/studio/types";
 import { WarmupSlot } from "@/components/studio/Warmup";
@@ -18,6 +27,7 @@ import {
   loadLesson,
   loadTrack,
 } from "@/lib/curriculum";
+import { buildPreviewRegistry, pickPagePreviewRegistry } from "@/lib/preview-registry";
 import { lessonBodies } from "@/lib/source";
 
 interface Props {
@@ -59,40 +69,49 @@ export default async function LessonPage({ params }: Props) {
     };
   });
   return (
-    <Studio
-      lang={language.id}
-      trackId={track.id}
-      moduleId={lesson.moduleId}
-      trackTitleTh={track.titleTh}
-      lesson={toClientLesson(lesson)}
-      starterCode={bundle.starterCode}
-      lexicon={bundle.lexicon}
-      unlockCards={bundle.unlockCards.map(({ id, titleTh }) => ({ id, titleTh }))}
-      trackLessons={bundle.trackLessons}
-      tracks={tracks}
-      cardsTotal={loadCards(language.id).length}
-      warmupInBody={warmupInBody}
-      mentalModelInBody={mentalModelInBody}
-    >
-      {/* The Studio header is the page h1 (lesson.yaml titleTh); the MDX "# title" line repeats it. */}
-      <Body
-        components={{
-          ...defaultMdxComponents,
-          DeepDive,
-          TrapCard,
-          MentalModelSlot,
-          h1: () => null,
-          h2: (props: ComponentProps<"h2">) => (
-            <>
-              <H2 {...props} />
-              {slotUnderHeading && props.id === mentalModelId && <MentalModelSlot />}
-              {props.id === "primm-predict" && <WarmupSlot />}
-            </>
-          ),
-          a: contentAnchor(bundle.mdxPath),
-        }}
-      />
-    </Studio>
+    <PeekProvider registry={pickPagePreviewRegistry(buildPreviewRegistry(language.id), bundle.mdxPath, mdx)}>
+      <Studio
+        lang={language.id}
+        trackId={track.id}
+        moduleId={lesson.moduleId}
+        trackTitleTh={track.titleTh}
+        lesson={toClientLesson(lesson)}
+        starterCode={bundle.starterCode}
+        lexicon={bundle.lexicon}
+        unlockCards={bundle.unlockCards.map(({ id, titleTh }) => ({ id, titleTh }))}
+        trackLessons={bundle.trackLessons}
+        tracks={tracks}
+        cardsTotal={loadCards(language.id).length}
+        warmupInBody={warmupInBody}
+        mentalModelInBody={mentalModelInBody}
+      >
+        {/* The Studio header is the page h1 (lesson.yaml titleTh); the MDX "# title" line repeats it. */}
+        <Body
+          components={{
+            ...defaultMdxComponents,
+            DeepDive,
+            TrapCard,
+            MentalModelSlot,
+            Term,
+            CardRef,
+            MemoryLayoutDiagram,
+            BitFieldDiagram,
+            FlowDiagram,
+            TimingDiagram,
+            PinoutWiringDiagram,
+            h1: () => null,
+            h2: (props: ComponentProps<"h2">) => (
+              <>
+                <H2 {...props} />
+                {slotUnderHeading && props.id === mentalModelId && <MentalModelSlot />}
+                {props.id === "primm-predict" && <WarmupSlot />}
+              </>
+            ),
+            a: contentAnchor(bundle.mdxPath),
+          }}
+        />
+      </Studio>
+    </PeekProvider>
   );
 }
 

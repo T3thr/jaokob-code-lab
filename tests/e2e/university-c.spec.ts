@@ -62,6 +62,10 @@ test("Standard C Stage 0: lexicon, warm-up, run, checks, infinite-loop guard and
   await warmup.getByRole("button", { name: "ตรวจลำดับ" }).click();
   await expect(warmup.getByText("ถูก 5/5 บรรทัด")).toBeVisible();
   await expect(warmup.getByText("ทำแล้ว 2/2")).toBeVisible();
+  // FR-P25-GAM-001: both halves make one milestone; it is practice, so it claims no evidence tier.
+  await expect
+    .poll(async () => (await readStore<{ kind: string; evidenceTier?: string }>(page, "logbook")).map((e) => [e.kind, e.evidenceTier]))
+    .toEqual([["warmup-done", undefined]]);
 
   // An infinite loop is cut off inside the runner worker (its 10,000-step guard trips before the
   // 2 s terminate() timeout) while the page keeps answering input.
@@ -330,4 +334,316 @@ test("stepping the memory view marks the running line in the editor until the co
   await page.locator(".cm-content").click();
   await page.keyboard.insertText(" ");
   await expect(marked).toHaveCount(0);
+});
+
+// DR-W9-001: Tab indents, and one Escape frees Tab again (WCAG 2.1.2), with a caret or a selection.
+test("Tab and Shift+Tab indent the code, Escape then Tab leaves the editor", async ({ page }) => {
+  await page.goto(UNI_C_STAGE0);
+  const editor = page.locator(".cm-content");
+  const lines = () => page.locator(".cm-line").allTextContents();
+  await setCode(page, "int a;\nint b;\nint c;");
+  await expect(page.getByText("Tab / Shift+Tab ย่อหน้า · Esc แล้ว Tab ออกจากช่องโค้ด")).toBeVisible();
+
+  await page.keyboard.press("Tab");
+  expect(await lines()).toEqual(["  int a;", "int b;", "int c;"]);
+  await expect(editor).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  expect(await lines()).toEqual(["int a;", "int b;", "int c;"]);
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.press("Tab");
+  expect(await lines()).toEqual(["  int a;", "  int b;", "  int c;"]);
+
+  // The selection is still active: one Escape is enough, forwards to the run button and backwards.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: /^รัน/ })).toBeFocused();
+  await editor.focus();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+Tab");
+  await expect(editor).not.toBeFocused();
+  expect(await lines()).toEqual(["  int a;", "  int b;", "  int c;"]);
+
+  // Coming back, Tab indents again.
+  await editor.focus();
+  await page.keyboard.press("ControlOrMeta+Home");
+  await page.keyboard.press("Tab");
+  expect((await lines())[0]).toBe("    int a;");
+});
+
+test("pronunciation: speaks before the voices load, then falls back from a failing cloud voice", async ({ page }) => {
+  // Headless Chromium has no dependable voices, so the page gets a speechSynthesis whose cloud voice always fails.
+  await page.addInitScript(() => {
+    const voices: object[] = [];
+    const spoken: { text: string; voice: string | null; lang: string }[] = [];
+    const synth = Object.assign(new EventTarget(), {
+      getVoices: () => voices,
+      cancel: () => {},
+      speak: (u: { text: string; voice: { name: string; localService: boolean } | null; lang: string; onend: () => void; onerror: (e: object) => void }) => {
+        spoken.push({ text: u.text, voice: u.voice?.name ?? null, lang: u.lang });
+        setTimeout(() => (u.voice?.localService === false ? u.onerror({ error: "network" }) : u.onend()));
+      },
+    });
+    class Utterance {
+      voice = null;
+      text: string;
+      constructor(text: string) {
+        this.text = text;
+      }
+    }
+    const loadVoices = () => {
+      voices.push(
+        { name: "Albert", lang: "en-US", localService: true },
+        { name: "Google US English", lang: "en-US", localService: false },
+        { name: "Samantha", lang: "en-US", localService: true },
+      );
+      synth.dispatchEvent(new Event("voiceschanged"));
+    };
+    for (const [key, value] of Object.entries({ speechSynthesis: synth, SpeechSynthesisUtterance: Utterance, spoken, loadVoices }))
+      Object.defineProperty(window, key, { value, configurable: true });
+  });
+  const spoken = () => page.evaluate(() => (window as unknown as { spoken: unknown[] }).spoken);
+  await page.goto(UNI_C_STAGE0);
+  await page.getByRole("button", { name: "binary", exact: true }).click();
+  const popover = page.getByRole("dialog", { name: /binary/ });
+  const play = popover.getByRole("button", { name: "ฟังเสียง" });
+
+  await expect(popover).toContainText("เสียงอ่าน: ค่าเริ่มต้นของระบบ (en-US)");
+  await play.click();
+  expect(await spoken()).toEqual([{ text: "binary", voice: null, lang: "en-US" }]);
+
+  await page.evaluate(() => (window as unknown as { loadVoices: () => void }).loadVoices());
+  await expect(popover).toContainText("เสียงอ่าน: Google US English");
+  await play.click();
+  await expect(popover).toContainText("เสียงอ่าน: Samantha");
+  expect((await spoken()).slice(1)).toEqual([
+    { text: "binary", voice: "Google US English", lang: "en-US" },
+    { text: "binary", voice: "Samantha", lang: "en-US" },
+  ]);
+  await expect(popover.getByRole("alert")).toHaveCount(0);
+});
+
+// FR-P25-FLOW-002: the flow view is drawn from the trace, so the authored Stage 6 list shows real blocks.
+test("Stage 6 flow view: heap blocks, pointer arrows, a freed block, a timeline jump and synced stdout", async ({ page }) => {
+  await page.goto("/learn/c-cpp/university-c/stage-06-linked-list-stack-queue");
+  await setCode(
+    page,
+    readRepoFile("content/languages/c-cpp/tracks/university-c/modules/stage-06-linked-list-stack-queue/solution.c"),
+  );
+  await page.getByRole("textbox", { name: "ข้อมูลที่ป้อนให้โปรแกรมทาง stdin" }).fill("push 7\npush 8\npop\nquit\n");
+  const workbench = page.locator("#workbench");
+  await workbench.getByRole("button", { name: /^รัน/ }).click();
+  await expect(page.locator("#workbench pre").first()).toContainText("Freed 1 nodes");
+  await workbench.getByRole("tab", { name: "หน่วยความจำ" }).click();
+
+  const flow = workbench.locator('[data-slot="execution-flow"]');
+  const heap = workbench.getByRole("region", { name: "Heap", exact: true });
+  const stdout = flow.locator('[data-slot="flow-stdout"]');
+  const slider = workbench.getByRole("slider");
+  const next = workbench.getByRole("button", { name: "ถัดไป" });
+  await expect(heap).toHaveCount(0);
+  await expect(stdout).toHaveText("โปรแกรมยังไม่ได้พิมพ์อะไรออกมา");
+
+  /** Steps until `done` holds; the trace is a few dozen steps long. */
+  const stepUntil = async (done: () => Promise<boolean>) => {
+    for (let i = 0; i < 80 && !(await done()); i++) await next.click();
+    expect(await done()).toBe(true);
+  };
+  // Two pushed nodes: the second one's next field points at the first.
+  await stepUntil(async () => (await flow.locator('[data-edge="heap-heap"]').count()) > 0);
+  await expect(heap.locator("[data-heap]")).toHaveCount(2);
+  await expect(heap).toContainText("จองที่บรรทัด 91 · 8 B");
+  expect(await flow.locator('[data-edge="stack-heap"]').count()).toBeGreaterThan(0);
+  await expect(flow.getByRole("img")).toHaveAccessibleName(/มีลูกศร \d+ เส้น และกล่องบน Heap 2 กล่อง/);
+
+  // Labels stay readable and the page never scrolls sideways, whatever the viewport.
+  const fit = await flow.evaluate((view) => ({
+    page: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    labels: [...view.querySelectorAll("svg text")].map((text) => {
+      const svg = text.closest("svg") as SVGSVGElement;
+      return (Number(text.getAttribute("font-size")) * svg.getBoundingClientRect().width) / svg.viewBox.baseVal.width;
+    }),
+  }));
+  expect(fit.page).toBeLessThanOrEqual(0);
+  expect(fit.labels.length).toBeGreaterThan(4);
+  expect(Math.min(...fit.labels)).toBeGreaterThanOrEqual(11);
+  const small = await flow.locator("button").evaluateAll((nodes) =>
+    nodes.filter((node) => Math.min(node.getBoundingClientRect().width, node.getBoundingClientRect().height) < 44).length,
+  );
+  expect(small).toBe(0);
+
+  // pop() frees the top node: a badge for this step, and its pointer is left hanging.
+  await stepUntil(async () => (await heap.locator("[data-freed]").count()) > 0);
+  await expect(heap.locator("[data-freed]")).toHaveText("heap#2 คืนด้วย free() แล้ว (8 ไบต์)");
+  await expect(heap.locator("[data-heap]")).toHaveCount(1);
+  // W10-01: the reason shows whole, and no name runs into the label at the end of its row.
+  await expect(flow.getByRole("img")).toContainText("คืนแล้ว");
+  const collisions = await flow.locator("svg [data-box]").evaluateAll((boxes) =>
+    boxes.flatMap((box) => {
+      const texts = [...box.querySelectorAll("text")].map((text) => ({
+        text: text.textContent,
+        y: text.getAttribute("y"),
+        end: text.hasAttribute("text-anchor"),
+        rect: text.getBoundingClientRect(),
+      }));
+      return texts
+        .filter((label) => label.end && texts.some((name) => !name.end && name.y === label.y && name.rect.right > label.rect.left))
+        .map((label) => label.text);
+    }),
+  );
+  expect(collisions).toEqual([]);
+  await expect(stdout).toHaveText("โปรแกรมยังไม่ได้พิมพ์อะไรออกมา");
+  await stepUntil(async () => (await stdout.textContent()) === "pop 8\n");
+
+  // A timeline node jumps the stepper and the editor line with it; arrow keys go on from there.
+  const timeline = flow.getByRole("list", { name: "ขั้นการทำงาน" });
+  const at = Number(await slider.inputValue());
+  const target = timeline.getByRole("button").first();
+  const name = (await target.getAttribute("aria-label")) ?? "";
+  const [, number, line] = /ขั้นที่ (\d+) บรรทัด (\d+)/.exec(name) ?? [];
+  expect(Number(number) - 1).toBeLessThan(at);
+  await target.click();
+  await expect(slider).toHaveValue(String(Number(number) - 1));
+  const marked = page.locator(".cm-stepLine");
+  await expect(marked).toHaveCount(1);
+  const source = readRepoFile(
+    "content/languages/c-cpp/tracks/university-c/modules/stage-06-linked-list-stack-queue/solution.c",
+  ).split("\n");
+  await expect(marked).toHaveText(source[Number(line) - 1] ?? "");
+  await page.keyboard.press("ArrowRight");
+  await expect(slider).toHaveValue(String(Number(number)));
+  await expect(timeline.locator('[aria-current="step"]')).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(stdout).toContainText("Freed 1 nodes");
+  await expect(heap).toHaveCount(0);
+});
+
+// DR-W11-001: a cross-link peeks at its target in one dialog, from data the page already holds.
+test("a cross-link peeks offline, replaces in place, walks back and returns focus", async ({ page, context }) => {
+  await page.goto(UNI_C_STAGE0);
+  const mobile = test.info().project.name === "mobile";
+  const dialogs = page.locator('[aria-modal="true"]');
+  const dock = page.locator(".jk-dock");
+  const story = page.locator(".prose").getByRole("link", { name: "จากซิลิคอนสู่ภาษา C" });
+  const next = page.locator('.prose a[href="/learn/c-cpp/university-c/stage-01-types-memory-buffer"]');
+  await next.scrollIntoViewIfNeeded();
+  await story.scrollIntoViewIfNeeded();
+  await page.waitForLoadState("networkidle");
+  const dockWasOpen = await dock.isVisible();
+
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  await context.setOffline(true);
+  try {
+    await story.click();
+    const peek = page.getByRole("dialog", { name: /จากซิลิคอนสู่ภาษา C/ });
+    await expect(peek).toBeVisible();
+    await expect(dialogs).toHaveCount(1);
+    await expect(page).toHaveURL(UNI_C_STAGE0);
+    await expect(peek.getByRole("link", { name: "เปิดอ่านเต็ม" })).toHaveAttribute("href", "/learn/c-cpp/history/00-silicon-to-c");
+    await page.keyboard.press("Escape");
+    await expect(dialogs).toHaveCount(0);
+    await expect(story).toBeFocused();
+
+    await next.click();
+    const lesson = dialogs.getByRole("heading", { level: 2 });
+    await expect(lesson).toContainText("หน่วยความจำ");
+    const lessonTitle = (await lesson.textContent()) ?? "";
+    const full = dialogs.getByRole("link", { name: "เปิดอ่านเต็ม" });
+    await expect(full).toHaveAttribute("href", "/learn/c-cpp/university-c/stage-01-types-memory-buffer");
+
+    // W4-03: the dock neither opens nor closes behind the dialog, and focus stays inside it.
+    const focusInside = () => dialogs.evaluate((node) => node.contains(document.activeElement));
+    await page.keyboard.press("Alt+KeyJ");
+    expect(await dock.isVisible()).toBe(dockWasOpen);
+    await expect(dialogs).toHaveCount(1);
+    const stops = await dialogs.locator("a, button").count();
+    for (const key of ["Tab", "Shift+Tab"])
+      for (let i = 0; i <= stops; i++) {
+        await page.keyboard.press(key);
+        expect(await focusInside(), `${key} #${i + 1}`).toBe(true);
+      }
+
+    /** The panel fits the viewport, and on a phone every control in it is a 44 px target. */
+    const expectFit = async () => {
+      // The panel slides in over 200 ms, so its settled box is polled.
+      await expect
+        .poll(() =>
+          dialogs.evaluate((node) => {
+            const box = node.getBoundingClientRect();
+            return box.top >= 0 && box.left >= 0 && box.bottom <= window.innerHeight && box.right <= window.innerWidth && node.scrollWidth <= node.clientWidth;
+          }),
+        )
+        .toBe(true);
+      if (!mobile) return;
+      const sizes = await dialogs.locator("a, button").evaluateAll((nodes) =>
+        nodes.map((node) => ({ name: node.textContent, w: node.getBoundingClientRect().width, h: node.getBoundingClientRect().height })),
+      );
+      expect(sizes.filter(({ w, h }) => w < 44 || h < 44)).toEqual([]);
+    };
+    await expectFit();
+
+    // A term, then back, then a card: always the same single dialog.
+    const back = dialogs.getByRole("button", { name: "ย้อนกลับ" });
+    await expect(back).toHaveCount(0);
+    await dialogs.locator('a[href$="#lexicon"]').first().click();
+    await expect(dialogs.getByRole("button", { name: "ฟังเสียง" })).toBeVisible();
+    await expect(dialogs).toHaveCount(1);
+    expect(await focusInside()).toBe(true);
+    await expectFit();
+    await back.click();
+    await expect(lesson).toHaveText(lessonTitle);
+    await expect(back).toHaveCount(0);
+    await dialogs.locator('a[href^="/cards#"]').first().click();
+    await expect(dialogs).toContainText("คำถามทบทวน");
+    await expect(dialogs).toHaveCount(1);
+    await expectFit();
+
+    await page.keyboard.press("Escape");
+    await expect(dialogs).toHaveCount(0);
+    await expect(next).toBeFocused();
+    expect(requests).toEqual([]);
+  } finally {
+    await context.setOffline(false);
+  }
+
+  // Back online, the full page of a card is that card in the deck.
+  await next.click();
+  const card = dialogs.locator('a[href^="/cards#"]').first();
+  const href = (await card.getAttribute("href")) ?? "";
+  await card.click();
+  await dialogs.getByRole("link", { name: "เปิดอ่านเต็ม" }).click();
+  await expect(page).toHaveURL(href);
+  await expect(dialogs).toHaveCount(0);
+  await expect(page.locator(href.slice("/cards".length))).toBeInViewport();
+});
+
+test("a modified click on a cross-link opens the full page in a new tab", { tag: "@desktop" }, async ({ page, context }) => {
+  await page.goto(UNI_C_STAGE0);
+  const opened = context.waitForEvent("page");
+  await page.locator(".prose").getByRole("link", { name: "จากซิลิคอนสู่ภาษา C" }).click({ modifiers: ["ControlOrMeta"] });
+  await expect(await opened).toHaveURL("/learn/c-cpp/history/00-silicon-to-c");
+  await expect(page.locator('[aria-modal="true"]')).toHaveCount(0);
+});
+
+// W11-01: crossing xl swaps the article's own scroller for the page's, which carries the clicked link far off screen.
+test("a peek stays on screen when its link leaves the viewport under it", { tag: "@desktop" }, async ({ page }) => {
+  await page.goto(UNI_C_STAGE0);
+  await page.locator('.prose a[href="/learn/c-cpp/university-c/stage-01-types-memory-buffer"]').click();
+  const peek = page.locator('[aria-modal="true"]');
+  await peek.locator('a[href$="#lexicon"]').first().click();
+  /** The whole panel, close button included, lies inside a viewport of this height. */
+  const expectOnScreen = (height: number) =>
+    expect
+      .poll(async () => {
+        const box = await peek.boundingBox();
+        return Boolean(box && box.y >= 16 && box.y + box.height <= height - 16);
+      })
+      .toBe(true);
+  await page.setViewportSize({ width: 1024, height: 700 });
+  const link = await page.locator('.prose a[href="/learn/c-cpp/university-c/stage-01-types-memory-buffer"]').boundingBox();
+  expect(link && (link.y > 700 || link.y + link.height < 0), "the link is off screen").toBe(true);
+  await expectOnScreen(700);
+  await peek.getByRole("button", { name: "ย้อนกลับ" }).click({ timeout: 5_000 });
+  await expectOnScreen(700);
+  await expect(peek.getByRole("link", { name: "เปิดอ่านเต็ม" })).toBeInViewport({ ratio: 1 });
 });

@@ -244,3 +244,139 @@ void loop() {}
     ]);
   });
 });
+
+describe("ISR execution on pinEvents edges (FR-P25-FLOW-001)", () => {
+  /** Counts and timestamps edges in the ISR alone; loop() never reads the pin. */
+  const counter = (mode: string, body = "delay(100);") => `volatile int edges = 0;
+volatile unsigned long atMs = 0;
+void IRAM_ATTR onEdge() {
+  edges++;
+  atMs = millis();
+}
+void setup() {
+  Serial.begin(115200);
+  pinMode(4, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(4), onEdge, ${mode});
+}
+void loop() {
+  ${body}
+  Serial.print(edges);
+  Serial.print("@");
+  Serial.println(atMs);
+}
+`;
+  const tap = [
+    { atMs: 30, pin: 4, level: "LOW" as const },
+    { atMs: 70, pin: 4, level: "HIGH" as const },
+  ];
+  const isrSteps = (r: RunResult) => r.steps.filter((s) => s.kind === "isr");
+
+  it.each([
+    ["FALLING", "1@30", [30]],
+    ["RISING", "1@70", [70]],
+    ["CHANGE", "2@70", [30, 70]],
+    ["ONLOW", "1@30", [30]],
+    ["ONHIGH", "1@70", [70]],
+  ])("%s fires inside delay() at the edge's own time", (mode, line, times) => {
+    const r = sketch(counter(mode), { pinEvents: tap });
+    expect(r.diagnostics).toEqual([]);
+    expect(lines(r)).toEqual([line]);
+    expect(isrSteps(r).map((s) => [s.function, s.depth, s.clockMs])).toEqual(
+      times.map((ms) => ["onEdge", 2, ms]),
+    );
+    // The clock still ends where delay() asked it to.
+    expect(r.steps.at(-1)?.clockMs).toBe(101);
+  });
+
+  it("fires between loop() passes when only loopTickMs moves the clock", () => {
+    const r = sketch(counter("FALLING", ""), {
+      pinEvents: tap,
+      loopTickMs: 10,
+      maxLoopIterations: 5,
+    });
+    expect(lines(r)).toEqual(["0@0", "0@0", "0@0", "1@30", "1@30"]);
+    expect(isrSteps(r).map((s) => [s.depth, s.clockMs])).toEqual([[1, 30]]);
+  });
+
+  it("takes events in time order whatever order they are listed in", () => {
+    const r = sketch(counter("CHANGE"), { pinEvents: [...tap].reverse() });
+    expect(lines(r)).toEqual(["2@70"]);
+  });
+
+  it("ignores repeated levels, other pins and edges before attachInterrupt", () => {
+    const r = sketch(counter("CHANGE"), {
+      pinLevels: { 4: "LOW" },
+      pinEvents: [
+        { atMs: 0, pin: 4, level: "HIGH" },
+        { atMs: 10, pin: 4, level: "HIGH" },
+        { atMs: 20, pin: 5, level: "LOW" },
+      ],
+    });
+    expect(lines(r)).toEqual(["0@0"]);
+    expect(isrSteps(r)).toEqual([]);
+  });
+
+  it("sees a FALLING edge when pinMode comes after attachInterrupt", () => {
+    const r = sketch(
+      `volatile bool hit = false;
+void onEdge() { hit = true; }
+void setup() {
+  Serial.begin(115200);
+  attachInterrupt(4, onEdge, FALLING);
+  pinMode(4, INPUT_PULLUP);
+  delay(50);
+  Serial.println(hit);
+}
+void loop() {}
+`,
+      { pinEvents: tap },
+    );
+    expect(lines(r)).toEqual(["1"]);
+  });
+
+  it("never nests an ISR: edges during a handler run once after it, one per pin", () => {
+    const r = sketch(
+      `volatile int depth = 0;
+volatile int deepest = 0;
+volatile int runs = 0;
+void onEdge() {
+  depth++;
+  if (depth > deepest) deepest = depth;
+  runs++;
+  delay(20);
+  depth--;
+}
+void setup() {
+  Serial.begin(115200);
+  pinMode(4, INPUT_PULLUP);
+  attachInterrupt(4, onEdge, CHANGE);
+}
+void loop() {
+  delay(100);
+  Serial.println(deepest);
+  Serial.println(runs);
+}
+`,
+      {
+        pinEvents: [
+          { atMs: 10, pin: 4, level: "LOW" },
+          { atMs: 12, pin: 4, level: "HIGH" },
+          { atMs: 14, pin: 4, level: "LOW" },
+        ],
+      },
+    );
+    expect(lines(r)).toEqual(["1", "2"]);
+    expect(isrSteps(r).map((s) => s.clockMs)).toEqual([10, 30]);
+  });
+
+  it("counts ISR steps against maxSteps", () => {
+    const pinEvents = Array.from({ length: 200 }, (_, i) => ({
+      atMs: i + 1,
+      pin: 4,
+      level: i % 2 ? ("HIGH" as const) : ("LOW" as const),
+    }));
+    const r = sketch(counter("CHANGE", "delay(500);"), { pinEvents, maxSteps: 50 });
+    expect(r.terminatedByGuard).toBe("maxSteps");
+    expect(r.steps).toHaveLength(50);
+  });
+});

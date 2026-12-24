@@ -64,7 +64,7 @@ int main(void) {
     float subtotal = quantity * unitPrice;          /* int * float → float */
     float vat = subtotal * VAT_RATE;                /* float * float → float */
     float total = subtotal + vat;
-    int totalSatang = (int)(total * 100.0f + 0.5f); /* ปัดเป็นสตางค์ แล้ว cast ตัดเศษทิ้ง (ช่วงถูกจำกัดไว้แล้วข้างบน) */
+    int totalSatang = (int)(total * 100.0f + 0.5f); /* ปัดเป็นสตางค์ แล้ว cast ตัดเศษทิ้ง (จำกัดช่วงไว้แล้วข้างบน) */
 
     printf("\n== Receipt: table %c ==\n", table);
     printf("Subtotal : %.2f\n", subtotal);

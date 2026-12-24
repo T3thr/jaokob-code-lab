@@ -1,19 +1,79 @@
 ---
 title: "CHANGELOG"
-timestamp: "2026-12-23T14:04:37+07:00"
+timestamp: "2026-12-23T23:17:16+07:00"
 created_at: "2026-12-04T03:40:27+07:00"
-updated_at: "2026-12-23T14:04:37+07:00"
-version: "2.3.0-wave8"
+updated_at: "2026-12-23T23:17:16+07:00"
+version: "2.5.0"
 status: "active"
 owner: "main-director"
 assembly_source: "docs/changelog/YYYY-MM/"
 generator: "tools/docs/assemble-changelog.mjs"
-source_sha256: "a3556e48d4384b4ce655b9ac2f440dbfa2ca54a86abd885faa265f868f677bf1"
+source_sha256: "5e3d541402b2e27e03ba19dca70df4719fc6e115b3eacc756f041d0120a0f3b9"
 ---
 
 # Changelog
 
 บันทึกการเปลี่ยนแปลงระดับ Release / Milestone ของคลัง `computer-programming/` ประกอบอัตโนมัติด้วย `pnpm docs:sync` จาก Change Record ใน `docs/changelog/YYYY-MM/` (เรียงใหม่ → เก่าตาม `timestamp`, โซนเวลา `+07:00`) ห้ามแก้ไฟล์นี้ด้วยมือ ให้เพิ่ม Change Record ฉบับใหม่ตาม `docs/changelog/README.md` แทน (บันทึกฉบับเต็มเป็นเอกสารส่วนตัวใน `.gitignore` จึงแสดงเป็นพาธ ไม่ใช่ลิงก์)
+
+## [2.5.0] - 2026-12-23T23:17:16+07:00 (Wave 13 & Pre-Phase 3 (PHASE-02.5) Closeout: Calm Local-First Mastery Gamification & Final Audit)
+
+- **Record ID:** `CR-20261223-2317`
+- **Phase:** Pre-Phase 3 (PHASE-02.5) / Wave 13 (Calm Mastery Gamification & Final Closeout)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-23-2317-wave-13-calm-mastery-and-pre-phase-3-closeout.md`
+
+ปิด Wave 13 (Calm Local-First Mastery Gamification) และปิดระยะ Pre-Phase 3 (PHASE-02.5 · Wave 9-13) ครบ 100% (9/9 ข้อกำหนด Verified) ด้วย Zero New npm Dependencies และ Zero Dopamine Slop: ขยาย apps/web/lib/db.ts เป็น db.version(2) แบบ backward-compatible เพิ่ม logbook store จำกัด 200 รายการ, optional milestones และ lastVisitedAt ใน LessonSchema, atomic milestone union merge(), idempotent recordLog() และ onCardsChange() listener; สร้าง lib/mastery.ts กลาง; ส่งมอบ 4 พื้นผิวสงบ (DueCardsBadge บน TopBar, Live Mastery Progress Rail บน HomeEntry, MicroChallenges แบบพับได้ใน Studio, และ Mastery Map พร้อมสมุดบันทึกแล็บใน LessonNav); ผ่าน /ponytail-audit ทั้งคลัง (0 Must-Fix defects), Local (1,170/1,170 Vitest x2, 41/41 routes + 7/7 bundle, 222/222 E2E x2), Public /tmp Clone (401 files Exit 0) และ Live 3-Viewport Visual QA (0 overflow, 0 small targets, 0 console errors)
+
+---
+
+## [2.5.0-wave12] - 2026-12-23T20:23:27+07:00 (Wave 12 Closeout: 5 Reusable /unslop SVG Diagram Primitives & Zero-Unanswered-Why 14-Lesson Depth Upgrade)
+
+- **Record ID:** `CR-20261223-2023`
+- **Phase:** Pre-Phase 3 (PHASE-02.5) / Wave 12 (Parallel Track A Diagrams + Track B 14-Lesson Depth)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-23-2023-wave-12-svg-diagrams-and-14-lesson-depth.md`
+
+ปิด Wave 12 แบบ Parallel Track (Track A + Track B · 0 File Collision · Zero New npm Dependencies) ครบ 100%: Track A สร้าง 5 Reusable /unslop Data-Driven SVG Diagram Primitives (MemoryLayoutDiagram, BitFieldDiagram, FlowDiagram, TimingDiagram, PinoutWiringDiagram) พร้อม svg.ts กลาง (token paints, grapheme-safe Thai clip/wrap, interval lanes), Frame.tsx (WIDTH=360, fontSize=14, useId title/desc, 0 marker collision), ลงทะเบียนในหน้าบทเรียนและ /docs/design-system, ปรับ withoutBlocks() แบบนับวงเล็บใน preview-registry.ts, และเพิ่ม measureDiagrams() ตรวจครบทุกบททั้ง 3 viewports; Track B (Zero-Ponytail DR-W1-002) ยกระดับครบทั้ง 14 บทเรียน (Stage 0-6 ทั้ง 2 สาย) ด้วยตารางอธิบายทุกคำและทุกเลขในไฟล์เฉลยพร้อมอ้างอิง ISO C/TRM, แทรกแผนภาพจริง 39 ภาพ (10 M, 6 B, 11 F, 7 T, 5 P), <Term>, <CardRef> และ cross-links ครบทุกบท, ปิดบันทึก ISR ล้าสมัยใน IoT Stage 5 ครบทุกจุด ผ่าน Local (1,152/1,152 Vitest x2, 41/41 routes + 7/7 bundle, 209/209 E2E x2), Public /tmp Clone (397 files Exit 0) และ Live 3-Viewport Visual QA (minFontPx 12.47-15.56 px, 0 overflow, 0 faults)
+
+---
+
+## [2.5.0-wave11] - 2026-12-23T19:45:21+07:00 (Wave 11 Closeout: Zero-Context-Switching Cross-Link Preview System & Per-Page Registry Pruning)
+
+- **Record ID:** `CR-20261223-1945`
+- **Phase:** Pre-Phase 3 (PHASE-02.5) / Wave 11 (Zero-Context-Switching Cross-Link Preview System)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-23-1945-wave-11-cross-link-preview.md`
+
+ปิด Wave 11 (Cross-Link Preview System) ของ Pre-Phase 3 ครบ 100% ด้วย Zero New npm Dependencies: สร้าง Build-Time Preview Registry (Lexicon, Cards, Lesson Sections, History) ผ่าน curriculum.ts พร้อมคัดเฉพาะชุดข้อมูลที่แต่ละหน้าเข้าถึงได้จริงใน 1 hop (ลดขนาดจาก 287,480 B เหลือ 11,402-22,883 B สำหรับบทเรียน และ 57,180 B สำหรับหน้าประวัติศาสตร์ ต่ำกว่าเพดาน 120 KB ทุกหน้า), สร้าง Single-Layer Peek Popover/Drawer แบบ replace-in-place + Back stack จำกัด 16 ขั้น + ปุ่มเปิดอ่านเต็ม (ออฟไลน์ 0 ms, คง W4-03 และ WCAG 2.5.8 ผ่าน semantic <a>), แชร์ Web Speech helper กับ LexiconTerm, เพิ่ม <CardRef /> และ anchor บน CardDeck, และปิดข้อค้นพบ Director Audit ครบทั้ง 3 ข้อ (W11-01 clamp พิกัด popover + resize listener กันหลุดจอเมื่อข้ามจุดตัด xl:, W11-02 per-page registry pruning + font-load guard + py-1.5 pill breathing room, W11-03 ลบแท็ก inline JSX/HTML และ grapheme fallback ใน excerptOf) ผ่าน Local (1,109/1,109 Vitest x2, 41/41 routes + 7/7 bundle, 203/203 E2E x2), Public /tmp Clone (386 files Exit 0) และ Live 3-Viewport Visual QA
+
+---
+
+## [2.5.0-wave10] - 2026-12-23T18:12:30+07:00 (Wave 10 Closeout: Pure-TS Heap Snapshots, ISR Edge Dispatch & Generic ExecutionFlowView)
+
+- **Record ID:** `CR-20261223-1812`
+- **Phase:** Pre-Phase 3 (PHASE-02.5) / Wave 10 (Generic Live Execution Flow Visualizer)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-23-1812-wave-10-execution-flow-heap-isr.md`
+
+ปิด Wave 10 (Generic Live Execution Flow Visualizer) ของ Pre-Phase 3 ครบ 100% ด้วย Zero New npm Dependencies: ขยาย @cp/code-runner แบบ Pure TS ปิด shortcut ทั้ง interpreter.ts:1824 (MemorySnapshot.heap พร้อม block memoization และ cap 256 เซลล์/64 บล็อกกัน OOM) และ interpreter.ts:1709 (ยิง ISR callback จริงตาม pinEvents edges ใน delay()/loopTickMs พร้อม non-reentrant guard) รวมทั้งเพิ่ม StepKind และ streaming UTF-8 stdoutLength โดยคุม runner.worker.ts ที่ 27,933 B gzipped (< 200 KB, 0 third-party imports); สร้าง pointer-graph.ts และ ExecutionFlowView.tsx วาดเส้นเวลาการทำงาน, กราฟลูกศร Stack-to-Heap SVG อัตโนมัติสำหรับโค้ด C/ESP32 ใดก็ได้ (ป้ายไทยไม่ฉีกกลางสระ, ไม่มี ligature, 0 gradients/glows, คงชื่อแท็บและ stepper เดิม 100%) และปิดข้อค้นพบ Director Audit ทั้ง 4 ข้อ (W10-01..04) ผ่าน Local (1,061/1,061 Vitest x2, 7/7 bundle, 198/198 E2E x2), Public /tmp Clone (381 files Exit 0) และ Live Chrome DevTools 3 Viewports
+
+---
+
+## [2.4.0-wave9] - 2026-12-23T17:05:11+07:00 (Wave 9 Closeout: Web Speech Pronunciation Resilience, Inline Term API & CodeMirror Tab Indentation with WCAG 2.1.2 Single-Escape Exit)
+
+- **Record ID:** `CR-20261223-1705`
+- **Phase:** Pre-Phase 3 (PHASE-02.5) / Wave 9 (Priority 0 Bug Fixes)
+- **Category:** `fixed`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-23-1705-wave-9-voice-resilience-codemirror-tab.md`
+
+ปิด Wave 9 (Priority 0 Bug Fixes) ของ Pre-Phase 3 ครบ 100%: แก้ Bug A เสียงอ่านคำศัพท์ฟรีให้เล่นได้แม้ getVoices() ยังว่างตอน cold start พร้อมคง W4-10 novelty guard เมื่อรายการเสียงโหลดแล้ว, เพิ่ม pickLocalVoice() fallback อัตโนมัติ 1 ครั้งเมื่อเสียง cloud (Google US English) ล้มเหลว, กัน Chromium GC/paused queue และไม่ยิง cancel() ข้าม instance ตอน mount, ใส่ไอคอนลำโพงข้างหัวข้อศัพท์และส่ง <Term> เข้า MDX; แก้ Bug B ประกาศ @codemirror/commands@6.11.2, ผูก Tab/Shift+Tab ย่อหน้า 2 ช่องว่าง และกด Escape ครั้งเดียวแล้ว Tab/Shift+Tab ออกจากช่องโค้ดได้เสมอทั้งตอนมีเคอร์เซอร์เดี่ยวและคลุมข้อความ (WCAG 2.1.2) พร้อมป้ายคีย์ลัดใต้ช่องโค้ดโดยคง stdout และ LED1 เหนือพับ 900 px ผ่าน Local (1,005/1,005 Vitest x2, 7/7 bundle, 192/192 E2E x2), Public /tmp Clone (378 files Exit 0) และ Live Chrome DevTools 3 Viewports
+
+---
 
 ## [2.3.0-wave8] - 2026-12-23T14:04:37+07:00 (Wave 8 & Phase 2 Closeout: WebP 256/512 Derivatives, Live countTokens Contract, Offline WASM E2E, W8-V01 Fix & Phase 2 100% Sign-Off)
 

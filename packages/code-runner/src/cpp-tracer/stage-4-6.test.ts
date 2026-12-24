@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunResult } from "../core/port.ts";
-import { MAX_HEAP_BYTES } from "./interpreter.ts";
+import { HEAP_SNAPSHOT_CELLS, MAX_HEAP_BYTES } from "./interpreter.ts";
 import { runCpp } from "./run.ts";
 
 const c = (sourceCode: string, stdin = "") =>
@@ -325,4 +325,199 @@ describe("pointer and heap misuse is reported, never silently accepted", () => {
 it("warns when printf %s is given NULL", () => {
   const r = c(main(`  char *name = NULL;\n  printf("%s", name);`));
   expect(warnings(r)).toEqual([expect.objectContaining({ code: "printf-null", line: 6 })]);
+});
+
+/** The step that arrives at a line, by its nth visit, with its memory snapshot. */
+const at = (r: RunResult, line: number, visit = 0) => {
+  const step = r.steps.filter((s) => s.line === line)[visit];
+  if (!step) throw new Error(`no visit ${visit} of line ${line}`);
+  return { step, heap: r.memorySnapshots[step.index]?.heap };
+};
+
+describe("heap blocks in memory snapshots (FR-P25-FLOW-001)", () => {
+  it("shows blocks in allocation order, follows writes and drops a freed block", () => {
+    const r = c(
+      main(`  int *a = malloc(2 * sizeof(int));
+  int *z = calloc(1, sizeof(int));
+  a[1] = 7;
+  free(a);
+  z[0] = 9;
+  free(z);
+  printf("done\\n");`),
+    );
+    expect(r.diagnostics).toEqual([]);
+    expect(at(r, 5).heap).toBeUndefined();
+    expect(at(r, 6).heap).toEqual([
+      {
+        label: "heap#1",
+        allocLine: 5,
+        bytes: 8,
+        typed: true,
+        snapshot: expect.objectContaining({ name: "heap#1", type: "int[2]", size: 8 }),
+      },
+    ]);
+    expect(at(r, 7).heap?.map((b) => [b.label, b.snapshot.value])).toEqual([
+      ["heap#1", "{?, ?}"],
+      ["heap#2", "{0}"],
+    ]);
+    expect(at(r, 8).heap?.[0]?.snapshot.children?.[1]).toMatchObject({
+      name: "[1]",
+      offset: 4,
+      value: "7",
+      bytes: [7, 0, 0, 0],
+    });
+    expect(at(r, 9).heap?.map((b) => b.label)).toEqual(["heap#2"]);
+    expect(at(r, 10).heap?.[0]?.snapshot.value).toBe("{9}");
+    // The key is absent, not undefined, so snapshots of heap-free code look as they always did.
+    expect(r.memorySnapshots.filter((s) => "heap" in s)).toHaveLength(5);
+    expect("heap" in (r.memorySnapshots[at(r, 11).step.index] ?? {})).toBe(false);
+  });
+
+  it("shows an unclaimed void * block as raw bytes until a type claims it", () => {
+    const r = c(main(`  void *raw = malloc(4);\n  int *p = raw;\n  *p = 1;\n  free(p);`));
+    expect(at(r, 6).heap?.[0]).toMatchObject({
+      typed: false,
+      snapshot: { type: "unsigned char[4]" },
+    });
+    expect(at(r, 7).heap?.[0]).toMatchObject({ typed: true, snapshot: { type: "int[1]" } });
+  });
+
+  it("links nodes through their next pointers", () => {
+    const r = c(
+      main(
+        `  struct Node *a = malloc(sizeof *a);
+  struct Node *b = malloc(sizeof *b);
+  a->next = b;
+  b->next = NULL;
+  free(b);
+  free(a);`,
+        "struct Node {\n  int value;\n  struct Node *next;\n};\n",
+      ),
+    );
+    const next = (block: number) =>
+      at(r, 13).heap?.[block]?.snapshot.children?.[0]?.children?.[1]?.value;
+    expect([next(0), next(1)]).toEqual(["&heap#2[0]", "NULL"]);
+  });
+
+  it("keeps earlier snapshots as they were and shares blocks no step wrote", () => {
+    const r = c(
+      main(`  int *p = malloc(sizeof *p);\n  *p = 1;\n  int x = 2;\n  *p = x;\n  free(p);`),
+    );
+    expect(at(r, 7).heap?.[0]?.snapshot.value).toBe("{1}");
+    expect(at(r, 8).heap?.[0]).toBe(at(r, 7).heap?.[0]);
+    expect(at(r, 9).heap?.[0]?.snapshot.value).toBe("{2}");
+  });
+
+  it("caps what one snapshot holds and says how many blocks it left out", () => {
+    const big = c(main(`  int *p = malloc(1000 * sizeof(int));\n  p[0] = 1;\n  free(p);`));
+    const block = at(big, 7).heap?.[0];
+    expect(block).toMatchObject({ bytes: 4000, snapshot: { size: 4000 } });
+    expect(block?.snapshot.children).toHaveLength(HEAP_SNAPSHOT_CELLS);
+    const leak = c(main(`  while (1) {\n    malloc(8);\n  }`));
+    expect(leak.terminatedByGuard).toBe("maxSteps");
+    const last = leak.memorySnapshots.at(-1);
+    const live = leak.steps.filter((s) => s.line === 6).length;
+    expect(last?.heap?.[0]?.label).toBe("heap#1");
+    expect((last?.heap?.length ?? 0) + (last?.heapOmitted ?? 0)).toBeGreaterThanOrEqual(live - 1);
+    expect(last?.heap?.length).toBeLessThanOrEqual(64);
+  });
+
+  it("leaves out a struct that no longer fits instead of showing it blank (W10-03)", () => {
+    const six = "struct Six {\n  int a, b, c, d, e, f;\n};\n";
+    const r = c(
+      main(
+        `  int *fill = malloc(${HEAP_SNAPSHOT_CELLS - 4} * sizeof(int));
+  struct Six *s = malloc(sizeof *s);
+  s->a = 1;
+  free(fill);
+  s->b = 2;
+  free(s);`,
+        six,
+      ),
+    );
+    const full = r.memorySnapshots[at(r, 10).step.index];
+    expect(full?.heap?.map((b) => b.label)).toEqual(["heap#1"]);
+    expect(full?.heapOmitted).toBe(1);
+    // Freeing the first block makes room, and the struct comes back whole.
+    const after = r.memorySnapshots[at(r, 12).step.index];
+    expect(after?.heap?.map((b) => b.snapshot.children?.[0]?.children?.length)).toEqual([6]);
+    expect(after?.heapOmitted).toBeUndefined();
+  });
+
+  it("shows a lone struct bigger than the cap, trimmed inside its arrays (W10-03)", () => {
+    const r = c(
+      main(
+        `  struct Big *b = malloc(sizeof *b);\n  b->n = 7;\n  free(b);`,
+        "struct Big {\n  char log[4000];\n  int n;\n};\n",
+      ),
+    );
+    const block = at(r, 11).heap?.[0];
+    expect(block?.snapshot.children).toHaveLength(1);
+    const [log, n] = block?.snapshot.children?.[0]?.children ?? [];
+    expect(log).toMatchObject({ name: "log", size: 4000 });
+    expect(log?.children).toHaveLength(HEAP_SNAPSHOT_CELLS);
+    expect(n?.value).toBe("7");
+  });
+});
+
+describe("step metadata (FR-P25-FLOW-001)", () => {
+  it("marks calls, returns, branches, loops and the end without adding steps", () => {
+    const r = c(`int twice(int n) {
+  int d = n * 2;
+  return d;
+}
+void nothing(void) {}
+int main(void) {
+  int i = 0;
+  nothing();
+  while (i < 1) i++;
+  if (i) i = twice(i);
+  switch (i) { default: break; }
+  return 0;
+}
+`);
+    expect(r.steps.map((s) => [s.line, s.kind])).toEqual([
+      [7, "call"],
+      [8, "statement"],
+      [9, "loop"],
+      [9, "statement"],
+      [9, "loop"],
+      [10, "branch"],
+      [10, "statement"],
+      [2, "call"],
+      [3, "return"],
+      [11, "branch"],
+      [11, "statement"],
+      [12, "return"],
+      [13, "end"],
+    ]);
+    expect(r.steps.map((s) => s.event === "end")).toEqual(r.steps.map((s) => s.kind === "end"));
+  });
+
+  it("marks every level of a recursion as a call", () => {
+    const r = c(
+      "int sum(int n) {\n  if (n == 0) return 0;\n  return n + sum(n - 1);\n}\nint main(void) {\n  return sum(2);\n}\n",
+    );
+    const calls = r.steps.filter((s) => s.kind === "call" && s.function === "sum");
+    expect(calls.map((s) => s.depth)).toEqual([2, 3, 4]);
+  });
+
+  it("stdoutLength slices stdout to what was printed before each step, Thai and emoji included", () => {
+    const r = c(main(`  printf("กบ");\n  printf("🐸!\\n");\n  printf("end");`));
+    const shown = (line: number) => r.stdout.slice(0, at(r, line).step.stdoutLength);
+    expect([5, 6, 7, 8].map(shown)).toEqual(["", "กบ", "กบ🐸!\n", "กบ🐸!\nend"]);
+    expect(r.steps.at(-1)?.stdoutLength).toBe(r.stdout.length);
+  });
+
+  it("never counts half of a UTF-8 character printed byte by byte", () => {
+    // "ก" is E0 B8 81.
+    const r = c(
+      main(
+        `  printf("a%c", 0xE0);\n  printf("%c", 0xB8);\n  printf("%c", 0x81);\n  printf("%c", 0xE0);`,
+      ),
+    );
+    expect([6, 7, 8, 9].map((line) => at(r, line).step.stdoutLength)).toEqual([1, 1, 2, 2]);
+    expect(r.stdout).toBe("aก\uFFFD");
+    expect(r.steps.at(-1)?.stdoutLength).toBe(3);
+  });
 });

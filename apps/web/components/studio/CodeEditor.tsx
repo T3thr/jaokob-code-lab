@@ -1,8 +1,9 @@
 "use client";
 
+import { indentWithTab, temporarilySetTabFocusMode } from "@codemirror/commands";
 import { cpp } from "@codemirror/lang-cpp";
-import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { Decoration } from "@codemirror/view";
+import { HighlightStyle, indentUnit, syntaxHighlighting } from "@codemirror/language";
+import { Decoration, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { basicSetup, EditorView } from "codemirror";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
@@ -61,7 +62,10 @@ export interface CodeEditorProps {
   activeLine?: number | null;
 }
 
-/** CodeMirror 6 with C/C++ highlighting; Ctrl/Cmd+Enter runs instead of inserting a line. */
+/**
+ * CodeMirror 6 with C/C++ highlighting; Ctrl/Cmd+Enter runs instead of inserting a line, Tab and
+ * Shift+Tab indent, and Escape then Tab moves the focus on.
+ */
 export function CodeEditor({
   initialCode,
   label,
@@ -92,7 +96,21 @@ export function CodeEditor({
             return true;
           },
         }),
+        // One Escape, then Tab or Shift+Tab leaves the editor (WCAG 2.1.2). basicSetup's own Escape stops
+        // at collapsing a selection, so this runs before it and passes the key on: the selection still
+        // collapses and the search panel still closes. An open completion list outranks both.
+        keymap.of([
+          {
+            key: "Escape",
+            run: (view) => {
+              temporarilySetTabFocusMode(view);
+              return false;
+            },
+          },
+        ]),
         basicSetup,
+        indentUnit.of("  "),
+        keymap.of([indentWithTab]),
         // A phone shows about 37 columns: a wrapped comment still reads, a clipped one does not.
         EditorView.lineWrapping,
         cpp(),
@@ -100,7 +118,7 @@ export function CodeEditor({
         theme,
         EditorView.contentAttributes.of({
           "aria-label": label,
-          "aria-keyshortcuts": "Control+Enter Meta+Enter",
+          "aria-keyshortcuts": "Control+Enter Meta+Enter Tab Shift+Tab Escape",
         }),
         EditorView.decorations.of(({ state }) => {
           const line = stepLine.current;

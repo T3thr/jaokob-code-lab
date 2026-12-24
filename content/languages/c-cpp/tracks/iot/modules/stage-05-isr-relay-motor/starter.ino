@@ -97,7 +97,7 @@ void setup() {
 }
 
 void loop() {
-  // ทางสำรองสำหรับเครื่องจำลอง ซึ่งยังไม่เรียก ISR ให้
+  // ทางสำรองเมื่อขาค้าง LOW โดยไม่มีขอบให้ ISR จับ (ซ้ำกันก็กรองด้วย 50 ms)
   int level = digitalRead(BUTTON_PIN);
   if (lastLevel == HIGH && level == LOW) onPress();
   lastLevel = level;

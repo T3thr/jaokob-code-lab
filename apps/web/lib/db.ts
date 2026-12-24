@@ -1,5 +1,5 @@
-// Local-first learner store (FR-UI-002): code drafts, the Mastery Ledger, unlocked cards and their
-// spaced-repetition queue in IndexedDB through Dexie 4.4.7. No account, no server copy.
+// Local-first learner store (FR-UI-002): code drafts, the Mastery Ledger, unlocked cards, their
+// spaced-repetition queue and the Lab Logbook in IndexedDB through Dexie 4.4.7. No account, no server copy.
 import { Dexie, type Table } from "dexie";
 import { z } from "zod";
 
@@ -9,6 +9,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const REVIEW_INTERVAL_MS = [0, DAY_MS, 3 * DAY_MS, 7 * DAY_MS, 16 * DAY_MS, 35 * DAY_MS];
 /** "Review again" brings a card back the same session. */
 export const AGAIN_MS = 10 * 60 * 1000;
+/** The Lab Logbook keeps its newest entries only. */
+export const MAX_LOGBOOK = 200;
 
 const DraftSchema = z.object({
   key: z.string(),
@@ -24,6 +26,9 @@ const LessonSchema = z.object({
   predictDone: z.boolean().optional(),
   parsonsDone: z.boolean().optional(),
   defenseDraft: z.string().optional(),
+  /** What the learner has done in the lesson, e.g. "memory-inspected"; only ever grows. */
+  milestones: z.array(z.string()).optional(),
+  lastVisitedAt: z.number().optional(),
 });
 const CardSchema = z.object({
   id: z.string(),
@@ -31,14 +36,26 @@ const CardSchema = z.object({
   box: z.number().int().min(1).max(5),
   dueAt: z.number(),
 });
+const LogbookEntrySchema = z.object({
+  id: z.string(),
+  kind: z.string(),
+  /** Bounded to what Date can hold, so a corrupt row can never throw while its time is formatted. */
+  at: z.number().min(0).max(8.64e15),
+  lessonKey: z.string().optional(),
+  titleTh: z.string(),
+  detailTh: z.string().optional(),
+  evidenceTier: z.enum(["E1", "E2", "E3"]).optional(),
+});
 export type Draft = z.infer<typeof DraftSchema>;
 export type LessonProgress = z.infer<typeof LessonSchema>;
 export type CardProgress = z.infer<typeof CardSchema>;
+export type LogbookEntry = z.infer<typeof LogbookEntrySchema>;
 
 type Db = Dexie & {
   drafts: Table<Draft, string>;
   lessons: Table<LessonProgress, string>;
   cards: Table<CardProgress, string>;
+  logbook: Table<LogbookEntry, string>;
 };
 
 /** Rows that fail their schema (an older build, a hand edit, a broken write) read as absent. */
@@ -47,6 +64,14 @@ const valid = <T>(schema: z.ZodType<T>, rows: unknown[]) =>
     const parsed = schema.safeParse(row);
     return parsed.success ? [parsed.data] : [];
   });
+
+const newestFirst = (entries: LogbookEntry[]) => entries.sort((a, b) => b.at - a.at);
+
+/** The patch over the stored row; milestones add up instead of replacing each other. */
+function merge(row: LessonProgress | undefined, patch: Omit<LessonProgress, "key">, key: string): LessonProgress {
+  const milestones = [...new Set([...(row?.milestones ?? []), ...(patch.milestones ?? [])])];
+  return { ...row, ...patch, ...(milestones.length > 0 && { milestones }), key };
+}
 
 /**
  * A tab's last requested writes, kept synchronously in sessionStorage until IndexedDB commits them:
@@ -101,6 +126,12 @@ export interface LearnerStore {
   unlockCards(ids: readonly string[], now?: number): Promise<string[]>;
   cards(): Promise<CardProgress[]>;
   reviewCard(id: string, remembered: boolean, now?: number): Promise<CardProgress | undefined>;
+  /** Runs the listener after this tab unlocks or reviews cards; returns the unsubscribe. */
+  onCardsChange(listener: () => void): () => void;
+  /** Logs a (kind, lessonKey) once: false when the logbook already holds it. */
+  recordLog(entry: Omit<LogbookEntry, "id" | "at">, now?: number): Promise<boolean>;
+  /** Newest first. */
+  logbook(limit?: number): Promise<LogbookEntry[]>;
   close(): void;
 }
 
@@ -121,7 +152,9 @@ export function openLearnerStore(options: StoreOptions = {}): LearnerStore {
     drafts: new Map<string, Draft>(),
     lessons: new Map<string, LessonProgress>(),
     cards: new Map<string, CardProgress>(),
+    logbook: new Map<string, LogbookEntry>(),
   };
+  const cardListeners = new Set<() => void>();
   let db: Db | null = null;
   try {
     // Pass only what was given: an explicit undefined would override Dexie's global indexedDB.
@@ -130,6 +163,8 @@ export function openLearnerStore(options: StoreOptions = {}): LearnerStore {
       ...(options.IDBKeyRange && { IDBKeyRange: options.IDBKeyRange }),
     }) as Db;
     db.version(1).stores({ drafts: "&key", lessons: "&key", cards: "&id, dueAt" });
+    // v2 only adds a store: v1 rows stay as they are, their new lesson fields simply absent.
+    db.version(2).stores({ logbook: "&id, at" });
   } catch (error) {
     options.onError?.(error);
     db = null;
@@ -160,23 +195,31 @@ export function openLearnerStore(options: StoreOptions = {}): LearnerStore {
   }
 
   async function updateLesson(key: string, patch: Omit<LessonProgress, "key">) {
-    memory.lessons.set(key, { ...memory.lessons.get(key), ...patch, key });
+    memory.lessons.set(key, merge(memory.lessons.get(key), patch, key));
     const defense = patch.defenseDraft === undefined ? undefined : stage(`defense:${key}`, patch.defenseDraft);
     await guard(
       (store) =>
         store
           .transaction("rw", store.lessons, async () => {
             const stored = valid(LessonSchema, [await store.lessons.get(key)])[0];
-            const row = { ...stored, ...patch, key };
+            const row = merge(stored, patch, key);
             await store.lessons.put(row);
             // Fields from earlier sessions back the mirror; this session's patches stay on top.
-            memory.lessons.set(key, { ...row, ...memory.lessons.get(key) });
+            memory.lessons.set(key, merge(row, memory.lessons.get(key) ?? {}, key));
           })
           .then(() => {
             if (defense !== undefined) unstage(`defense:${key}`, defense);
           }),
       () => undefined,
     );
+  }
+
+  /** Adds to the bounded mirror; false when it is already there. */
+  function mirrorLog(row: LogbookEntry): boolean {
+    if (memory.logbook.has(row.id)) return false;
+    memory.logbook.set(row.id, row);
+    for (const old of newestFirst([...memory.logbook.values()]).slice(MAX_LOGBOOK)) memory.logbook.delete(old.id);
+    return true;
   }
 
   return {
@@ -243,6 +286,7 @@ export function openLearnerStore(options: StoreOptions = {}): LearnerStore {
         () => freshAmong(new Set(memory.cards.keys())),
       );
       for (const card of fresh) memory.cards.set(card.id, card);
+      if (fresh.length) for (const listener of cardListeners) listener();
       return fresh.map((card) => card.id);
     },
     cards,
@@ -265,8 +309,45 @@ export function openLearnerStore(options: StoreOptions = {}): LearnerStore {
           return card && step(card);
         },
       );
-      if (next) memory.cards.set(id, next);
+      if (next) {
+        memory.cards.set(id, next);
+        for (const listener of cardListeners) listener();
+      }
       return next;
+    },
+    onCardsChange(listener) {
+      cardListeners.add(listener);
+      return () => void cardListeners.delete(listener);
+    },
+    async recordLog(entry, now = Date.now()) {
+      // The id is the achievement itself, so a repeat, a reload or a second tab finds it taken.
+      const row: LogbookEntry = { ...entry, id: `${entry.kind}:${entry.lessonKey ?? now}`, at: now };
+      return guard(
+        async (store) => {
+          const added = await store.transaction("rw", store.logbook, async () => {
+            if (valid(LogbookEntrySchema, [await store.logbook.get(row.id)]).length) return false;
+            await store.logbook.put(row);
+            const ids = await store.logbook.toCollection().primaryKeys();
+            if (ids.length > MAX_LOGBOOK) {
+              // Unreadable rows are the first to go, then the oldest.
+              const kept = newestFirst(valid(LogbookEntrySchema, await store.logbook.toArray())).slice(0, MAX_LOGBOOK);
+              const keep = new Set(kept.map(({ id }) => id));
+              await store.logbook.bulkDelete(ids.filter((id) => !keep.has(id)));
+            }
+            return true;
+          });
+          if (added) mirrorLog(row);
+          return added;
+        },
+        () => mirrorLog(row),
+      );
+    },
+    async logbook(limit = MAX_LOGBOOK) {
+      const rows = await guard(
+        async (store) => valid(LogbookEntrySchema, await store.logbook.toArray()),
+        () => [...memory.logbook.values()],
+      );
+      return newestFirst(rows).slice(0, limit);
     },
     close: () => db?.close(),
   };
