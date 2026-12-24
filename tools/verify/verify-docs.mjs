@@ -15,6 +15,8 @@ import {
 
 const TIMESTAMP_FIELDS = ["timestamp", "created_at", "updated_at"];
 const DATED_DIRS = ["sprints", "adr", "curriculum", "traceability", "standards", "rfc", "archive"];
+/** Next.js 16 writes this file on every `next dev`; it is gitignored and not one of our documents. */
+const GENERATED_DOC = "apps/web/AGENTS.md";
 const LATEX_RE =
   /\\(?:frac|dfrac|tfrac|sqrt|times|div|pm|cdot|leq?|geq?|neq?|approx|equiv|infty|sum|prod|int|lim|rightarrow|leftarrow|Rightarrow|Leftarrow|leftrightarrow|Leftrightarrow|to|implies|iff|alpha|beta|gamma|delta|epsilon|theta|lambda|mu|pi|sigma|omega|Omega|Delta|text|textbf|textit|mathrm|mathbf|mathbb|operatorname|begin|end|left|right|quad|ldots|cdots|circ)(?![A-Za-z])/;
 const LINK_RE = /!?\[[^\]]*\]\(\s*<?([^)\s>]+)>?[^)]*\)/g;
@@ -24,7 +26,7 @@ const FENCE_RE = /^\s{0,3}(?:```|~~~)/;
 /** Returns "path[:line]: message" strings; empty means every rule passed. */
 export function verifyDocs(root) {
   const errors = [];
-  const files = listMarkdown(root);
+  const files = listMarkdown(root).filter((rel) => rel !== GENERATED_DOC);
   for (const rel of files) {
     const fail = (message, line) => errors.push(`${rel}${line ? `:${line}` : ""}: ${message}`);
     const text = readFileSync(join(root, rel), "utf8");

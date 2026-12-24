@@ -9,7 +9,7 @@ stageNumber: 1
 titleTh: "Stage 1: ชนิดข้อมูลและหน่วยความจำบน Xtensa: พิสูจน์ struct_message 44 ไบต์"
 titleEn: "Stage 1: Types & Memory on Xtensa: Proving the 44-Byte struct_message"
 createdAt: "2026-12-10T17:56:38+07:00"
-updatedAt: "2026-12-22T23:38:25+07:00"
+updatedAt: "2026-12-25T02:29:43+07:00"
 workbenchMode: code-and-circuit
 masteryTiers:
   tier1:
@@ -17,13 +17,13 @@ masteryTiers:
       เลือกชนิดข้อมูล int, uint8_t, uint32_t, float, double, char และ bool ให้เหมาะกับช่วงค่าและหน่วยความจำของ ESP32
       ทำนายการวนรอบของ uint8_t (255 + 1 = 0) และอธิบายว่า bool true กลายเป็น HIGH ได้อย่างไร
     passCriteriaTh: >-
-      ทายผลก่อนรันได้ "0 และ 44" พร้อมเหตุผล และเรียงโค้ดประกาศ struct กับการพิมพ์ sizeof ได้ครบ
+      ทายผลก่อนรันได้ว่า 0 และ 44 พร้อมเหตุผล เรียงโค้ดสลับของ struct กับ sizeof ได้ครบ และทำแบบฝึกของทุกตอนผ่านในระดับพื้นฐาน
   tier2:
     objectiveTh: >-
       เขียนสเก็ตช์ที่รายงานขนาดชนิดข้อมูลบน Xtensa พิสูจน์ sizeof(struct_message) == 44 ด้วยผลรวมฟิลด์และ padding ที่คำนวณจาก
       sizeof ทั้งหมด และอัปเดตแพ็กเก็ต Telemetry ทุกวินาทีโดยให้ bool คุม LED1
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 3 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว แล้วปลดล็อก CARD-OP-SIZEOF และ CARD-MEM-ALIGNMENT-44B
+      ผ่านชุดตรวจครบ 3 กรณีโดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว และแก้สูตรเวลาที่ล้น int ได้ แล้วปลดล็อกการ์ดอ้างอิง 2 ใบ
   tier3:
     objectiveTh: >-
       อธิบาย Integer Promotion ของ uint8_t ความต่างระหว่าง unsigned wrap-around กับ signed overflow (Undefined Behavior)
@@ -73,12 +73,12 @@ primmWarmup:
 misconceptions:
   - id: MC-S1-02
     wrongBeliefTh: >-
-      ลืมใส่ `&` หน้าตัวแปรใน `scanf("%d", x)` ก็แค่ส่งค่าตัวแปรไปเก็บ
+      ฟังก์ชันที่ต้องเขียนค่าลงตัวแปรของเรา เช่น `memcpy` ส่งชื่อตัวแปรไปเฉย ๆ โดยไม่ใส่ `&` ก็พอ
     detectionSignal: >-
-      ขาด address-of `&` ใน `scanf`
+      ขาด address-of `&` หน้าตัวแปรปลายทาง เช่น `memcpy(myData, incomingData, sizeof(myData))`
     socraticCounterQuestionTh: >-
-      `scanf` ต้องรู้ 'เลขที่บ้านใน RAM' เพื่อเอาของไปวาง ถ้าเราส่งแค่ค่าข้างในกล่อง `x` ไปแทนที่อยู่ `&x`
-      `scanf` จะเดินไปวางถูกบ้านได้ยังไง?
+      `memcpy` ต้องรู้เลขที่บ้านในแรมถึงจะเอาไบต์ไปวาง ถ้าเราส่งสำเนาของในกล่อง `myData` ไปแทนที่อยู่ `&myData`
+      ไบต์จะไปลงกล่องเดิมได้อย่างไร?
   - id: MC-S1-03
     wrongBeliefTh: >-
       `int` มีขนาด 4 ไบต์เสมอและบวกเกินค่าสูงสุดแล้วจะวนกลับมาเป็นลบอย่างปลอดภัย
@@ -87,6 +87,13 @@ misconceptions:
     socraticCounterQuestionTh: >-
       บน C มาตรฐาน การล้นของ `unsigned` กับ `signed` ต่างกันมากนะ อันไหนที่สเปกอนุญาตให้วนกลับ
       และอันไหนที่ถือเป็น Undefined Behavior?
+  - id: MC-S1-05
+    wrongBeliefTh: >-
+      `sizeof(struct_message)` ต้องเท่ากับขนาดฟิลด์บวกกัน คือ 41
+    detectionSignal: >-
+      ฝั่งรับตรวจ `len == 41` แล้วทิ้งแพ็กเก็ตทุกก้อน
+    socraticCounterQuestionTh: >-
+      ถ้าวางแพ็กเก็ตยาว 41 ไบต์ต่อกันสองก้อน `int b` ของก้อนที่สองจะเริ่มที่ไบต์ไหน หาร 4 ลงตัวหรือเปล่า?
 crossLanguageLinks:
   - languageId: python
     idiom: "struct.calcsize('@32sif?') == 41 vs '<32sif?3x' == 44"
@@ -226,3 +233,130 @@ layers:
       edgeCaseAwarenessMax: 4
       terminologyClarityMax: 2
       passingScore: 8
+exercises:
+  - id: ask-the-board
+    titleTh: ถามขนาดกล่องจากบอร์ด
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      ทายขนาดของห้าชนิดก่อนกดรัน แล้วเทียบกับตารางในตอนที่ 1
+    starterCodePath: exercises/ask-the-board.ino
+    solutionCodePath: exercises/ask-the-board.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: five-sizes-loops-1
+        descriptionTh: 1, 2, 4, 4 และ 8 ไบต์ตามลำดับ
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["bool 1", "int16_t 2", "int 4", "long 4", "double 8"]
+        expectedPinStates: {}
+  - id: bool-switch
+    titleTh: bool ตัวเดียวสลับไฟ
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      LED1 ควรติดและดับสลับกันทุกรอบ เติมหนึ่งบรรทัดให้ค่าใน isOn กลับทุกครั้ง
+    starterCodePath: exercises/bool-switch.starter.ino
+    solutionCodePath: exercises/bool-switch.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: three-rounds-loops-3
+        descriptionTh: ติด ดับ ติด
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["on=1", "on=0", "on=1"]
+        expectedPinStates: { "23": HIGH }
+      - id: fourth-round-loops-4
+        descriptionTh: รอบที่สี่ต้องกลับมาดับ
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        expectedSerialLines: ["on=1", "on=0", "on=1", "on=0"]
+        expectedPinStates: { "23": LOW }
+  - id: visitor-counter
+    titleTh: เครื่องนับคนที่วนกลับศูนย์
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      คนที่ 256 ทำให้เลขกลับเป็น 0 เปลี่ยนชนิดของตัวแปรให้กล่องใหญ่พอ
+    starterCodePath: exercises/visitor-counter.starter.ino
+    solutionCodePath: exercises/visitor-counter.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: past-255-loops-3
+        descriptionTh: ต้องนับต่อเป็น 255, 256 และ 257
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["people=255", "people=256", "people=257"]
+        expectedPinStates: {}
+  - id: average-two-sensors
+    titleTh: ค่าเฉลี่ยที่ต่ำกว่าทั้งสองตัว
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      200 กับ 100 เฉลี่ยได้ 22 หาให้เจอว่าเศษหายไปตอนบวกหรือตอนเก็บ
+    starterCodePath: exercises/average-two-sensors.starter.ino
+    solutionCodePath: exercises/average-two-sensors.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: sum-and-average-loops-1
+        descriptionTh: ผลรวม 300 ค่าเฉลี่ย 150
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["sum=300", "average=150"]
+        expectedPinStates: {}
+  - id: packet-number
+    titleTh: เลขแพ็กเก็ตที่ห้ามเป็นศูนย์
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      วนเลข 1, 2, 3 แล้วกลับไป 1 โดยไม่ผ่าน 0 สลับลำดับของ % กับ +
+    starterCodePath: exercises/packet-number.starter.ino
+    solutionCodePath: exercises/packet-number.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: wraps-to-one-loops-4
+        descriptionTh: ต้องได้ 1, 2, 3, 1
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["id=1", "id=2", "id=3", "id=1"]
+        expectedPinStates: {}
+  - id: smaller-packet
+    titleTh: แพ็กเก็ตที่เล็กลงโดยไม่ตัดอะไรทิ้ง
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      ฟิลด์จริง 6 ไบต์แต่ก้อนยาว 12 สลับลำดับฟิลด์ให้เหลือ 8
+    starterCodePath: exercises/smaller-packet.starter.ino
+    solutionCodePath: exercises/smaller-packet.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: eight-bytes-loops-1
+        descriptionTh: sizeof ต้องได้ 8
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["size=8"]
+        expectedPinStates: {}
+  - id: two-bytes-of-1000
+    titleTh: แกะเลข 1000 ออกเป็นสองไบต์
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      ใช้ / กับ % แยกไบต์ล่างกับไบต์บน แล้ววางตามลำดับ little-endian ของ ESP32
+    starterCodePath: exercises/two-bytes-of-1000.starter.ino
+    solutionCodePath: exercises/two-bytes-of-1000.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: low-byte-first-loops-1
+        descriptionTh: ไบต์ 0 เป็น E8 ไบต์ 1 เป็น 3 และประกอบกลับได้ 1000
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["byte 0 = E8", "byte 1 = 3", "back = 1000"]
+        expectedPinStates: {}
+  - id: thirty-days
+    titleTh: สามสิบวันมีกี่มิลลิวินาที
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      เลขที่พิมพ์ออกมาดูถูกต้อง แต่ตัวแปลภาษายังเตือนว่าล้น แก้ให้ถูกโดยไม่ต้องพึ่งโชค
+    starterCodePath: exercises/thirty-days.starter.ino
+    solutionCodePath: exercises/thirty-days.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: no-overflow-loops-1
+        descriptionTh: ได้ 2592000000 โดยไม่มีคำเตือนเหลืออยู่
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["30 days = 2592000000 ms"]
+        expectedPinStates: {}

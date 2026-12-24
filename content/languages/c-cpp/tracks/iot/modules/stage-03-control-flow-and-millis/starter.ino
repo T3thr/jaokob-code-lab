@@ -1,8 +1,6 @@
 /*
  * Stage 3 · Control Flow & millis() · โค้ดตั้งต้น
  * SOS State Machine (ไฟล์นี้คือเวอร์ชันบล็อก)
- * Track iot · executionProfile arduino-esp32
- * วงจร: circuits/tier1-led-btn.diagram.json
  *
  * กดรันได้ทันที แต่โค้ดยืนรอใน delay(2000) เกือบตลอด
  * ลองกดปุ่ม BTN1 สั้น ๆ ระหว่างที่ LED1 ค้างอยู่

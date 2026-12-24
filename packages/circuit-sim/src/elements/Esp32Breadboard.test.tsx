@@ -204,3 +204,66 @@ describe("<Esp32Breadboard benchTier={2} /> (DR-W6-003)", () => {
       expect(readFileSync(new URL(file, import.meta.url), "utf8")).not.toMatch(/#[0-9a-fA-F]{3,8}\b|<iframe/);
   });
 });
+
+describe("<Esp32Breadboard requiredPins /> (DR-W14-001)", () => {
+  const STAGE_5 = [4, 16, 17, 18, 19];
+  const STAGE_6 = [34, 35, 17, 18, 19, 21, 22];
+  const render = (props: Parameters<typeof Esp32Breadboard>[0]) =>
+    renderToStaticMarkup(<Esp32Breadboard {...props} />);
+  /** What shows at once, and what waits inside the fold. */
+  const split = (html: string) => {
+    const folded = /<details>[\s\S]*<\/details>/.exec(html)?.[0] ?? "";
+    return { shown: html.replace(folded, ""), folded };
+  };
+  const NAMES = {
+    leds: "<wokwi-led ",
+    btn1: "<wokwi-pushbutton ",
+    pot: "POT-1",
+    ldr: ">LDR<",
+    lcd: "LCD 16×2 แบบ I2C",
+    relay: "รีเลย์ Opto + 1N4007",
+    motor: "L298N + มอเตอร์ DC",
+  };
+  const found = (html: string) =>
+    Object.entries(NAMES).flatMap(([id, text]) => (html.includes(text) ? [id] : []));
+
+  it("folds nothing when left out, or on a Tier 1 bench whatever the lesson lists", () => {
+    for (const benchTier of [1, 2] as const) {
+      const html = render({ benchTier });
+      expect(html).toBe(render({ benchTier, requiredPins: undefined }));
+      expect(html).not.toContain("<details");
+    }
+    expect(render({ benchTier: 1, requiredPins: [23] })).toBe(render({ benchTier: 1 }));
+  });
+
+  it("puts Stage 5's button, relay and motor first and folds the rest", () => {
+    const { shown, folded } = split(render({ benchTier: 2, requiredPins: STAGE_5 }));
+    expect(found(shown)).toEqual(["btn1", "relay", "motor"]);
+    expect(found(folded)).toEqual(["leds", "pot", "ldr", "lcd"]);
+    expect(folded).toContain("อุปกรณ์อื่นบนบอร์ด</summary>");
+    expect(folded.match(/<wokwi-led /g)).toHaveLength(5);
+  });
+
+  it("puts Stage 6's sensors, LCD and motor first, and shows every device exactly once", () => {
+    const html = render({ benchTier: 2, requiredPins: STAGE_6 });
+    const { shown, folded } = split(html);
+    expect(found(shown)).toEqual(["pot", "ldr", "lcd", "motor"]);
+    expect(found(folded)).toEqual(["leds", "btn1", "relay"]);
+    expect(html.match(/type="range"/g)).toHaveLength(2);
+    expect(html.match(/<wokwi-pushbutton /g)).toHaveLength(1);
+  });
+
+  it("shows LEDs a lesson lists beside the board, and no fold when it uses everything", () => {
+    const { shown, folded } = split(render({ benchTier: 2, requiredPins: [23, 26] }));
+    expect(shown.match(/<wokwi-led /g)).toHaveLength(2);
+    expect(folded.match(/<wokwi-led /g)).toHaveLength(3);
+    const every = [23, 26, 27, 25, 33, 4, ...BENCH_TIER2_PINS];
+    expect(render({ benchTier: 2, requiredPins: every })).toBe(render({ benchTier: 2 }));
+  });
+
+  it("keeps package jargon out of what the learner reads", () => {
+    const html = render({ benchTier: 2 });
+    expect(html).not.toContain("cp-");
+    expect(html).toContain("รีเลย์, L298N และมอเตอร์เป็นอุปกรณ์เฉพาะของโต๊ะทดลองนี้");
+  });
+});

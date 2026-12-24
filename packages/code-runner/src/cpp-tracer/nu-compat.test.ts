@@ -2,7 +2,7 @@
 // rejected with an actionable error in the default strict ISO C mode.
 import { describe, expect, it } from "vitest";
 import { NU_COMPAT } from "../core/nu-compat.ts";
-import type { CompatMode, RunResult } from "../core/port.ts";
+import type { CompatMode, HardwareInputs, RunResult } from "../core/port.ts";
 import { runCpp } from "./run.ts";
 
 const run = (sourceCode: string, stdin = "", compatMode: CompatMode = "nu-303203") =>
@@ -330,13 +330,26 @@ describe("strict ISO C mode (the default) rejects the lab idioms with a way forw
     expect(errors(r)[0]).toMatchObject({ code: "syntax", line: 2 });
   });
 
-  it("Compat Mode has no effect on arduino-esp32 sketches", () => {
-    const r = runCpp({
-      executionProfile: "arduino-esp32",
-      sourceCode: '#include "conio.h"\nvoid setup() {}\nvoid loop() {}\n',
-      compatMode: "nu-303203",
-    });
-    expect(errors(r)).toEqual([expect.objectContaining({ code: "unsupported-header", line: 1 })]);
+  it("Compat Mode never brings the console idioms to arduino-esp32 sketches", () => {
+    const sketch = (sourceCode: string) =>
+      runCpp({ executionProfile: "arduino-esp32", sourceCode, compatMode: "nu-303203" });
+    for (const include of ['"conio.h"', "<conio.h>"]) {
+      const r = sketch(`#include ${include}\nvoid setup() {}\nvoid loop() {}\n`);
+      expect(r.diagnostics).toEqual([
+        expect.objectContaining({
+          severity: "error",
+          code: "unsupported-header",
+          line: 1,
+          message: expect.stringContaining("Serial.read()"),
+        }),
+      ]);
+    }
+    expect(codes(sketch("void setup() { getch(); }\nvoid loop() {}\n"))).toEqual([
+      "error wrong-profile 1",
+    ]);
+    expect(errors(sketch("void setup() {}\nvoid loop() {}\nmain() {}\n"))[0]?.code).toBe(
+      "implicit-main",
+    );
   });
 
   it("getch() returns 0 at end of input so a trailing getch() ends cleanly", () => {
@@ -355,5 +368,169 @@ describe("W5-19 implicit-main wording", () => {
     expect(
       run(LAB04_4, "1 2").diagnostics.find((d) => d.code === "nu-compat-implicit-main")?.message,
     ).toBe(NU_COMPAT.implicitMain);
+  });
+});
+
+const LAB06_3 = `#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+LiquidCrystal_I2C lcd(0x27, 20, 4);
+
+int ENA = D3;
+int IN1 = D5;
+int IN2 = D6;
+int speed, duty;
+
+void setup() {
+    pinMode(ENA, OUTPUT);
+    pinMode(IN1, OUTPUT);
+    pinMode(IN2, OUTPUT);
+    lcd.begin();
+    lcd.backlight();
+}
+void loop() {
+    for(speed=0; speed<1024; speed += 255) {
+        digitalWrite(IN1, HIGH);
+        digitalWrite(IN2, LOW);
+        analogWrite(ENA, speed);
+        duty = map(speed, 0, 1023, 0, 100);
+        lcd.setCursor(0, 2);
+        lcd.print("%Duty Cycle = ");
+        lcd.setCursor(14, 2);
+        lcd.print(duty);
+        lcd.setCursor(0, 3);
+        lcd.print("Direction = CW");
+        delay(5000);
+        lcd.clear();
+    }
+}
+`;
+
+const LAB07_1 = `int LDR = A0;
+int data_LDR;
+void setup() {
+  Serial.begin(9600);
+}
+void loop() {
+  data_LDR = analogRead(LDR);
+  Serial.println(data_LDR);
+  delay(500);
+}
+`;
+
+describe("NU 303203 Compat Mode: dual-board NodeMCU V.3 sketches on arduino-esp32", () => {
+  const sketch = (
+    sourceCode: string,
+    hardwareInputs: HardwareInputs = { maxLoopIterations: 1 },
+    compatMode: CompatMode = "nu-303203",
+  ) => runCpp({ executionProfile: "arduino-esp32", sourceCode, hardwareInputs, compatMode });
+  const setup = (body: string, mode?: CompatMode) =>
+    sketch(`void setup() {\n${body}\n}\nvoid loop() {}\n`, undefined, mode);
+  const ledc = (r: RunResult) => (r.hardwareEvents ?? []).filter((e) => e.device === "ledc");
+
+  it("maps D0 to D8 and A0 to their GPIO, with one note per label", () => {
+    const labels = ["D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "A0"];
+    const body = `Serial.begin(9600);\n${labels.map((l) => `Serial.println(${l});`).join("\n")}\nSerial.println(D0 + D1);`;
+    const r = setup(body);
+    expect(r.stdout.trim().split("\r\n")).toEqual(
+      ["16", "5", "4", "0", "2", "14", "12", "13", "15", "34", "21"],
+    );
+    expect(codes(r)).toEqual(labels.map((_, i) => `warning nu-compat-pin-alias ${i + 3}`));
+    const cautioned = labels.filter((_, i) => r.diagnostics[i]?.message.includes("strapping pin"));
+    // D3, D4 and D8 strap both chips; GPIO 5 and GPIO 12 strap the ESP32 only.
+    expect(cautioned).toEqual(["D1", "D3", "D4", "D6", "D8"]);
+    expect(r.diagnostics[3]?.message).toContain("GPIO 0");
+  });
+
+  it("lets a sketch's own #define of a label win, silently", () => {
+    const r = sketch(
+      "#define D1 23\nvoid setup() { pinMode(D1, OUTPUT); }\nvoid loop() {}\n",
+    );
+    expect(r.diagnostics).toEqual([]);
+    expect(r.pinTelemetry[0]?.pin).toBe(23);
+  });
+
+  it.each([
+    [0, "0"],
+    [2048, "512"],
+    [4095, "1023"],
+    [9999, "1023"],
+  ])("Lab07-1: a 12-bit level of %i reads %s on the 10-bit A0", (level, printed) => {
+    const r = sketch(LAB07_1, { maxLoopIterations: 3, analogLevels: { 34: level } });
+    expect(r.stdout).toBe(`${printed}\r\n`.repeat(3));
+    expect(codes(r)).toEqual(["warning nu-compat-pin-alias 1", "warning nu-compat-adc10 7"]);
+  });
+
+  it("reports the 10-bit lesson once over several reads, and leaves other ADC pins at 12 bits", () => {
+    const r = sketch(
+      "void setup() {\nSerial.begin(9600);\nSerial.println(analogRead(A0));\nSerial.println(analogRead(A0));\nSerial.println(analogRead(35));\n}\nvoid loop() {}\n",
+      { maxLoopIterations: 1, analogLevels: { 34: 4095, 35: 4095 } },
+    );
+    expect(r.stdout).toBe("1023\r\n1023\r\n4095\r\n");
+    expect(r.diagnostics.filter((d) => d.code === "nu-compat-adc10")).toHaveLength(1);
+  });
+
+  it("Lab06-3: analogWrite drives a 10-bit LEDC channel and the 20x4 LCD takes row 3", () => {
+    const r = sketch(LAB06_3, { maxLoopIterations: 2 });
+    expect(codes(r)).toEqual([
+      "warning nu-compat-pin-alias 5",
+      "warning nu-compat-pin-alias 6",
+      "warning nu-compat-pin-alias 7",
+      "warning nu-compat-analog-write 21",
+    ]);
+    const events = ledc(r);
+    expect(events[0]).toMatchObject({ op: "attach", pin: 0, frequency: 5000, resolutionBits: 10 });
+    // One attach for the whole run, then one write per call.
+    expect(events.slice(1).map((e) => (e.op === "write" ? e.duty : e.op))).toEqual([
+      0, 255, 510, 765, 1020, 0, 255, 510, 765, 1020,
+    ]);
+    const lcd = (r.hardwareEvents ?? []).filter((e) => e.device === "lcd");
+    expect(lcd[0]).toMatchObject({ op: "begin", address: 0x27 });
+    expect(lcd).toContainEqual(expect.objectContaining({ op: "setCursor", column: 0, row: 3 }));
+  });
+
+  it("clamps a duty outside 0 to 1023 with a warning", () => {
+    const r = setup("analogWrite(18, 1024);\nanalogWrite(18, -1);\nanalogWrite(18, 1023);");
+    expect(codes(r)).toEqual([
+      "warning nu-compat-analog-write 2",
+      "warning nu-compat-pwm-range 2",
+      "warning nu-compat-pwm-range 3",
+    ]);
+    expect(ledc(r).flatMap((e) => (e.op === "write" ? [e.duty] : []))).toEqual([1023, 0, 1023]);
+  });
+
+  it("attaches again after pinMode or ledcAttach takes the pin back", () => {
+    const r = setup(
+      "analogWrite(18, 1);\npinMode(18, OUTPUT);\nanalogWrite(18, 2);\nledcAttach(18, 5000, 8);\nanalogWrite(18, 3);",
+    );
+    expect(ledc(r).map((e) => (e.op === "attach" ? e.resolutionBits : `=${e.duty}`))).toEqual([
+      10, "=1", 10, "=2", 8, 10, "=3",
+    ]);
+  });
+
+  it("drives nothing on an input-only pin", () => {
+    const r = setup("analogWrite(A0, 512);");
+    expect(codes(r)).toContain("warning ledc-pin 2");
+    expect(ledc(r)).toEqual([]);
+  });
+
+  it("strict mode keeps 12-bit reads and rejects the labels and analogWrite with a way forward", () => {
+    for (const label of ["D1", "A0"])
+      expect(errors(setup(`pinMode(${label}, INPUT);`, "strict"))).toHaveLength(1);
+    const write = setup("analogWrite(18, 512);", "strict");
+    expect(write.diagnostics).toEqual([
+      expect.objectContaining({
+        severity: "error",
+        code: "analog-write",
+        line: 2,
+        message: expect.stringMatching(/ledcAttach.*ledcWrite.*NU 303203 Compat Mode/),
+      }),
+    ]);
+    const read = sketch(
+      LAB07_1.replace("A0", "34"),
+      { maxLoopIterations: 1, analogLevels: { 34: 4095 } },
+      "strict",
+    );
+    expect(read.stdout).toBe("4095\r\n");
+    expect(read.diagnostics).toEqual([]);
   });
 });

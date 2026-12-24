@@ -1,0 +1,20 @@
+# Track 3: วิชา 303203 ของ ม.นเรศวร เดินตามสมุดปฏิบัติการทีละการทดลอง (ส่วนที่ 1 ภาษา C: Stage 0–4 · ส่วนที่ 2 IoT: Stage 5–8)
+# hybrid: แต่ละบทเลือก workbenchMode ของตัวเอง · Stage 0–4 เป็น code-and-memory ส่วน Stage 5–8 เป็น code-and-circuit
+# โค้ดของสายนี้รันในโหมด NU 303203 Compat จึงรับทั้งแบบสมุดแล็บและแบบ ISO C
+schemaVersion: "1.0.0"
+id: nu-303203
+languageId: c-cpp
+titleEn: NU 303203 Computer Programming & IoT Lab
+titleTh: แล็บ 303203 เขียนโปรแกรมและ IoT ม.น.
+workbenchMode: hybrid
+executionProfile: hybrid
+moduleIds:
+  - stage-00-c-foundations-ascii
+  - stage-01-lab01-stdio-atm
+  - stage-02-lab02-conditions-grade
+  - stage-03-lab03-loops-ascii-break
+  - stage-04-lab04-functions-modules
+  - stage-05-iot-mcu-ohm-pinmap
+  - stage-06-lab05-relay-serial
+  - stage-07-lab06-l298n-motor-pwm-lcd
+  - stage-08-lab07-ldr-adc-lux-lcd

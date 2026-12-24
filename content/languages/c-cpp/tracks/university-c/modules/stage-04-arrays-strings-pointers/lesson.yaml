@@ -8,7 +8,7 @@ stageNumber: 4
 titleTh: "Stage 4: อาร์เรย์ สตริง พอยน์เตอร์ และ struct"
 titleEn: "Stage 4: Arrays, Strings, Pointers & Structs"
 createdAt: "2026-12-22T23:50:16+07:00"
-updatedAt: "2026-12-22T23:50:16+07:00"
+updatedAt: "2026-12-24T23:08:49+07:00"
 workbenchMode: code-and-memory
 masteryTiers:
   tier1:
@@ -16,14 +16,15 @@ masteryTiers:
       ประกาศและเดินอาร์เรย์ 1 มิติกับ 2 มิติได้โดยไม่เลยขอบ บอกได้ว่าสตริงต้องมี '\0' ปิดท้าย และอ่านเครื่องหมาย & กับ *
       ออกว่าตัวไหนคือที่อยู่ ตัวไหนคือค่าที่ปลายทาง
     passCriteriaTh: >-
-      ทาย Predict ได้ถูกทั้งสองบรรทัด เรียง Parsons ฟังก์ชันสลับค่าได้ และเติมขั้น 1 จนคะแนนของนิสิตไม่เป็นศูนย์
+      ทายผลก่อนรันได้ถูกทั้งสองบรรทัด เรียงโค้ดสลับของฟังก์ชัน swap ได้ เติมขั้น 1 จนคะแนนของนิสิตไม่เป็นศูนย์
+      และทำแบบฝึกของทุกตอนผ่านในระดับพื้นฐาน
   tier2:
     objectiveTh: >-
       เขียนสมุดคะแนนห้องเรียนด้วยอาร์เรย์ของ struct รับค่าผ่านพอยน์เตอร์ คัดลอกชื่อด้วย strncpy อย่างปลอดภัย
       รวมคะแนนด้วย Pointer Arithmetic และคืนที่อยู่ของแถวที่ได้คะแนนสูงสุด
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 5 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษา แล้วปลดล็อกการ์ด CARD-MEM-SAFE-COPY,
-      CARD-STRUCT-TABLE และ CARD-PTR-CALLBACK
+      ผ่านชุดตรวจสมุดคะแนนครบ 5 กรณีโดยไม่มีข้อความจากตัวแปลภาษา และเพิ่มปุ่มคูณกับหารลงในตารางฟังก์ชันได้
+      แล้วได้การ์ดคัดลอกแบบตรวจขอบ, ตารางข้อมูลด้วย struct และพอยน์เตอร์ฟังก์ชัน
   tier3:
     objectiveTh: >-
       อธิบายได้ว่าอาร์เรย์ต่างจากพอยน์เตอร์อย่างไร ทำไม sizeof ในฟังก์ชันจึงให้ผลไม่เหมือนใน main ทำไมการเขียนเลยขอบเป็น
@@ -197,3 +198,191 @@ layers:
       edgeCaseAwarenessMax: 4
       terminologyClarityMax: 2
       passingScore: 8
+exercises:
+  - id: walk-the-row
+    titleTh: เดินทีละบ้าน
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      กดรันแล้วดูแท็บหน่วยความจำว่าทั้ง 5 ช่องอยู่ในก้อนเดียวกัน จากนั้นลองเพิ่มวันที่ 6 ต้องแก้กี่จุด
+    starterCodePath: exercises/walk-the-row.c
+    solutionCodePath: exercises/walk-the-row.c
+    deterministicChecks:
+      - id: five-days
+        descriptionTh: ครบ 5 ช่องตั้งแต่ temps[0] และค่าเฉลี่ย 31.0
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "temps[0] = 29\ntemps[1] = 31\ntemps[2] = 33\ntemps[3] = 32\ntemps[4] = 30\nAverage: 31.0\n"
+  - id: past-the-end
+    titleTh: บ้านเลขที่ที่ไม่ใช่ของเรา
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ลูปนี้เดินเลยขอบไปหนึ่งช่องและข้ามช่องแรก ตัวรันจึงหยุดกลางทาง แก้ช่วงของ i ให้พอดี
+    starterCodePath: exercises/past-the-end.starter.c
+    solutionCodePath: exercises/past-the-end.solved.c
+    deterministicChecks:
+      - id: first-slot-counts
+        descriptionTh: ค่ามากสุดอยู่ช่อง 0 ต้องได้ 18 โดยไม่อ่านเลยขอบ
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "Longest wait: 18 min\n"
+  - id: row-totals
+    titleTh: ยอดขายรายสาขา
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      อ่านตาราง 2 แถว 3 คอลัมน์ แล้วรวมยอดของแต่ละแถว อย่าลืมเริ่มนับใหม่ทุกแถว
+    starterCodePath: exercises/row-totals.starter.c
+    solutionCodePath: exercises/row-totals.solved.c
+    deterministicChecks:
+      - id: two-branches
+        descriptionTh: สาขาแรก 60 สาขาที่สอง 15
+        allowedEvidenceTiers: [E3]
+        stdin: "10 20 30\n5 5 5\n"
+        expectedStdout: "Branch 1: 60\nBranch 2: 15\n"
+      - id: quiet-first-branch
+        descriptionTh: สาขาแรกขายไม่ได้เลย ต้องได้ 0 กับ 6
+        allowedEvidenceTiers: [E3]
+        stdin: "0 0 0\n1 2 3\n"
+        expectedStdout: "Branch 1: 0\nBranch 2: 6\n"
+      - id: missing-last-day
+        descriptionTh: ข้อมูลขาดไปหนึ่งวัน ต้องแจ้ง Input error
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "1 2 3\n4 5\n"
+        expectedStdout: "Input error\n"
+  - id: backwards-word
+    titleTh: อ่านคำจากท้ายมาหน้า
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      พิมพ์คำกลับหลังโดยเดินจากตัวอักษรสุดท้ายถอยมาช่อง 0 ต้องไม่พิมพ์ตัวปิดท้ายสตริงออกมาด้วย
+    starterCodePath: exercises/backwards-word.starter.c
+    solutionCodePath: exercises/backwards-word.solved.c
+    deterministicChecks:
+      - id: stressed
+        descriptionTh: stressed กลับหลังได้ desserts ยาว 8
+        allowedEvidenceTiers: [E3]
+        stdin: "stressed\n"
+        expectedStdout: "desserts (8)\n"
+      - id: two-letters
+        descriptionTh: NU ต้องได้ UN
+        allowedEvidenceTiers: [E3]
+        stdin: "NU\n"
+        expectedStdout: "UN (2)\n"
+      - id: single-letter
+        descriptionTh: คำตัวเดียว x ต้องได้ x
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "x\n"
+        expectedStdout: "x (1)\n"
+  - id: plate-copy
+    titleTh: ป้ายทะเบียนที่ไม่มีตัวปิดท้าย
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      คัดลอกป้ายลงกล่อง 6 ช่องแล้วพิมพ์ ตัวรันบอกว่าหาจุดจบของสตริงไม่เจอ ปิดท้ายให้ถูก
+    starterCodePath: exercises/plate-copy.starter.c
+    solutionCodePath: exercises/plate-copy.solved.c
+    deterministicChecks:
+      - id: too-long
+        descriptionTh: ABC1234 ยาวเกิน ต้องตัดเหลือ ABC12
+        allowedEvidenceTiers: [E3]
+        stdin: "ABC1234\n"
+        expectedStdout: "[ABC12]\n"
+      - id: short-plate
+        descriptionTh: NU7 สั้นกว่ากล่อง ต้องได้ครบ (โค้ดเดิมก็ถูก)
+        allowedEvidenceTiers: [E3]
+        stdin: "NU7\n"
+        expectedStdout: "[NU7]\n"
+      - id: exactly-six
+        descriptionTh: ABCDEF ยาวเท่ากล่องพอดี เป็นกรณีที่พลาดบ่อยสุด
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "ABCDEF\n"
+        expectedStdout: "[ABCDE]\n"
+  - id: split-minutes
+    titleTh: ส่งคำตอบกลับสองค่า
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ฟังก์ชันแยกนาทีเป็นชั่วโมงกับนาทีคำนวณถูก แต่ main ได้ 0 ทั้งคู่ เพราะเขียนลงกระดาษ ไม่ใช่ลงกล่อง
+    starterCodePath: exercises/split-minutes.starter.c
+    solutionCodePath: exercises/split-minutes.solved.c
+    deterministicChecks:
+      - id: two-hours-fifteen
+        descriptionTh: 135 ต้องได้ 2 ชั่วโมง 15 นาที
+        allowedEvidenceTiers: [E3]
+        stdin: "135\n"
+        expectedStdout: "2 h 15 min\n"
+      - id: under-an-hour
+        descriptionTh: 45 ต้องได้ 0 ชั่วโมง 45 นาที
+        allowedEvidenceTiers: [E3]
+        stdin: "45\n"
+        expectedStdout: "0 h 45 min\n"
+      - id: exact-hours
+        descriptionTh: 180 ลงตัว ต้องเหลือ 0 นาที
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "180\n"
+        expectedStdout: "3 h 0 min\n"
+  - id: cheapest-item
+    titleTh: ของชิ้นที่ถูกที่สุด
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      คืนที่อยู่ของสินค้าที่ราคาต่ำสุดจากอาร์เรย์ของ struct ราคาเท่ากันให้ชิ้นที่มาก่อน
+    starterCodePath: exercises/cheapest-item.starter.c
+    solutionCodePath: exercises/cheapest-item.solved.c
+    deterministicChecks:
+      - id: middle-one
+        descriptionTh: ไม้บรรทัดราคา 10 ถูกสุด อยู่ตรงกลาง
+        allowedEvidenceTiers: [E3]
+        stdin: "3\npen 15\nruler 10\neraser 12\n"
+        expectedStdout: "Cheapest: ruler (10)\n"
+      - id: last-one
+        descriptionTh: ชิ้นสุดท้ายถูกสุดก็ต้องเจอ
+        allowedEvidenceTiers: [E3]
+        stdin: "2\nbook 90\nclip 3\n"
+        expectedStdout: "Cheapest: clip (3)\n"
+      - id: tie-goes-first
+        descriptionTh: ราคาเท่ากัน ต้องตอบชิ้นที่มาก่อน
+        allowedEvidenceTiers: [E3]
+        stdin: "3\nglue 20\ntape 18\ntag 18\n"
+        expectedStdout: "Cheapest: tape (18)\n"
+      - id: too-many
+        descriptionTh: 6 ชิ้นเกินชั้นวาง ต้องหยุดก่อนเขียนเลยขอบ
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "6\n"
+        expectedStdout: "Need 1 to 5 items\n"
+  - id: calculator-table
+    titleTh: เครื่องคิดเลขที่เพิ่มปุ่มได้
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      เติมฟังก์ชันคูณและหารลงในตาราง โดยไม่เพิ่ม if ของแต่ละปุ่ม และกันการหารด้วยศูนย์
+    starterCodePath: exercises/calculator-table.starter.c
+    solutionCodePath: exercises/calculator-table.solved.c
+    deterministicChecks:
+      - id: divide
+        descriptionTh: 7 หาร 2 ต้องได้ 3.50 ไม่ใช่ 3.00
+        allowedEvidenceTiers: [E3]
+        stdin: "4 7 2\n"
+        expectedStdout: "DIVIDE: 3.50\n"
+      - id: multiply
+        descriptionTh: 6 คูณ 7 ต้องได้ 42.00
+        allowedEvidenceTiers: [E3]
+        stdin: "3 6 7\n"
+        expectedStdout: "MULTIPLY: 42.00\n"
+      - id: divide-by-zero
+        descriptionTh: หารด้วย 0 ต้องแจ้งแทนการคำนวณ
+        allowedEvidenceTiers: [E3]
+        stdin: "4 7 0\n"
+        expectedStdout: "Error: divide by zero\n"
+      - id: no-such-button
+        descriptionTh: ปุ่ม 5 ไม่มี ต้องไม่อ่านเลยขอบตาราง
+        allowedEvidenceTiers: [E3]
+        stdin: "5 1 1\n"
+        expectedStdout: "Option not available\n"

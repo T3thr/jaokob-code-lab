@@ -153,6 +153,10 @@ export function loadLesson(
   const lab = lesson.layers.guidedLab;
   const starterCode = readFileSync(inside(dir, ...moduleParts, lab.starterCodePath), "utf8");
   inside(dir, ...moduleParts, "lesson.mdx");
+  // Exercises open ready to edit: a starter kept in a file is read into starterCode here.
+  for (const exercise of lesson.exercises ?? [])
+    if (exercise.starterCodePath)
+      exercise.starterCode = readFileSync(inside(dir, ...moduleParts, exercise.starterCodePath), "utf8");
 
   const lexicon = loadLexicon(language.id, root);
   const cards = loadCards(language.id, root);
@@ -173,6 +177,27 @@ export function loadLesson(
     }),
     mdxPath: [language.id, ...moduleParts, "lesson.mdx"].join("/"),
   };
+}
+
+/** Where a card opens: a lesson whose checks unlock it. */
+export interface CardLesson {
+  cardId: string;
+  trackId: string;
+  stageNumber: number;
+  href: string;
+}
+
+/** Every lesson that unlocks a card, over all tracks of a language in manifest order. */
+export function loadCardLessons(langSlug: unknown, root = LANGUAGES_ROOT): CardLesson[] {
+  const language = loadLanguage(langSlug, root);
+  const dir = languageDir(language.id, root);
+  return language.trackIds.flatMap((trackId) =>
+    loadTrack(language.id, trackId, root).track.moduleIds.flatMap((moduleId) => {
+      const { stageNumber, layers } = readLesson(dir, trackId, moduleId);
+      const href = `/learn/${language.id}/${trackId}/${moduleId}`;
+      return layers.guidedLab.unlockCardIds.map((cardId) => ({ cardId, trackId, stageNumber, href }));
+    }),
+  );
 }
 
 /** Route params of every lesson of every discovered language, for static generation. */

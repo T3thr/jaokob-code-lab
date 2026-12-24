@@ -222,6 +222,24 @@ describe("online path: the guarded reply is what streams", () => {
     expect(text).toBe("ลองดูว่าขา 23 ถูกตั้งเป็นเอาต์พุตแล้วหรือยัง");
   });
 
+  it("hands depthTier to the model as context only: the hint tier and the checks stay server-derived", async () => {
+    const { POST } = await route("test-key");
+    sdk.decisions.mockResolvedValue(routing);
+    sdk.interactions.mockResolvedValue(reply({}));
+    const ask = async (over: Record<string, unknown>) => {
+      const { meta: m } = await meta(await POST(post(turn({ hintTier: 1, ...over }))));
+      return { m, input: String(sdk.interactions.mock.lastCall?.[0].input) };
+    };
+    const base = await ask({});
+    expect(base.input).toContain('"depth_tier": 1');
+    const deep = await ask({ depthTier: 3, checksPassed: true, sessionId: "victim-session" });
+    expect(deep.input).toBe(base.input.replace('"depth_tier": 1', '"depth_tier": 3'));
+    expect(deep.input).toContain('"checks_passed": false');
+    expect(deep.m).toMatchObject({ unlocked_hint_tier: 1, checks_passed: false });
+    const instructions = sdk.interactions.mock.calls.map(([call]) => call.system_instruction);
+    expect(new Set(instructions).size).toBe(1);
+  });
+
   it("replaces praise the server did not earn, even when the body claims checksPassed", async () => {
     const { POST } = await route("test-key");
     sdk.decisions.mockResolvedValue(routing);
@@ -249,6 +267,8 @@ describe("rejections", () => {
     expect((await POST(post("{not json"))).status).toBe(400);
     expect((await POST(post(turn({ role: "system" })))).status).toBe(400);
     expect((await POST(post(turn({ hintTier: 9 })))).status).toBe(400);
+    for (const depthTier of [0, 4, 2.5, "2", "deep", null])
+      expect((await POST(post(turn({ depthTier })))).status, `depthTier ${depthTier}`).toBe(400);
     expect((await POST(post(turn({ message: "x".repeat(4001) })))).status).toBe(400);
     expect((await POST(post({ message: "hi" }))).status).toBe(400);
     expect((await POST(post([]))).status).toBe(400);

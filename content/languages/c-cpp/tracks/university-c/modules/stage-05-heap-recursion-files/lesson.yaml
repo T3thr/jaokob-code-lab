@@ -8,7 +8,7 @@ stageNumber: 5
 titleTh: "Stage 5: Heap, Recursion และไฟล์"
 titleEn: "Stage 5: Dynamic Memory, Recursion & Files"
 createdAt: "2026-12-22T23:50:16+07:00"
-updatedAt: "2026-12-22T23:50:16+07:00"
+updatedAt: "2026-12-24T23:08:49+07:00"
 workbenchMode: code-and-memory
 masteryTiers:
   tier1:
@@ -16,14 +16,15 @@ masteryTiers:
       บอกความต่างระหว่าง Stack กับ Heap ได้ ใช้ malloc คู่กับ free ได้ถูก ตรวจ NULL ก่อนใช้ทุกครั้ง และชี้กรณีฐานของ
       ฟังก์ชัน Recursion ได้
     passCriteriaTh: >-
-      ทาย Predict ลำดับการพิมพ์ของฟังก์ชันที่เรียกตัวเองได้ถูกทั้ง 5 บรรทัด และเรียง Parsons วงจรชีวิตของ malloc ได้
+      ทายลำดับการพิมพ์ของฟังก์ชันที่เรียกตัวเองได้ถูกทั้ง 5 บรรทัด เรียงโค้ดสลับวงจรชีวิตของ malloc ได้
+      และทำแบบฝึกของทุกตอนผ่านในระดับพื้นฐาน
   tier2:
     objectiveTh: >-
       เขียนคลังคะแนนที่ขยายกล่องบน Heap ได้เองเมื่อเต็ม ย้ายข้อมูลด้วย memcpy คืนกล่องเก่า แล้วหาผลรวมกับค่าสูงสุดด้วย
       Recursion
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 6 เคส (E3) โดยไม่มีคำเตือน memory-leak แม้ในเคสที่อินพุตผิดกลางทาง แล้วใช้การ์ด
-      CARD-MEM-SAFE-COPY ทบทวนการคัดลอกแบบตรวจขอบ
+      ผ่านชุดตรวจคลังคะแนนครบ 6 กรณีโดยไม่มีคำเตือนหน่วยความจำรั่ว แม้ในกรณีที่อินพุตผิดกลางทาง และพิมพ์ข้อมูลย้อนลำดับ
+      ด้วย Recursion ได้ แล้วใช้การ์ดคัดลอกแบบตรวจขอบทบทวนการย้ายกล่อง
   tier3:
     objectiveTh: >-
       อธิบายได้ว่าทำไมขยายทีละสองเท่าจึงเร็วกว่าขยายทีละช่อง ทำไม use after free กับ double free เป็น Undefined Behavior
@@ -207,3 +208,191 @@ layers:
       edgeCaseAwarenessMax: 4
       terminologyClarityMax: 2
       passingScore: 8
+exercises:
+  - id: borrow-and-return
+    titleTh: ยืมแล้วคืน
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      กดรันแล้วเดินทีละขั้นในแท็บหน่วยความจำ ดูกล่องบน Heap เกิดและหายไป จากนั้นลองลบบรรทัด free ดูว่าตัวรันเตือนอะไร
+    starterCodePath: exercises/borrow-and-return.c
+    solutionCodePath: exercises/borrow-and-return.c
+    deterministicChecks:
+      - id: one-round-trip
+        descriptionTh: พิมพ์สามค่าแล้วคืนครบ ไม่มีคำเตือนหน่วยความจำรั่ว
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "80 90 70\nReturned: yes\n"
+  - id: every-way-out
+    titleTh: ทางออกที่ลืมคืนกุญแจ
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      โปรแกรมคืนกล่องเฉพาะตอนที่ทุกอย่างเรียบร้อย ถ้าพิมพ์ผิดกลางทางจะรั่ว ทำให้ทุกทางออกผ่าน free
+    starterCodePath: exercises/every-way-out.starter.c
+    solutionCodePath: exercises/every-way-out.solved.c
+    deterministicChecks:
+      - id: typed-a-letter
+        descriptionTh: 5 x ต้องแจ้ง Input error และคืนกล่องก่อนออก
+        allowedEvidenceTiers: [E3]
+        stdin: "5 x\n"
+        expectedStdout: "Input error\n"
+      - id: two-numbers
+        descriptionTh: 5 กับ 7 ต้องได้ 12 (โค้ดเดิมก็ถูก)
+        allowedEvidenceTiers: [E3]
+        stdin: "5 7\n"
+        expectedStdout: "Sum 12\n"
+      - id: nothing-typed
+        descriptionTh: ไม่มีข้อมูลเลยก็ต้องไม่รั่ว
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: ""
+        expectedStdout: "Input error\n"
+  - id: count-the-dice
+    titleTh: ตัวนับที่เริ่มจากศูนย์
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      นับว่าลูกเต๋าออกแต่ละหน้ากี่ครั้ง ใช้ calloc จองตัวนับ 6 ช่องที่เริ่มเป็น 0 ให้เอง
+    starterCodePath: exercises/count-the-dice.starter.c
+    solutionCodePath: exercises/count-the-dice.solved.c
+    deterministicChecks:
+      - id: three-rolls
+        descriptionTh: 3 6 3 ต้องนับหน้า 3 ได้สองครั้ง
+        allowedEvidenceTiers: [E3]
+        stdin: "3 6 3 0\n"
+        expectedStdout: "1:0 2:0 3:2 4:0 5:0 6:1\n"
+      - id: no-rolls
+        descriptionTh: ยังไม่ทอยเลย ทุกหน้าต้องเป็น 0
+        allowedEvidenceTiers: [E3]
+        stdin: "0\n"
+        expectedStdout: "1:0 2:0 3:0 4:0 5:0 6:0\n"
+      - id: off-the-die
+        descriptionTh: 7 กับ -1 ไม่มีบนลูกเต๋า ต้องข้ามโดยไม่เขียนเลยขอบ
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "1 7 -1 6 0\n"
+        expectedStdout: "1:1 2:0 3:0 4:0 5:0 6:1\n"
+  - id: copy-all-bytes
+    titleTh: ย้ายบ้านแล้วของหาย
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ขยายกล่องจาก 4 เป็น 8 ช่อง แต่ของครึ่งหลังไม่ตามมา ดูให้ดีว่า memcpy นับเป็นอะไร
+    starterCodePath: exercises/copy-all-bytes.starter.c
+    solutionCodePath: exercises/copy-all-bytes.solved.c
+    deterministicChecks:
+      - id: nothing-lost
+        descriptionTh: ครบทั้ง 5 ค่า ไม่มีช่องที่ยังไม่เคยเขียน
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "10 20 30 40 50\n"
+  - id: countdown-that-ends
+    titleTh: นับถอยหลังที่ไม่มีวันถึงศูนย์
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ฟังก์ชันนี้เรียกตัวเองไปเรื่อย ๆ จนกองจานล้น เติมกรณีฐานให้หยุดที่ 0 และรับเลขติดลบได้
+    starterCodePath: exercises/countdown-that-ends.starter.c
+    solutionCodePath: exercises/countdown-that-ends.solved.c
+    deterministicChecks:
+      - id: from-three
+        descriptionTh: 3 ต้องได้ 3 2 1 Go
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n"
+        expectedStdout: "3 2 1 Go\n"
+      - id: already-zero
+        descriptionTh: 0 คือกรณีฐาน ต้องได้ Go ทันที
+        allowedEvidenceTiers: [E3]
+        stdin: "0\n"
+        expectedStdout: "Go\n"
+      - id: below-zero
+        descriptionTh: '-2 ต้องหยุดเหมือนกัน ถ้าเทียบแค่ == 0 จะวิ่งเลยไปตลอด'
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "-2\n"
+        expectedStdout: "Go\n"
+  - id: digit-sum
+    titleTh: ผลบวกเลขโดดแบบเรียกตัวเอง
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      ผลบวกเลขโดดของ 472 คือหลักสุดท้าย 2 บวกกับผลบวกเลขโดดของ 47 เขียนเป็น Recursion
+    starterCodePath: exercises/digit-sum.starter.c
+    solutionCodePath: exercises/digit-sum.solved.c
+    deterministicChecks:
+      - id: four-seven-two
+        descriptionTh: 472 ต้องได้ 4 + 7 + 2 = 13
+        allowedEvidenceTiers: [E3]
+        stdin: "472\n"
+        expectedStdout: "13\n"
+      - id: single-digit
+        descriptionTh: 9 หลักเดียว ต้องได้ 9
+        allowedEvidenceTiers: [E3]
+        stdin: "9\n"
+        expectedStdout: "9\n"
+      - id: zeros-inside
+        descriptionTh: 90005 มีศูนย์คั่น ต้องได้ 14
+        allowedEvidenceTiers: [E3]
+        stdin: "90005\n"
+        expectedStdout: "14\n"
+      - id: just-zero
+        descriptionTh: 0 ต้องได้ 0 จากกรณีฐาน
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "0\n"
+        expectedStdout: "0\n"
+  - id: any-size-backwards
+    titleTh: กี่ตัวก็ได้ แล้วพิมพ์ย้อนกลับ
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      รับจำนวนก่อน จองให้พอดี อ่านให้ครบ แล้วพิมพ์ย้อนหลังด้วย Recursion ทุกทางออกต้องคืนหน่วยความจำ
+    starterCodePath: exercises/any-size-backwards.starter.c
+    solutionCodePath: exercises/any-size-backwards.solved.c
+    deterministicChecks:
+      - id: four-numbers
+        descriptionTh: 10 ถึง 40 ต้องออกมาย้อนลำดับ
+        allowedEvidenceTiers: [E3]
+        stdin: "4\n10 20 30 40\n"
+        expectedStdout: "40 30 20 10 \n"
+      - id: one-number
+        descriptionTh: ตัวเดียว ย้อนแล้วก็เหมือนเดิม
+        allowedEvidenceTiers: [E3]
+        stdin: "1\n7\n"
+        expectedStdout: "7 \n"
+      - id: promised-three-gave-two
+        descriptionTh: บอกว่า 3 แต่ป้อนแค่ 2 ต้องแจ้งและไม่รั่ว
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n1 2\n"
+        expectedStdout: "Input error\n"
+      - id: zero-is-not-a-size
+        descriptionTh: 0 อยู่นอกช่วง ต้องไม่จอง
+        allowedEvidenceTiers: [E3]
+        stdin: "0\n"
+        expectedStdout: "Need 1 to 100 numbers\n"
+  - id: load-until-end
+    titleTh: อ่านจนหมด แต่ไม่เกินกล่อง
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      เขียนลูปอ่านแบบเดียวกับที่ใช้กับไฟล์ หยุดเมื่อข้อมูลหมดหรือกล่องเต็ม โดยเปลี่ยน fscanf เป็น scanf ให้ลองในเบราว์เซอร์ได้
+    starterCodePath: exercises/load-until-end.starter.c
+    solutionCodePath: exercises/load-until-end.solved.c
+    deterministicChecks:
+      - id: three-scores
+        descriptionTh: 80 90 70 แล้วข้อมูลหมด ต้องได้ 3 ค่า
+        allowedEvidenceTiers: [E3]
+        stdin: "80 90 70\n"
+        expectedStdout: "80 90 70 (3 scores)\n"
+      - id: one-too-many
+        descriptionTh: ห้าค่าใส่กล่องสี่ช่อง ต้องหยุดที่ 4
+        allowedEvidenceTiers: [E3]
+        stdin: "1 2 3 4 5\n"
+        expectedStdout: "1 2 3 4 (4 scores)\n"
+      - id: empty-file
+        descriptionTh: ไม่มีข้อมูลเลย ต้องได้ 0 ค่า
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: ""
+        expectedStdout: "(0 scores)\n"

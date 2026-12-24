@@ -6,12 +6,14 @@ import {
   type RunRequest,
   type RunResult,
 } from "../core/port.ts";
-import type { Expr, Program, VarDecl } from "./ast.ts";
-import type { CType } from "./types.ts";
-import { BUILTINS, LCD_METHODS, Machine } from "./interpreter.ts";
+import type { Program } from "./ast.ts";
+import { BUILTINS, LCD_METHODS } from "./builtins.ts";
+import { Machine } from "./interpreter.ts";
 import { lex } from "./lexer.ts";
 import { parse } from "./parser.ts";
 import { expandMacros, preprocess } from "./preprocessor.ts";
+import type { CType } from "./types.ts";
+import { forEachScopedNode } from "./walk.ts";
 
 /** The header a standard-c program must include before calling each library function. */
 const HEADER_OF: Record<string, string> = {
@@ -40,64 +42,6 @@ const REMOVED_LEDC: Record<string, string> = {
   ledcSetup: "ledcSetup(channel, frequency, resolution)",
   ledcAttachPin: "ledcAttachPin(pin, channel)",
 };
-
-type Call = Extract<Expr, { kind: "call" }>;
-
-/**
- * Visits each call with a lookup of the variables in scope at that point: globals, then the
- * function's parameters, then each enclosing block, `for` and `switch`, as C scopes them.
- */
-function forEachScopedCall(
-  program: Program,
-  visit: (call: Call, lookup: (name: string) => CType | undefined) => void,
-): void {
-  const scopes: Map<string, CType>[] = [new Map(program.globals.map((d) => [d.name, d.type]))];
-  const lookup = (name: string) => {
-    for (let i = scopes.length - 1; i >= 0; i--) {
-      const type = scopes[i]?.get(name);
-      if (type) return type;
-    }
-    return undefined;
-  };
-  const within = (scope: Map<string, CType>, body: () => void) => {
-    scopes.push(scope);
-    body();
-    scopes.pop();
-  };
-  const children = (node: object) => {
-    // C types are skipped: a self-referential struct type is a cycle.
-    for (const [key, child] of Object.entries(node))
-      if (key !== "type" && key !== "returnType") visitNode(child);
-  };
-  function visitNode(node: unknown): void {
-    if (Array.isArray(node)) {
-      for (const child of node) visitNode(child);
-      return;
-    }
-    if (!node || typeof node !== "object") return;
-    const n = node as { kind?: unknown; decls?: VarDecl[] };
-    if (n.kind === "block" || n.kind === "for" || n.kind === "switch") {
-      within(new Map(), () => children(node));
-      return;
-    }
-    if (n.kind === "decl") {
-      // A name is in scope from its own declarator on, initializer included.
-      for (const decl of n.decls ?? []) {
-        scopes.at(-1)?.set(decl.name, decl.type);
-        visitNode(decl.init);
-        visitNode(decl.lengthExpr);
-      }
-      return;
-    }
-    if (n.kind === "call") visit(node as Call, lookup);
-    children(node);
-  }
-  for (const decl of program.globals) visitNode(decl.init);
-  for (const fn of program.functions.values())
-    within(new Map(fn.params.map((param) => [param.name, param.type])), () =>
-      within(new Map(), () => visitNode(fn.body)),
-    );
-}
 
 const isFunctionPointer = (type: CType | undefined) =>
   type?.kind === "pointer" && type.to.kind === "fn";
@@ -135,7 +79,8 @@ function check(
       );
   }
   const other = profile === "standard-c" ? "arduino-esp32" : "standard-c";
-  forEachScopedCall(program, (call, lookup) => {
+  forEachScopedNode(program, (call, lookup) => {
+    if (call.kind !== "call") return;
     // A call through an expression (`ops[i](x)`, `(*cb)(x)`) is checked as it runs.
     if (call.callee === "") return;
     const notFunction = () =>
@@ -217,6 +162,8 @@ function check(
           call.col,
         );
       }
+      if (call.callee === "analogWrite" && request.compatMode !== "nu-303203")
+        error("analog-write", STRICT_REJECT.analogWrite, call.line, call.col);
       if (object === "Wire" && !headers.has("Wire.h"))
         error(
           "undeclared",
@@ -259,12 +206,12 @@ export function runCpp(request: RunRequest): RunResult {
     });
     return result;
   }
-  // NU 303203 Compat applies to the lab manual's standard-c programs only.
-  const nuCompat = request.compatMode === "nu-303203" && profile === "standard-c";
+  const nuCompat = request.compatMode === "nu-303203";
   const pre = preprocess(request.sourceCode, profile, diagnostics, nuCompat);
   const tokens = expandMacros(lex(pre.text, diagnostics), pre.macros, diagnostics);
   if (diagnostics.some((d) => d.severity === "error")) return result;
-  const program = parse(tokens, diagnostics, profile === "arduino-esp32", nuCompat);
+  const sketch = profile === "arduino-esp32";
+  const program = parse(tokens, diagnostics, sketch, nuCompat && !sketch);
   if (!program) return result;
   check(program, request, pre.headers, diagnostics);
   if (diagnostics.some((d) => d.severity === "error")) return result;
@@ -280,6 +227,7 @@ export function runCpp(request: RunRequest): RunResult {
       maxLoopIterations: hardware.maxLoopIterations ?? DEFAULT_LIMITS.maxLoopIterations,
       loopTickMs: hardware.loopTickMs ?? DEFAULT_LIMITS.loopTickMs,
       nuCompat,
+      live: request.live,
     },
     result,
   ).run();

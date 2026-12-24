@@ -1,19 +1,127 @@
 ---
 title: "CHANGELOG"
-timestamp: "2026-12-23T23:17:16+07:00"
+timestamp: "2026-12-25T04:06:55+07:00"
 created_at: "2026-12-04T03:40:27+07:00"
-updated_at: "2026-12-23T23:17:16+07:00"
-version: "2.5.0"
+updated_at: "2026-12-25T04:06:55+07:00"
+version: "2.7.0"
 status: "active"
 owner: "main-director"
 assembly_source: "docs/changelog/YYYY-MM/"
 generator: "tools/docs/assemble-changelog.mjs"
-source_sha256: "5e3d541402b2e27e03ba19dca70df4719fc6e115b3eacc756f041d0120a0f3b9"
+source_sha256: "607e25ae0b9b0c2b29a7ef36bfcfe7eafa938d7e6ad47c6665f8a4195e2a0d89"
 ---
 
 # Changelog
 
 บันทึกการเปลี่ยนแปลงระดับ Release / Milestone ของคลัง `computer-programming/` ประกอบอัตโนมัติด้วย `pnpm docs:sync` จาก Change Record ใน `docs/changelog/YYYY-MM/` (เรียงใหม่ → เก่าตาม `timestamp`, โซนเวลา `+07:00`) ห้ามแก้ไฟล์นี้ด้วยมือ ให้เพิ่ม Change Record ฉบับใหม่ตาม `docs/changelog/README.md` แทน (บันทึกฉบับเต็มเป็นเอกสารส่วนตัวใน `.gitignore` จึงแสดงเป็นพาธ ไม่ใช่ลิงก์)
+
+## [2.7.0] - 2026-12-25T04:06:55+07:00 (Wave 21 (PHASE-02.7 Hotfix): Live Interactive Terminal (scanf/getchar/getch) & verify-docs AGENTS.md Guard)
+
+- **Record ID:** `CR-20261225-0406`
+- **Phase:** Post-Overhaul Hotfix (PHASE-02.7) / Wave 21 (Live Interactive Terminal)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-25-0406-wave-21-live-interactive-terminal.md`
+
+ปิด Wave 21 (PHASE-02.7 Hotfix, DR-W21-001 -> DR-W21-002) เพิ่มโหมดเทอร์มินัลโต้ตอบสด (Live Interactive Terminal) แบบ VS Code / Code::Blocks ให้ scanf(), getchar() และ getch() (NU 303203 Compat) หยุดรอแป้นพิมพ์จริงที่เคอร์เซอร์กะพริบ สะท้อนค่าที่พิมพ์ต่อท้ายข้อความ prompt และแยกคิว live.keys สำหรับ getch() เพื่อรับปุ่มเดียวโดยไม่ต้องกด Enter และไม่ echo ผ่านโปรโตคอล pause-and-resume แบบ deterministic บน Web Worker เดิม (0 SharedArrayBuffer, 0 COOP/COEP, 0 new npm deps, runner.worker.ts 29,435 B gzipped < 200 KB) พร้อมแก้ verify-docs.mjs ให้ข้ามเฉพาะ apps/web/AGENTS.md ที่ next dev สร้างอัตโนมัติ: ผ่าน Local (verify:all 100 docs 0 errors, typecheck 7/7, 1,843/1,843 Vitest x2, 51/51 routes + 7/7 bundle, 498/498 E2E), Clean Public /tmp Clone (816 files Exit 0) และ Live Chrome Playtest (scanf 2765 inline echo และ getch() รับปุ่มเดียวไม่ echo, 0 console errors)
+
+---
+
+## [2.6.8] - 2026-12-25T03:43:58+07:00 (Wave 20 Final & PHASE-02.6 Sign-Off: ESP32 IoT Engineering (iot Stage 0–6) Deep Retrofit, Workbench Tab Auto-Scroll & Full Quality Parity)
+
+- **Record ID:** `CR-20261225-0343`
+- **Phase:** Hotfix & Deep Overhaul (PHASE-02.6) / Wave 20 Final (IoT Retrofit & Phase Sign-Off)
+- **Category:** `changed`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-25-0343-wave-20-iot-retrofit-and-phase-026-signoff.md`
+
+ปิด Wave 20 Final และ PHASE-02.6 (Waves 14–20 · 10/10 Requirements Verified, DR-W20-002) ยกระดับบทเรียนสาย iot ทั้ง 7 บท (Stage 0–6) สู่ Lesson Authoring & QA Contract v2 ครบ 100% (5–6 ตอนย่อยต่อบท, แบบฝึกรันได้จริง 56 ข้อ .ino/.solved.ino, ปุ่ม <TryCode /> 8 ปุ่มต่อบท, Misconceptions ครบ 3 ข้อทุกบท, เพิ่มคำอธิบายไดโอดกันไฟย้อน L298N 8 ตัวบน PCB, 0 ศัพท์ระบบรั่ว) พร้อมปิดรายการ Batch 0 ครบ 5 จุด (Workbench active-tab auto-scroll, worker-client timer tolerance 290 ms, JaoKobTutorDock textarea name, curriculum-solutions 23/23 บทเรียน, types.test.ts) และชุด E2E iot-exercises.spec.ts (+53 เคส): ผ่าน PhD 3-Axis Pedagogy Audit (PASS · 0 P0/P1/P2), Local (1,819/1,819 Vitest x2, 51/51 routes + 7/7 bundle, 485/485 E2E), Clean Public /tmp Clone (812 files Exit 0) และ Live Visual QA (0 errors, 0 DevTools issues, 0 overflow) พร้อมเปิดคิว PHASE-02.7 Wave 21 (Live Interactive Terminal สำหรับ scanf/getchar/getch)
+
+---
+
+## [2.6.7] - 2026-12-25T02:08:43+07:00 (Wave 19 (PHASE-02.6): Core C Mastery (university-c Stage 0–6) Deep Retrofit to Contract v2 & E2E)
+
+- **Record ID:** `CR-20261225-0208`
+- **Phase:** Hotfix & Deep Overhaul (PHASE-02.6) / Wave 19 (Core C Mastery Deep Retrofit)
+- **Category:** `changed`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-25-0208-wave-19-university-c-retrofit.md`
+
+ปิด Wave 19 (FR-P26-RET-001, DR-W19-001) ยกระดับบทเรียนหลัก university-c ทั้ง 7 บท (Stage 0–6) สู่ Lesson Authoring & QA Contract v2 เต็มรูปแบบ (5–6 ตอนย่อยต่อบท, แบบฝึกรันได้จริง 56 ข้อ / 105 ไฟล์ .c และ .solved.c, ปุ่ม <TryCode /> 8 ปุ่มต่อบท, แก้ลำดับ Stage 0 โดยสอน char name[32], if, !=, & ในตอนที่ 4–5 ก่อนโจทย์หลัก, เพิ่ม Misconceptions ครบ >= 3 รายการทุกบท, ล้างศัพท์ระบบภายในออกทั้งหมด และคง malloc ของ Stage 6 ไว้ที่บรรทัด 91) พร้อมขยาย curriculum-solutions.test.mjs ครอบคลุม 16 บทเรียน, แก้หัวข้อย่อย SpecCard.tsx:1213 ให้แสดงเลข Stage ตรงตามแทร็ก และเพิ่ม/ปรับชุด E2E (+40 เคส) ด้วย Zero New npm Dependencies: ผ่าน PhD 3-Axis Pedagogy Audit (PASS · 0 P0/P1/P2), Local (verify:all 98 docs / 59 content / 23 lessons, typecheck 7/7, 1,714/1,714 Vitest x2, 51/51 routes + 7/7 bundle, 432/432 E2E), Clean Public /tmp Clone (706 files Exit 0) และ Live 3-Viewport QA (0 errors, 0 overflow)
+
+---
+
+## [2.6.6] - 2026-12-24T22:41:38+07:00 (Wave 18 (PHASE-02.6): NU 303203 Lab Track Part 2 (Stage 5–8, 32 Exercises, Serial Input, 9-Stage UI & E2E))
+
+- **Record ID:** `CR-20261224-2241`
+- **Phase:** Hotfix & Deep Overhaul (PHASE-02.6) / Wave 18 (NU 303203 Lab Track Part 2)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-24-2241-wave-18-nu-303203-part2.md`
+
+ปิด Wave 18 (FR-P26-NU-002, DR-W18-001) เติมสายปฏิบัติการ nu-303203 (hybrid) ฝั่ง Part 2 ครบ 4 บทเรียน (Stage 5–8: ทฤษฎี IoT/MCU + กฎของโอห์ม + ตารางเทียบขา NodeMCU V.3 ↔ ESP32, Lab 5 Relay Active-Low + 1N4007 + Serial, Lab 6 L298N + DC Motor + PWM + LCD, Lab 7 LDR + LM393 + ADC 10-bit vs 12-bit + Lux + LCD) ทำให้แทร็ก nu-303203 ครบสมบูรณ์ 9 ด่าน (Stage 0–8) พร้อมแบบฝึกรันได้จริง 32 ข้อ (60 ไฟล์ .ino), ช่อง serialInput บน Workbench และสคีมา, การ์ดข้ามสาย 14 ใบชี้ตรงสู่ nu-303203, การ์ดหน้าแรก 9 ด่าน และชุด E2E nu-303203-part2.spec.ts (+46 เคส) ด้วย Zero New npm Dependencies: ผ่าน PhD 3-Axis Pedagogy Audit (PASS · 0 P0/P1/P2), Local (verify:all 97 docs / 59 content / 23 lessons, typecheck 7/7, 1,608/1,608 Vitest x2, 51/51 routes + 7/7 bundle, 392/392 E2E), Clean Public /tmp Clone (600 files Exit 0) และ Live 3-Viewport Visual QA (0 errors, 0 overflow)
+
+---
+
+## [2.6.5] - 2026-12-24T20:11:24+07:00 (Wave 17 (PHASE-02.6): NU 303203 Lab Track Part 1 (Stage 0–4, 40 Exercises, 3-Track UI & E2E))
+
+- **Record ID:** `CR-20261224-2011`
+- **Phase:** Hotfix & Deep Overhaul (PHASE-02.6) / Wave 17 (NU 303203 Lab Track Part 1)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-24-2011-wave-17-nu-303203-part1.md`
+
+ปิด Wave 17 (FR-P26-NU-001, DR-W17-001) เปิดสายปฏิบัติการ nu-303203 (hybrid) ฝั่ง Part 1 ครบ 5 บทเรียน (Stage 0–4: ทฤษฎีส่วนที่ 1, การทดลองที่ 1–4 และภาคผนวก ASCII) พร้อมแบบฝึกรันได้จริง 40 ข้อ (8 ข้อ/บท), ปุ่ม <TryCode /> ครบทุกข้อ, รองรับ 3 แทร็กใน harness/UI (HomeEntry, BenchSchematic hybrid preview, CardDeck TRACK_TAB) และชุด E2E nu-303203-part1.spec.ts (+29 เคส) ปิด caveats ของ DR-W15B-002 และ DR-W16-002 ด้วย Zero New npm Dependencies: ผ่าน PhD 3-Axis Pedagogy Audit (PASS · 0 P0/P1/P2), Local (verify:all 92 docs / 55 content / 19 lessons, typecheck 7/7, 1,504/1,504 Vitest x2, 47/47 routes + 7/7 bundle, 346/346 E2E), Clean Public /tmp Clone (523 files Exit 0) และ Live 3-Viewport Visual QA (0 errors, 0 overflow)
+
+---
+
+## [2.6.4] - 2026-12-24T17:11:48+07:00 (Wave 16 (PHASE-02.6): Dynamic AST Flowchart, Reusable Call Blueprint, Hidden Empty Heap & First-Run Knowledge Codex)
+
+- **Record ID:** `CR-20261224-1711`
+- **Phase:** Hotfix & Deep Overhaul (PHASE-02.6) / Wave 16 (Dynamic AST Flowchart & First-Run Knowledge Codex)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-24-1711-wave-16-ast-flowchart-and-codex.md`
+
+ปิด Wave 16 (FR-P26-FLOW-001, FR-P26-CDX-001, DR-W16-001) ซึ่งเป็นรอบวิศวกรรมสุดท้ายของ PHASE-02.6 ด้วย Zero New npm Dependencies: เพิ่ม Pure-TS AST CFG (cfg.ts) และ Symbol Extractor (symbols.ts) ผ่าน analyzeCpp() ใน @cp/code-runner โดยไม่จับคำในคอมเมนต์หรือสตริง และคง worker ที่ 29,229 B gzipped (< 200 KB); เพิ่มแท็บหลัก แผนผังการทำงาน (FlowchartView.tsx) พาร์สสดด้วย debounce 300 ms และเมื่อมี syntax error ชั่วคราวระหว่างพิมพ์จะคงแผนผังล่าสุดไว้ในสถานะจางพร้อมป้าย กำลังพิมพ์... โดยไม่ล้างกราฟหรือกระพริบ error (Owner Mandate #2), ซ้อนข้อมูลรันจริงพร้อมตัวสลับ Call #1/#2 บนโครงภาพเดียวกัน และซ่อนกล่อง Stack-Heap อัตโนมัติเมื่อทั้งโปรแกรมไม่มีพอยน์เตอร์หรือ Heap; สร้างคลังความรู้ First-Run Knowledge Codex 98 รายการ 5 หมวด (codex.ts), CodexToast แบบสงบไม่แย่งโฟกัส, หน้า /codex พร้อมปุ่ม ลองใน Sandbox ที่สำรองโค้ดเดิมไว้ให้ และลิงก์ คลังความรู้ บน TopBar; ผ่าน Local (verify:all, typecheck 7/7, 1,410/1,410 Vitest x2, 42/42 routes + 7/7 bundle, 317/317 E2E), Clean Public /tmp Clone (428 files Exit 0) และ Live 3-Viewport Visual QA (0 errors, 0 overflow)
+
+---
+
+## [2.6.3] - 2026-12-24T16:01:32+07:00 (Wave 15B (PHASE-02.6): Multi-Tab Workbench, Persistent Free Sandbox, Real 4-Axis Depth Mode & Wave 15A Pre-Content Fixes)
+
+- **Record ID:** `CR-20261224-1601`
+- **Phase:** Hotfix & Deep Overhaul (PHASE-02.6) / Wave 15B (Multi-Tab Workbench, Sandbox & 4-Axis Depth)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-24-1601-wave-15b-multitab-sandbox-depth.md`
+
+ปิด Wave 15B (FR-P26-WB-001, DR-W15B-001) ของ PHASE-02.6 ครบทั้ง 4 Batch ด้วย Zero New npm Dependencies: ปิด 2 Pre-Content Blockers จาก Wave 15A (toClientLesson ตัด exercises[].solutionCode/solutionCodePath พร้อม resolve starterCodePath ฝั่งเซิร์ฟเวอร์ และ checks.ts/bff.ts รองรับ compatMode nu-303203 ข้ามเฉพาะ warning รหัส nu-compat-* โดยโหมด strict ยังเข้มเท่าเดิม); อัปเกรด Workbench เป็น Multi-Tab (โจทย์หลัก, แท็บตัวอย่าง/แบบฝึกแยก draft ใน Dexie v3, แท็บถาวร ทดลองอิสระ Sandbox สลับ Standard C และ ESP32/NodeMCU + NU 303203 Compat ได้, ปุ่ม TryCode จาก MDX และระบบกู้คืนโค้ดเดิมข้าม reload); เปิดใช้งาน Real 4-Axis Depth Mode (พื้นฐาน/ลงลึก/มืออาชีพ) เปลี่ยนจริงทันทีทั้ง 4 แกน (DeepDive เปิดอัตโนมัติผ่าน DepthContext + แถบโหมด 1 บรรทัด + สะพานข้ามภาษาในโหมดมืออาชีพ, กรอง checks ตาม minTier + ปุ่มเริ่มจากไฟล์ว่างพร้อมกู้คืน, ป้ายหลักฐาน E3 และ Clang WASM ในโหมดมืออาชีพ, และส่ง depthTier สู่เจ้ากบพร้อมคู่มือ Layer 2 ใน track-cpp-iot.ts และโหมดออฟไลน์); ผ่าน Local (verify:all, typecheck 7/7, 1,268/1,268 Vitest x2, 41/41 routes + 7/7 bundle, 280/280 E2E), Public /tmp Clone (410 files Exit 0) และ Live 3-Viewport Visual QA (0 errors, 0 overflow)
+
+---
+
+## [2.6.2] - 2026-12-24T15:27:45+07:00 (Wave 15A (PHASE-02.6): Hybrid Track Schema, Multi-Exercise Manifest, Dual-Board Compat, Dexie v3 & Tutor depthTier)
+
+- **Record ID:** `CR-20261224-1527`
+- **Phase:** Hotfix & Deep Overhaul (PHASE-02.6) / Wave 15A (Schema, Dual-Board Compat & Dexie v3)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-24-1527-wave-15a-schema-compat-dexie-v3.md`
+
+ปิด Wave 15A (FR-P26-SCH-001, DR-W15A-001) ของ PHASE-02.6 ด้วย Zero New npm Dependencies และ Zero Content Regression: ขยาย TrackManifestSchema รองรับ hybrid (คง ExecutionProfileSchema เป็น standard-c | arduino-esp32) และเพิ่ม optional exercises[] พร้อม minTier ต่อข้อและต่อ check ใน LessonManifestSchema พร้อมสร้าง JSON Schema Draft 2020-12 ใหม่และอัปเดต verify-schema.mjs กับ curriculum-solutions.test.mjs ให้ดึง profile จาก lesson.workbenchMode; ขยาย compatMode nu-303203 ใน @cp/code-runner รองรับ arduino-esp32 Dual-Board (D0-D8, A0=GPIO 34 แบบ 10-bit 0-1023, analogWrite 0-1023 สู่ LEDC พร้อมคำเตือนเชิงการศึกษาและคงการปฏิเสธ conio.h บนบอร์ด, worker 29,029 B gzipped < 200 KB); อัปเกรด apps/web/lib/db.ts เป็น backward-compatible Dexie v3 เพิ่ม tabDrafts, sandbox, codex พร้อม sessionStorage staging และ in-memory fallback; เพิ่ม strict-validated depthTier ใน @cp/ai-tutor และ /api/ai/tutor โดยคง SYSTEM_PREFIX และ server trust boundary เดิม; ผ่าน Local (verify:all, typecheck 7/7, 1,239/1,239 Vitest x2, 41/41 routes + 7/7 bundle, 259/259 Playwright E2E) และ Public /tmp Clone (405 files Exit 0); จัดหมวดและออก Ruling ครบทั้ง 6 caveat เพื่อปิดใน Wave 15B และ Wave 17-18
+
+---
+
+## [2.6.1] - 2026-12-24T14:05:35+07:00 (Wave 14 (PHASE-02.6): Design System v2 Expansion, Diagram/Table Ergonomics & Adaptive Surfaces)
+
+- **Record ID:** `CR-20261224-1405`
+- **Phase:** Hotfix & Deep Overhaul (PHASE-02.6) / Wave 14 (Design System v2 & Studio Ergonomics)
+- **Category:** `changed`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-24-1405-wave-14-design-system-v2-ergonomics.md`
+
+ปิด Wave 14 (FR-P26-DS-001) ของ PHASE-02.6 ด้วย Zero New npm Dependencies และไม่รื้อ Design System เดิม: แก้ Tailwind v4 global cursor:pointer ใน globals.css พร้อม cursor:not-allowed สำหรับปุ่มที่ปิดใช้งาน; เพิ่ม ScrollTable ห่อตาราง MDX ให้คอลัมน์ยืดหยุ่นพร้อมแถบใบ้เลื่อนแนวนอนโดยไม่ตัดตาราง 9 คอลัมน์และตารางปีอธิกสุรทิน; กันปุ่ม Copy บรรทัดเดียวทับโค้ดด้วย margin-right 56px และระยะปลอดภัยบนมือถือ; ขยาย Frame.tsx เป็น max-w-[560px], แยกเส้นปะ TimingDiagram อ้อมชื่อสัญญาณไม่ผ่า GPIO 4, และย่อ PinoutWiringDiagram ไม่เกิน 520 px; เพิ่ม Studio Focus Mode (ปกติ/ขยายโต๊ะทดลอง/โหมดอ่านเต็มจอ) พร้อม scrollspy แถบชั้นเรียน, แก้ CodeMirror viewport sync ไม่กระโดดหน้า, ย้าย Call stack ขึ้นก่อนเส้นเวลาใน MemoryView, เพิ่ม requiredPins scoping บน Esp32Breadboard และล้างข้อความ ชิ้นส่วน cp-; ทำ Adaptive Home Hero แบบ pure CSS :has() ไร้การขยับเลย์เอาต์ และเพิ่มตัวกรองสายเรียนพร้อมลิงก์ไปด่านบนการ์ดล็อกใน /cards; ผ่าน Local (1,184/1,184 Vitest x2, 41/41 routes + 7/7 bundle, 259/259 E2E x2), Public /tmp Clone (405 files Exit 0) และ Live 3-Viewport Visual QA (0 errors, 0 overflow)
+
+---
 
 ## [2.5.0] - 2026-12-23T23:17:16+07:00 (Wave 13 & Pre-Phase 3 (PHASE-02.5) Closeout: Calm Local-First Mastery Gamification & Final Audit)
 

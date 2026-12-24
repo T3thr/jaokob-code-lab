@@ -4,7 +4,7 @@ import { simulateBench } from "@cp/circuit-sim";
 import type { ExecutionStep, HardwareEvent, PinCommand, RunResult } from "@cp/code-runner";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useLayoutEffect, useMemo, useRef } from "react";
-import { GRAPH_LIMIT, type GraphBox, type GraphRow, pointerGraph } from "@/lib/pointer-graph";
+import { everPoints, GRAPH_LIMIT, type GraphBox, type GraphRow, pointerGraph } from "@/lib/pointer-graph";
 import { COLUMN, clip, columnsOf, paint } from "@/lib/svg";
 import { Diagram } from "./explorables/ui";
 
@@ -37,6 +37,8 @@ export function ExecutionFlowView({
   bits = false,
 }: ExecutionFlowViewProps) {
   const step = result.steps[index];
+  /** Over the whole run, so the drawing never comes and goes between steps. */
+  const points = useMemo(() => everPoints(result.memorySnapshots), [result]);
   if (!step) return null;
   return (
     <div
@@ -44,7 +46,7 @@ export function ExecutionFlowView({
       data-slot="execution-flow"
     >
       <Timeline steps={result.steps} index={index} onSelectStep={onSelectStep} />
-      <PointerDiagram result={result} index={index} />
+      {points && <PointerDiagram result={result} index={index} />}
       <SyncedIo result={result} step={step} bits={bits} />
     </div>
   );

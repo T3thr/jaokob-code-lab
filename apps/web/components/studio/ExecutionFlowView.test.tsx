@@ -268,8 +268,31 @@ describe("pointer graph", () => {
     expect(document.body.textContent).toContain("a ชี้ไปที่ heap#1[0]");
   });
 
-  it("says so when there is nothing to draw, and tells how much a capped picture leaves out", () => {
-    mount(c("  int a = 1;"));
+  it("stays away from a run that never touches a pointer or the heap, at every step", () => {
+    const r = c("  int a[3] = {1, 2, 3};\n  float x = 1.5f;\n  a[0] = 4;");
+    for (const step of r.steps) {
+      mount(r, step.index);
+      expect(document.body.textContent).not.toContain("ตัวชี้ระหว่าง Stack กับ Heap");
+      expect(document.querySelector("svg[role=img]")).toBeNull();
+      expect(document.body.textContent).toContain("เส้นเวลาการทำงาน");
+      act(() => root?.unmount());
+    }
+  });
+
+  it("shows from the first step of a run that has a pointer later, only in a struct, or only on the heap", () => {
+    for (const r of [
+      c("  int a = 1;\n  int *p = &a;"),
+      c("  struct Node n = {1, NULL};", LIST),
+      c("  malloc(4);"),
+    ]) {
+      mount(r);
+      expect(document.body.textContent).toContain("ตัวชี้ระหว่าง Stack กับ Heap");
+      act(() => root?.unmount());
+    }
+  });
+
+  it("says so at a step with nothing to draw yet, and tells how much a capped picture leaves out", () => {
+    mount(c("  int a = 1;\n  int *p = &a;"));
     expect(document.body.textContent).toContain("ขั้นนี้ยังไม่มีตัวชี้หรือกล่องบน Heap ให้วาด");
     expect(document.querySelector("svg[role=img]")).toBeNull();
     act(() => root?.unmount());

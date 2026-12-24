@@ -112,7 +112,7 @@ describe("pickPagePreviewRegistry (W11-02)", () => {
   const pick = (mdx: string) => pickPagePreviewRegistry(registry, STAGE0_MDX, mdx);
 
   it("keeps every c-cpp page under 120 KB of raw JSON", () => {
-    expect(pages).toHaveLength(15);
+    expect(pages).toHaveLength(24);
     for (const { path, mdx } of pages) {
       const size = Buffer.byteLength(JSON.stringify(pickPagePreviewRegistry(registry, path, mdx)));
       expect(size, path).toBeGreaterThan(2);

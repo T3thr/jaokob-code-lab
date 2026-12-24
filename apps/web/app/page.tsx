@@ -29,7 +29,7 @@ export default function Home() {
   return (
     <div className="min-h-dvh">
       <TopBar />
-      <main className="mx-auto grid max-w-[1280px] gap-12 px-4 py-10 md:px-8 md:py-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,560px)] xl:items-center xl:gap-16">
+      <main className="group/home mx-auto grid max-w-[1280px] gap-12 px-4 py-10 md:px-8 md:py-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,560px)] xl:items-center xl:gap-16">
         <section className="grid min-w-0 gap-8">
           <div className="grid gap-4">
             <p className="font-mono text-xs text-ink-muted">{`Stage 0 ถึง ${maxStage} · ภาษา C และ ESP32 · ไม่ต้องสมัครสมาชิก`}</p>

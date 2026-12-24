@@ -2,7 +2,7 @@ import type { Locator, Page } from "@playwright/test";
 import { expect, IOT_STAGE0, IOT_STAGE2, measureDiagrams, test, UNI_C_STAGE0 } from "./fixtures.ts";
 
 // NFR-A11Y-001 · FR-UI-001 · FR-MAS-002: every page at 1440×900, 768×1024 and 390×844.
-const PAGES = ["/", UNI_C_STAGE0, IOT_STAGE0, "/cards", "/docs", "/docs/design-system"];
+const PAGES = ["/", UNI_C_STAGE0, IOT_STAGE0, "/cards", "/codex", "/docs", "/docs/design-system"];
 
 for (const path of PAGES) {
   test(`${path} renders with no overflow, no console errors and no adult-neutral sprite`, async ({ page }) => {
@@ -46,12 +46,12 @@ for (const path of PAGES) {
           return { scroll: card.scrollWidth, client: card.clientWidth, top, left, right: left + card.scrollWidth };
         }),
       );
-      expect(cards).toHaveLength(2);
+      expect(cards).toHaveLength(3);
       for (const card of cards) expect(card.scroll).toBeLessThanOrEqual(card.client);
-      // Side by side from 768 px up; the phone stacks them.
-      const [first, second] = cards;
-      if (first && second && first.top === second.top) expect(first.right).toBeLessThanOrEqual(second.left);
-      else expect(page.viewportSize()?.width).toBeLessThan(768);
+      // Cards share a row from 768 px up; the phone stacks them.
+      const pairs = cards.slice(1).map((card, i) => [cards[i], card] as const).filter(([a, b]) => a?.top === b.top);
+      expect(pairs.length > 0).toBe((page.viewportSize()?.width ?? 0) >= 768);
+      for (const [a, b] of pairs) expect(a?.right).toBeLessThanOrEqual(b.left);
     }
   });
 }
@@ -65,7 +65,7 @@ function visiblePortraits(page: Page) {
   );
 }
 
-/** Every authored lesson, Stage 0 to 6 on both tracks: each one mounts the explorable its manifest names. */
+/** Every authored lesson of the 3 tracks: each one mounts the explorable its manifest names. */
 const LESSONS = [
   UNI_C_STAGE0,
   "/learn/c-cpp/university-c/stage-01-types-memory-buffer",
@@ -81,6 +81,15 @@ const LESSONS = [
   "/learn/c-cpp/iot/stage-04-struct-tables-callbacks",
   "/learn/c-cpp/iot/stage-05-isr-relay-motor",
   "/learn/c-cpp/iot/stage-06-adc1-pwm-lcd-serial",
+  "/learn/c-cpp/nu-303203/stage-00-c-foundations-ascii",
+  "/learn/c-cpp/nu-303203/stage-01-lab01-stdio-atm",
+  "/learn/c-cpp/nu-303203/stage-02-lab02-conditions-grade",
+  "/learn/c-cpp/nu-303203/stage-03-lab03-loops-ascii-break",
+  "/learn/c-cpp/nu-303203/stage-04-lab04-functions-modules",
+  "/learn/c-cpp/nu-303203/stage-05-iot-mcu-ohm-pinmap",
+  "/learn/c-cpp/nu-303203/stage-06-lab05-relay-serial",
+  "/learn/c-cpp/nu-303203/stage-07-lab06-l298n-motor-pwm-lcd",
+  "/learn/c-cpp/nu-303203/stage-08-lab07-ldr-adc-lux-lcd",
 ];
 
 for (const path of LESSONS) {

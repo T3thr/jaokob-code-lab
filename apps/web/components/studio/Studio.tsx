@@ -17,17 +17,20 @@ import {
   useRef,
   useState,
 } from "react";
+import { CodexToast } from "@/components/CodexToast";
 import { Dialog } from "@/components/Dialog";
 import { MASTERY_TIERS, type MasteryTier as Tier } from "@/components/tiers";
 import { TopBar } from "@/components/TopBar";
 import type { CheckOutcome } from "@/lib/checks";
 import { type LessonProgress, type LogbookEntry, learnerStore } from "@/lib/db";
-import { achieved, MILESTONES, type Milestone } from "@/lib/mastery";
+import { achieved, depthOf, MILESTONES, type Milestone } from "@/lib/mastery";
 import { readSse } from "@/lib/sse";
 import { type DefenseGradeView, DefensePanel } from "./DefensePanel";
+import { DepthContext } from "./depth";
 import { MentalModelContext, MentalModelExplorer } from "./explorables";
 import { EvidenceTag, LessonNav, type NavLesson, type TrackLink } from "./LessonNav";
 import { LexiconContext, LexiconTerm } from "./LexiconTerm";
+import { TryCodeContext, type TryRequest } from "./TryCode";
 import type { ClientLesson } from "./types";
 import { WarmupContext, WarmupPanel } from "./Warmup";
 import { Workbench } from "./Workbench";
@@ -130,6 +133,102 @@ function MicroChallenges({ done }: { done: ReadonlySet<Milestone> }) {
   );
 }
 
+/** One line on what the chosen depth changes, in sight while the pass criteria stay folded. */
+const DEPTH_CUE: Record<Tier, string> = {
+  1: "อ่านแกนหลักก่อน ส่วนเจาะลึกพับเก็บไว้ให้แล้ว",
+  2: "เปิดส่วนเจาะลึกให้ครบแล้ว ลองคิดถึงกรณีขอบไปด้วย",
+  3: "เปิดให้ครบทุกส่วนแล้ว จะเริ่มจากไฟล์ว่างก็ได้",
+};
+
+const NONE: readonly string[] = [];
+
+type Focus = "normal" | "bench" | "read";
+const FOCUS_MODES: { id: Focus; label: string }[] = [
+  { id: "normal", label: "ปกติ" },
+  { id: "bench", label: "ขยายโต๊ะทดลอง" },
+  { id: "read", label: "โหมดอ่านเต็มจอ" },
+];
+
+/** Gives the whole width to the bench or to the lesson. The other side only hides, so its run and draft live on. */
+function FocusSwitch({
+  value,
+  onChange,
+  className,
+}: {
+  value: Focus;
+  onChange: (next: Focus) => void;
+  className: string;
+}) {
+  return (
+    <fieldset data-slot="focus-mode" className={className}>
+      <legend className="sr-only">มุมมองหน้าเรียน</legend>
+      {FOCUS_MODES.map((mode) => (
+        <button
+          key={mode.id}
+          type="button"
+          aria-pressed={value === mode.id}
+          onClick={() => onChange(mode.id)}
+          className="inline-flex min-h-11 items-center justify-center rounded-[6px] px-2 text-sm font-medium whitespace-nowrap text-ink-secondary transition-colors duration-150 hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-accent aria-pressed:bg-raised aria-pressed:text-ink-primary lg:min-h-8"
+        >
+          {mode.label}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
+/**
+ * The lesson layer being read, 1 to 5: the last landmark whose top has passed the upper quarter of the
+ * reading pane. The margin reaches far above it, so a jump past several landmarks still reports each one.
+ */
+function useReadingLayer(historyId: string, mentalModelId: string) {
+  const article = useRef<HTMLElement>(null);
+  const [layer, setLayer] = useState<number | null>(null);
+  useEffect(() => {
+    const split = window.matchMedia("(min-width: 48rem)");
+    const panes = window.matchMedia("(min-width: 80rem)");
+    let observer: IntersectionObserver | undefined;
+    function watch() {
+      observer?.disconnect();
+      // In page order. The hands-on layer opens at the warm-up, and on a phone the bench follows the lesson.
+      const landmarks = (
+        [
+          ["lexicon", 2],
+          [historyId, 1],
+          [mentalModelId, 3],
+          ["primm-predict", 4],
+          ["professor-defense", 5],
+          ...(split.matches ? [] : [["workbench", 4] as const]),
+        ] as const
+      ).flatMap(([id, n]) => {
+        const node = document.getElementById(id);
+        return node ? [{ node, n }] : [];
+      });
+      const passed = new Set<Element>();
+      observer = new IntersectionObserver(
+        (entries) => {
+          for (const { target, isIntersecting } of entries)
+            if (isIntersecting) passed.add(target);
+            else passed.delete(target);
+          setLayer(landmarks.findLast(({ node }) => passed.has(node))?.n ?? null);
+        },
+        // From xl the lesson scrolls inside its own pane.
+        { root: panes.matches ? article.current : null, rootMargin: "1000000px 0px -75% 0px" },
+      );
+      for (const { node } of landmarks) observer.observe(node);
+    }
+    watch();
+    split.addEventListener("change", watch);
+    panes.addEventListener("change", watch);
+    return () => {
+      observer?.disconnect();
+      split.removeEventListener("change", watch);
+      panes.removeEventListener("change", watch);
+    };
+  }, [historyId, mentalModelId]);
+  return { article, layer };
+}
+
 export function Studio(props: StudioProps) {
   const { lang, trackId, moduleId, lesson } = props;
   const lessonKey = `${lang}/${trackId}/${moduleId}`;
@@ -150,6 +249,13 @@ export function Studio(props: StudioProps) {
   const [focusPin, setFocusPin] = useState<{ gpio: number; nonce: number } | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   const [split, setSplit] = useState(48);
+  const [focus, setFocus] = useState<Focus>("normal");
+  const [tryRequest, setTryRequest] = useState<TryRequest | null>(null);
+  const [unlocked, setUnlocked] = useState<readonly string[]>(NONE);
+  /** The bench tier of the last run, null after one without a board: a Sandbox can differ from its lesson. */
+  const [board, setBoard] = useState<1 | 2 | 3 | null>(null);
+  /** The lesson whose depth the learner has already picked on this page. */
+  const pickedDepth = useRef("");
   const code = useRef(props.starterCode);
   const lastRun = useRef<RunResult | null>(null);
   const errorStreak = useRef(0);
@@ -188,15 +294,19 @@ export function Studio(props: StudioProps) {
     return rows;
   }, []);
 
-  // Target tier: ?tier= from the home page wins once, else the ledger, else Tier 1.
+  // Depth: ?tier= from the home page, else this lesson's own, else the latest picked anywhere, else 1.
+  // Only a pick is written down, so a lesson never opened before keeps following the latest one.
   useEffect(() => {
     const lastVisitedAt = Date.now();
     void refresh().then((rows) => {
       const fromQuery = Number(new URLSearchParams(window.location.search).get("tier"));
-      const saved = rows.find((row) => row.key === lessonKey)?.targetTier;
-      const next = ([1, 2, 3] as const).find((t) => t === fromQuery) ?? saved ?? 1;
-      setTier(next);
-      void learnerStore().updateLesson(lessonKey, { lastVisitedAt, ...(next !== saved && { targetTier: next }) });
+      const asked = ([1, 2, 3] as const).find((t) => t === fromQuery);
+      if (pickedDepth.current === lessonKey) return void learnerStore().updateLesson(lessonKey, { lastVisitedAt });
+      setTier(asked ?? depthOf(rows, lessonKey));
+      void learnerStore().updateLesson(lessonKey, {
+        lastVisitedAt,
+        ...(asked && { targetTier: asked, targetTierAt: lastVisitedAt }),
+      });
     });
   }, [lessonKey, refresh]);
 
@@ -248,18 +358,24 @@ export function Studio(props: StudioProps) {
   }
 
   function chooseTier(next: Tier) {
+    pickedDepth.current = lessonKey;
     setTier(next);
-    void update({ targetTier: next });
+    // A reload must not bring back the depth the home page's link asked for.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("tier")) {
+      url.searchParams.set("tier", String(next));
+      window.history.replaceState(window.history.state, "", url);
+    }
+    void update({ targetTier: next, targetTierAt: Date.now() });
   }
 
-  function onResult(result: RunResult) {
+  function onResult(result: RunResult, benchTier: 1 | 2 | 3 | null) {
     lastRun.current = result;
     errorStreak.current = result.diagnostics.some((d) => d.severity === "error")
       ? errorStreak.current + 1
       : 0;
-    if (!circuit) return;
-    const { guidedLab } = lesson.layers;
-    const pins = hazardPins(result, "benchTier" in guidedLab ? guidedLab.benchTier : 1);
+    setBoard(benchTier);
+    const pins = benchTier === null ? [] : hazardPins(result, benchTier);
     if (pins.length) {
       setAlertPins(pins);
       dispatch({ type: "HAZARD" });
@@ -311,6 +427,7 @@ export function Studio(props: StudioProps) {
         message,
         hintTier: requestedTier,
         activeCode: code.current,
+        depthTier: tier,
         diagnostics: (run?.diagnostics ?? [])
           .slice(0, 50)
           .map((d) => `${d.line}:${d.column}: ${d.severity}: ${d.message}`.slice(0, 500)),
@@ -381,7 +498,16 @@ export function Studio(props: StudioProps) {
     return grade;
   }
 
+  /** Something on the bench needs the learner: bring it back if the lesson has the whole width. */
+  const showBench = () => setFocus((mode) => (mode === "read" ? "normal" : mode));
+
+  const openTry = useCallback((request: TryRequest) => {
+    setFocus((mode) => (mode === "read" ? "normal" : mode));
+    setTryRequest({ ...request });
+  }, []);
+
   function startDefense() {
+    showBench();
     dispatch({ type: "START_DEFENSE" });
     setDefenseOpen(true);
     say(lesson.layers.professorDefense.challengePromptTh, "professor-mode");
@@ -438,6 +564,7 @@ export function Studio(props: StudioProps) {
   };
   const tierInfo = lesson.masteryTiers[`tier${tier}`];
   const layers = lesson.layers;
+  const { article, layer } = useReadingLayer(layers.history.mdxSectionId, layers.mentalModel.mdxSectionId);
   // Short enough that all five stay on one line at 390 px.
   const layerLinks = [
     { n: 1, href: `#${layers.history.mdxSectionId}`, label: "ที่มา" },
@@ -477,6 +604,19 @@ export function Studio(props: StudioProps) {
               <span className="font-mono text-xs text-ink-muted">S{lesson.stageNumber}</span>
             </button>
           }
+          tools={
+            <FocusSwitch
+              value={focus}
+              onChange={setFocus}
+              className="flex shrink-0 rounded-[8px] border border-hairline p-0.5 max-lg:hidden"
+            />
+          }
+        />
+        {/* No room beside the wordmark under 1024 px: three equal targets on a row of their own. */}
+        <FocusSwitch
+          value={focus}
+          onChange={setFocus}
+          className="grid grid-cols-3 border-b border-hairline bg-surface px-4 py-0.5 md:px-6 lg:hidden"
         />
       </div>
 
@@ -484,199 +624,252 @@ export function Studio(props: StudioProps) {
         <LessonNav {...nav} />
       </Dialog>
 
-      <main
-        className="min-w-0 md:grid md:grid-cols-[minmax(0,48fr)_minmax(0,52fr)] xl:col-start-1 xl:row-start-2 xl:flex xl:overflow-clip"
-        style={{ "--split": `${split}%` } as CSSProperties}
-      >
-        <article className="@container relative min-w-0 px-4 md:px-6 xl:w-(--split) xl:shrink-0 xl:overflow-y-auto">
-          {/* The reading measure; the padding sits here so the layer bar can stick to the very top. */}
-          <div className="mx-auto max-w-[65ch] pt-4 pb-6 md:pt-6">
-            <header className="grid gap-1">
-              <p className="truncate font-mono text-xs leading-5 text-ink-muted">
-                Stage {lesson.stageNumber} · {props.trackTitleTh}
-              </p>
-              <h1 className="text-2xl leading-[1.3] font-semibold md:text-[28px]">{bare(lesson.titleTh)}</h1>
-              <p className="text-sm text-ink-secondary">{bare(lesson.titleEn)}</p>
-            </header>
-
-            <nav
-              aria-label="ชั้นของบทเรียน"
-              className="sticky top-0 z-20 mt-2 flex justify-between border-b border-hairline bg-canvas"
+      <DepthContext value={tier}>
+        <TryCodeContext value={openTry}>
+          <main
+            data-focus={focus}
+            className={`min-w-0 xl:col-start-1 xl:row-start-2 xl:flex xl:overflow-clip ${focus === "normal" ? "md:grid md:grid-cols-[minmax(0,48fr)_minmax(0,52fr)]" : ""}`}
+            style={{ "--split": focus === "read" ? "100%" : `${split}%` } as CSSProperties}
+          >
+            <article
+              ref={article}
+              hidden={focus === "bench"}
+              className="@container relative min-w-0 px-4 md:px-6 xl:w-(--split) xl:shrink-0 xl:overflow-y-auto"
             >
-              {layerLinks.map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-[8px] px-1 text-sm whitespace-nowrap text-ink-secondary transition-colors duration-150 hover:bg-raised hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-accent md:min-h-9 @md:px-2"
-                >
-                  <span className="font-mono text-xs text-ink-muted tabular-nums">{link.n}</span>
-                  {link.label}
-                </a>
-              ))}
-            </nav>
+              {/* The reading measure; the padding sits here so the layer bar can stick to the very top. Read alone,
+                  the lesson ends the page, so its last lines need the tutor pill's room below them. */}
+              <div className={`mx-auto max-w-[65ch] pt-4 md:pt-6 ${focus === "read" ? "pb-24" : "pb-6"}`}>
+                <header className="grid gap-1">
+                  <p className="truncate font-mono text-xs leading-5 text-ink-muted">
+                    Stage {lesson.stageNumber} · {props.trackTitleTh}
+                  </p>
+                  <h1 className="text-2xl leading-[1.3] font-semibold md:text-[28px]">{bare(lesson.titleTh)}</h1>
+                  <p className="text-sm text-ink-secondary">{bare(lesson.titleEn)}</p>
+                </header>
 
-            {/* Goal switch and disclosure share one grid cell, so opening it moves neither of them. */}
-            <section aria-labelledby="tier-title" className="grid border-b border-hairline py-1">
-              <div className="z-10 col-start-1 row-start-1 flex items-center gap-3 self-start justify-self-start">
-                <h2 id="tier-title" className="sr-only text-sm font-medium @md:not-sr-only">
-                  เป้าหมายของคุณในบทนี้
-                </h2>
-                <fieldset className="flex">
-                  <legend className="sr-only">ระดับเป้าหมาย</legend>
-                  {MASTERY_TIERS.map((t) => (
-                    <label
-                      key={t.tier}
-                      className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[8px] px-2 text-sm font-medium text-ink-secondary transition-colors duration-150 hover:text-ink-primary has-[:checked]:bg-raised has-[:checked]:text-ink-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent md:min-h-9 @md:px-3"
+                <nav
+                  aria-label="ชั้นของบทเรียน"
+                  className="sticky top-0 z-20 mt-2 flex justify-between border-b border-hairline bg-canvas"
+                >
+                  {layerLinks.map((link) => (
+                    <a
+                      key={link.href}
+                      href={link.href}
+                      aria-current={layer === link.n ? "location" : undefined}
+                      // Before the browser follows the link, so its target is on the page again.
+                      onClick={link.n === 4 ? showBench : undefined}
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-[8px] px-1 text-sm whitespace-nowrap text-ink-secondary transition-colors duration-150 hover:bg-raised hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-accent relative after:absolute after:inset-x-1 after:bottom-0 after:h-0.5 aria-[current]:text-ink-primary aria-[current]:after:bg-accent md:min-h-9 @md:px-2"
                     >
-                      <input
-                        type="radio"
-                        name={`tier-${lessonKey}`}
-                        value={t.tier}
-                        checked={tier === t.tier}
-                        onChange={() => chooseTier(t.tier)}
-                        className="sr-only"
-                      />
-                      {t.label}
-                    </label>
+                      <span className="font-mono text-xs text-ink-muted tabular-nums">{link.n}</span>
+                      {link.label}
+                    </a>
                   ))}
-                </fieldset>
-              </div>
-              <details className="group col-start-1 row-start-1 min-w-0">
-                <summary className="ml-auto flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 rounded-[8px] px-2 text-sm text-ink-secondary transition-colors duration-150 hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-accent md:min-h-9 [&::-webkit-details-marker]:hidden">
-                  เกณฑ์ผ่าน
-                  <ChevronDownIcon
-                    size={16}
-                    strokeWidth={1.5}
-                    aria-hidden
-                    className="transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
-                  />
-                </summary>
-                <dl className="grid gap-3 pt-2 pb-3 text-sm leading-6">
-                  <div className="grid gap-1">
-                    <dt className="text-xs text-ink-muted">สิ่งที่จะทำได้</dt>
-                    <dd>{tierInfo.objectiveTh}</dd>
+                </nav>
+
+                {/* Goal switch and disclosure share one grid cell, so opening it moves neither of them. */}
+                <section aria-labelledby="tier-title" className="grid border-b border-hairline py-1">
+                  <div className="z-10 col-start-1 row-start-1 flex items-center gap-3 self-start justify-self-start">
+                    <h2 id="tier-title" className="sr-only text-sm font-medium @md:not-sr-only">
+                      เป้าหมายของคุณในบทนี้
+                    </h2>
+                    <fieldset className="flex">
+                      <legend className="sr-only">ระดับเป้าหมาย</legend>
+                      {MASTERY_TIERS.map((t) => (
+                        <label
+                          key={t.tier}
+                          className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-[8px] px-2 text-sm font-medium text-ink-secondary transition-colors duration-150 hover:text-ink-primary has-[:checked]:bg-raised has-[:checked]:text-ink-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent md:min-h-9 @md:px-3"
+                        >
+                          <input
+                            type="radio"
+                            name={`tier-${lessonKey}`}
+                            value={t.tier}
+                            checked={tier === t.tier}
+                            onChange={() => chooseTier(t.tier)}
+                            className="sr-only"
+                          />
+                          {t.label}
+                        </label>
+                      ))}
+                    </fieldset>
                   </div>
-                  <div className="grid gap-1">
-                    <dt className="text-xs text-ink-muted">ผ่านเมื่อ</dt>
-                    <dd className="text-ink-secondary">{tierInfo.passCriteriaTh}</dd>
-                  </div>
-                </dl>
-                {tier === 3 && (
-                  <ul
-                    className="grid gap-3 border-t border-hairline py-3 text-sm leading-6"
-                    aria-label="สะพานข้ามภาษา"
+                  <details className="group col-start-1 row-start-1 min-w-0">
+                    <summary className="ml-auto flex min-h-11 w-fit cursor-pointer list-none items-center gap-1 rounded-[8px] px-2 text-sm text-ink-secondary transition-colors duration-150 hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-accent md:min-h-9 [&::-webkit-details-marker]:hidden">
+                      เกณฑ์ผ่าน
+                      <ChevronDownIcon
+                        size={16}
+                        strokeWidth={1.5}
+                        aria-hidden
+                        className="transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
+                      />
+                    </summary>
+                    <dl className="grid gap-3 pt-2 pb-3 text-sm leading-6">
+                      <div className="grid gap-1">
+                        <dt className="text-xs text-ink-muted">สิ่งที่จะทำได้</dt>
+                        <dd>{tierInfo.objectiveTh}</dd>
+                      </div>
+                      <div className="grid gap-1">
+                        <dt className="text-xs text-ink-muted">ผ่านเมื่อ</dt>
+                        <dd className="text-ink-secondary">{tierInfo.passCriteriaTh}</dd>
+                      </div>
+                    </dl>
+                  </details>
+                  <p
+                    data-slot="depth-cue"
+                    aria-live="polite"
+                    className="col-start-1 py-1 text-xs leading-5 text-ink-secondary"
                   >
-                    {lesson.crossLanguageLinks.map((link) => (
-                      <li key={`${link.languageId}-${link.idiom}`}>
-                        <span className="font-mono text-xs text-ink-muted">{link.languageId}</span>{" "}
-                        <code className="font-mono">{link.idiom}</code>
-                        <span className="block text-ink-secondary">{link.contrastTh}</span>
+                    {DEPTH_CUE[tier]}
+                    {tier === 3 && (
+                      <a
+                        href="#cross-language"
+                        className="ml-1 rounded-[4px] text-link underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-accent"
+                      >
+                        เทียบกับภาษาอื่น
+                      </a>
+                    )}
+                  </p>
+                </section>
+
+                <MicroChallenges done={achieved(current, hasParsons)} />
+
+                {/* One scrolling row on a phone keeps the first paragraph in the upper half of the screen; the edge fade says there is more. */}
+                <section
+                  id="lexicon"
+                  aria-labelledby="lexicon-title"
+                  className="mt-2 flex scroll-mt-14 items-baseline gap-x-3 md:mt-3"
+                >
+                  <h2 id="lexicon-title" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium max-md:sr-only">
+                    ศัพท์
+                    <span className="sr-only">และเสียงอ่านของบทนี้</span>
+                    <Volume2Icon size={16} strokeWidth={1.5} aria-hidden className="text-ink-muted" />
+                  </h2>
+                  <ul className="flex min-w-0 gap-1 max-md:-mx-4 max-md:scroll-px-12 max-md:overflow-x-auto max-md:mask-r-from-[calc(100%-3rem)] max-md:pr-12 max-md:pl-3 md:flex-wrap">
+                    {props.lexicon.map((entry) => (
+                      <li key={entry.id} className="shrink-0 whitespace-nowrap">
+                        <LexiconTerm entry={entry} />
                       </li>
                     ))}
                   </ul>
+                </section>
+
+                <MentalModelContext value={explorer}>
+                  <WarmupContext value={warmup}>
+                    <LexiconContext value={lexiconById}>
+                      <div className="prose mt-8 max-w-none min-w-0">{props.children}</div>
+                    </LexiconContext>
+                  </WarmupContext>
+                </MentalModelContext>
+                {!props.mentalModelInBody && <div className="mt-8">{explorer}</div>}
+                {!props.warmupInBody && <div className="mt-8 border-t border-hairline pt-6">{warmup}</div>}
+
+                {tier === 3 && (
+                  <section id="cross-language" aria-labelledby="cross-language-title" className="mt-12 scroll-mt-14 border-t border-hairline pt-6">
+                    <h2 id="cross-language-title" className="text-lg font-medium">
+                      แนวคิดเดียวกันในภาษาอื่น
+                    </h2>
+                    <ul className="mt-3 grid gap-3 text-sm leading-6" aria-label="สะพานข้ามภาษา">
+                      {lesson.crossLanguageLinks.map((link) => (
+                        <li key={`${link.languageId}-${link.idiom}`}>
+                          <span className="font-mono text-xs text-ink-muted">{link.languageId}</span>{" "}
+                          <code className="font-mono">{link.idiom}</code>
+                          <span className="block text-ink-secondary">{link.contrastTh}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 )}
-              </details>
-            </section>
 
-            <MicroChallenges done={achieved(current, hasParsons)} />
+                <section
+                  id="professor-defense-cta"
+                  aria-labelledby="defense-cta"
+                  data-emphasis={tier === 3 || undefined}
+                  className="mt-12 grid gap-3 border-t border-hairline pt-6 data-emphasis:border-t-2 data-emphasis:border-accent"
+                >
+                  <p className="font-mono text-xs text-ink-muted">ชั้นที่ 5 · Professor Defense</p>
+                  <h2 id="defense-cta" className="text-lg font-medium">
+                    อธิบายให้เจ้ากบฟังด้วยคำของคุณเอง
+                  </h2>
+                  <p className="text-sm leading-6 text-ink-secondary">{layers.professorDefense.challengePromptTh}</p>
+                  {tier === 3 && (
+                    <p className="text-sm leading-6">
+                      โหมดมืออาชีพจบที่การสอบนี้ ต้องได้อย่างน้อย {layers.professorDefense.rubricWeights.passingScore}/10 จึงจะผ่าน
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={startDefense}
+                    disabled={defenseOpen}
+                    className={`inline-flex min-h-11 items-center justify-self-start rounded-[8px] border px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60 md:min-h-10 ${tier === 3 ? "border-transparent bg-ink-primary text-canvas hover:bg-ink-secondary" : "border-hairline-strong bg-raised hover:border-accent"}`}
+                  >
+                    {current?.defenseSealedAt ? "สอบอีกครั้ง" : "เริ่มสอบอธิบายกลับ"}
+                  </button>
+                </section>
+              </div>
+            </article>
 
-            {/* One scrolling row on a phone keeps the first paragraph in the upper half of the screen; the edge fade says there is more. */}
-            <section
-              id="lexicon"
-              aria-labelledby="lexicon-title"
-              className="mt-2 flex scroll-mt-14 items-baseline gap-x-3 md:mt-3"
-            >
-              <h2 id="lexicon-title" className="inline-flex shrink-0 items-center gap-1 text-sm font-medium max-md:sr-only">
-                ศัพท์
-                <span className="sr-only">และเสียงอ่านของบทนี้</span>
-                <Volume2Icon size={16} strokeWidth={1.5} aria-hidden className="text-ink-muted" />
-              </h2>
-              <ul className="flex min-w-0 gap-1 max-md:-mx-4 max-md:scroll-px-12 max-md:overflow-x-auto max-md:mask-r-from-[calc(100%-3rem)] max-md:pr-12 max-md:pl-3 md:flex-wrap">
-                {props.lexicon.map((entry) => (
-                  <li key={entry.id} className="shrink-0 whitespace-nowrap">
-                    <LexiconTerm entry={entry} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <MentalModelContext value={explorer}>
-              <WarmupContext value={warmup}>
-                <LexiconContext value={lexiconById}>
-                  <div className="prose mt-8 max-w-none min-w-0">{props.children}</div>
-                </LexiconContext>
-              </WarmupContext>
-            </MentalModelContext>
-            {!props.mentalModelInBody && <div className="mt-8">{explorer}</div>}
-            {!props.warmupInBody && <div className="mt-8 border-t border-hairline pt-6">{warmup}</div>}
-
-            <section id="professor-defense-cta" aria-labelledby="defense-cta" className="mt-12 grid gap-3 border-t border-hairline pt-6">
-              <p className="font-mono text-xs text-ink-muted">ชั้นที่ 5 · Professor Defense</p>
-              <h2 id="defense-cta" className="text-lg font-medium">
-                อธิบายให้เจ้ากบฟังด้วยคำของคุณเอง
-              </h2>
-              <p className="text-sm leading-6 text-ink-secondary">{layers.professorDefense.challengePromptTh}</p>
-              <button
-                type="button"
-                onClick={startDefense}
-                disabled={defenseOpen}
-                className="inline-flex min-h-11 items-center justify-self-start rounded-[8px] border border-hairline-strong bg-raised px-3 text-sm font-medium transition-colors duration-150 hover:border-accent focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-60 md:min-h-10"
-              >
-                {current?.defenseSealedAt ? "สอบอีกครั้ง" : "เริ่มสอบอธิบายกลับ"}
-              </button>
-            </section>
-          </div>
-        </article>
-
-        {/* biome-ignore lint/a11y/useSemanticElements: the APG window splitter is a focusable role="separator"; <hr> cannot take focus */}
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="ปรับสัดส่วนบทเรียนกับโต๊ะทดลอง"
-          aria-valuemin={30}
-          aria-valuemax={70}
-          aria-valuenow={Math.round(split)}
-          tabIndex={0}
-          onKeyDown={onSplitKey}
-          onPointerDown={onSplitDrag}
-          className="hidden w-2 shrink-0 cursor-col-resize border-x border-hairline bg-deepest transition-colors duration-150 hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent xl:block"
-        />
-
-        <div className="min-w-0 border-t border-hairline bg-surface px-4 pt-6 pb-24 md:sticky md:top-0 md:h-dvh md:overflow-y-auto md:border-t-0 md:border-l md:px-6 xl:pt-4 xl:relative xl:h-auto xl:flex-1 xl:border-l-0">
-          <div className="grid grid-cols-1 gap-8">
-            {storage === "memory" && (
-              <p role="status" className="rounded-[8px] bg-raised px-3 py-2 text-sm leading-6 text-warn">
-                เบราว์เซอร์นี้ไม่ให้บันทึกลงเครื่อง (IndexedDB ถูกปิด) งานในหน้านี้จะหายเมื่อปิดแท็บ
-              </p>
-            )}
-            {defenseOpen && (
-              <DefensePanel
-                defense={layers.professorDefense}
-                initialDraft={current?.defenseDraft ?? ""}
-                onDraft={(text) => {
-                  pendingDefense.current = text;
-                  clearTimeout(draftTimer.current);
-                  draftTimer.current = setTimeout(flushDefense, 400);
-                }}
-                onSubmit={gradeDefense}
-                onClose={endDefense}
-              />
-            )}
-            <Workbench
-              lessonKey={lessonKey}
-              lesson={lesson}
-              starterCode={props.starterCode}
-              onCodeChange={(value) => {
-                code.current = value;
-              }}
-              onResult={onResult}
-              onChecked={(outcomes) => void onChecked(outcomes)}
-              onInspect={onInspect}
-              focusPin={focusPin}
+            {/* biome-ignore lint/a11y/useSemanticElements: the APG window splitter is a focusable role="separator"; <hr> cannot take focus */}
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="ปรับสัดส่วนบทเรียนกับโต๊ะทดลอง"
+              hidden={focus !== "normal"}
+              aria-valuemin={30}
+              aria-valuemax={70}
+              aria-valuenow={Math.round(split)}
+              tabIndex={0}
+              onKeyDown={onSplitKey}
+              onPointerDown={onSplitDrag}
+              className="hidden w-2 shrink-0 cursor-col-resize border-x border-hairline bg-deepest transition-colors duration-150 hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent xl:block"
             />
-          </div>
-        </div>
-      </main>
+
+            <div
+              hidden={focus === "read"}
+              className="min-w-0 border-t border-hairline bg-surface px-4 pt-6 pb-24 md:sticky md:top-0 md:h-dvh md:overflow-y-auto md:border-t-0 md:border-l md:px-6 xl:pt-4 xl:relative xl:h-auto xl:flex-1 xl:border-l-0"
+            >
+              <div className="@container grid grid-cols-1 gap-8">
+                {storage === "memory" && (
+                  <p role="status" className="rounded-[8px] bg-raised px-3 py-2 text-sm leading-6 text-warn">
+                    เบราว์เซอร์นี้ไม่ให้บันทึกลงเครื่อง (IndexedDB ถูกปิด) งานในหน้านี้จะหายเมื่อปิดแท็บ
+                  </p>
+                )}
+                {defenseOpen && (
+                  <DefensePanel
+                    defense={layers.professorDefense}
+                    initialDraft={current?.defenseDraft ?? ""}
+                    onDraft={(text) => {
+                      pendingDefense.current = text;
+                      clearTimeout(draftTimer.current);
+                      draftTimer.current = setTimeout(flushDefense, 400);
+                    }}
+                    onSubmit={gradeDefense}
+                    onClose={endDefense}
+                  />
+                )}
+                <Workbench
+                  lessonKey={lessonKey}
+                  lesson={lesson}
+                  starterCode={props.starterCode}
+                  onCodeChange={(value) => {
+                    code.current = value;
+                  }}
+                  onShow={(result) => {
+                    lastRun.current = result;
+                    errorStreak.current = 0;
+                  }}
+                  onResult={onResult}
+                  onChecked={(outcomes) => void onChecked(outcomes)}
+                  onUnlock={setUnlocked}
+                  onInspect={onInspect}
+                  focusPin={focusPin}
+                  tryRequest={tryRequest}
+                />
+              </div>
+            </div>
+          </main>
+        </TryCodeContext>
+      </DepthContext>
+
+      <CodexToast ids={unlocked} onClose={() => setUnlocked(NONE)} />
 
       <JaoKobTutorDock
         defaultOpen={false}
@@ -690,7 +883,14 @@ export function Studio(props: StudioProps) {
         reply={reply}
         messages={messages}
         alertPins={alertPins}
-        onFocusPin={circuit ? (gpio) => setFocusPin({ gpio, nonce: Date.now() }) : undefined}
+        onFocusPin={
+          circuit || board !== null
+            ? (gpio) => {
+                showBench();
+                setFocusPin({ gpio, nonce: Date.now() });
+              }
+            : undefined
+        }
         onRequestHint={(requested) => {
           const shown = { id: turnId(), role: "learner", text: HINT_ASK[requested] } as const;
           ask(`ขอคำใบ้ Tier ${requested}`, requested, shown, requested).catch(() => {

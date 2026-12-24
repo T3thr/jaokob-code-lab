@@ -1,0 +1,27 @@
+#include "stdio.h"
+#include "conio.h"
+void getData(int* a, int* b);
+int add(int a, int b);
+void printRes(int a, int b, int sum);
+main ()
+{
+    int a = 0, b = 0;
+    int sum = 0;
+    getData(&a, &b);
+    sum = add(a,b);
+    printRes(a,b,sum);
+    getch();
+}
+void getData(int* a, int* b)
+{   printf("Please enter two integer numbers: ");
+    scanf("%d %d",a,b);
+}
+int add(int a, int b)
+{   int sum;
+    sum = a + b;
+    return sum;
+}
+void printRes(int a, int b, int sum)
+{
+    printf("%4d + %4d = %4d\n",a, b, sum);
+}

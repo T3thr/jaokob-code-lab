@@ -9,7 +9,7 @@ stageNumber: 2
 titleTh: "Stage 2: ตัวดำเนินการ ตรรกะ และบิตบนไฟวิ่ง 4 ดวงกับปุ่ม Active-Low"
 titleEn: "Stage 2: Operators, Logic & Bitwise on a 4-LED Chaser with an Active-Low Button"
 createdAt: "2026-12-10T17:56:38+07:00"
-updatedAt: "2026-12-22T23:38:25+07:00"
+updatedAt: "2026-12-25T02:29:43+07:00"
 workbenchMode: code-and-circuit
 masteryTiers:
   tier1:
@@ -17,14 +17,14 @@ masteryTiers:
       แยก = กับ == และ & กับ && ได้ ทำนายค่า digitalRead(4) ของปุ่ม INPUT_PULLUP ทั้งตอนปล่อยและตอนกด และคำนวณ 1 << i
       เพื่อเลือก LED ทีละดวงได้
     passCriteriaTh: >-
-      ทายผลก่อนรันได้ทั้งสองกรณีพร้อมค่า 1 << 3 = 8 และเรียงโค้ดลูปเลื่อนบิตสั่ง LED 4 ดวงได้
+      ทายผลก่อนรันได้ทั้งสองกรณีพร้อมค่า 1 << 3 = 8 เรียงโค้ดสลับที่สั่ง LED 4 ดวงได้ และทำแบบฝึกของทุกตอนผ่านในระดับพื้นฐาน
   tier2:
     objectiveTh: >-
       เขียนไฟวิ่ง 4 ดวงบน GPIO 26, 27, 25, 33 ด้วย 1 << step และมาสก์ทีละบิต อ่านปุ่ม BTN1 แบบ Active-Low ด้วย
       !digitalRead(4) และกลับทุกบิตด้วย XOR เมื่อกดปุ่มค้าง
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 3 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว และ Virtual Bench วัดกระแส LED ทุกดวงได้ 3.94 mA
-      แล้วปลดล็อก CARD-OP-BITSHIFT, CARD-OP-NOT และ CARD-OP-BITMASK
+      ผ่านชุดตรวจครบ 3 กรณีโดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว บอร์ดจำลองวัดกระแส LED ทุกดวงได้ 3.94 mA
+      และเขียนตัวนับฐานสอง 4 บิตที่วนกลับเองได้ แล้วปลดล็อกการ์ดอ้างอิง 3 ใบ
   tier3:
     objectiveTh: >-
       อธิบายเหตุผลทางไฟฟ้าของวงจร Pull-up และ Active-Low ลำดับความสำคัญของ & กับ == และ Undefined Behavior ของการเลื่อนบิต
@@ -81,6 +81,13 @@ misconceptions:
     socraticCounterQuestionTh: >-
       ดูผังวงจรปุ่ม `GPIO 4` สิ ตอนยังไม่กด ตัวต้านทาน Pull-up ดึงขาขึ้นไป `3.3 V` แล้วพอเธอกดปุ่มเชื่อมลง `GND`
       แรงดันที่ขานั้นจะเหลือเท่าไหร่?
+  - id: MC-S2-05
+    wrongBeliefTh: >-
+      `&` กับ `&&` ใช้แทนกันได้ แค่เขียนสั้นยาวต่างกัน
+    detectionSignal: >-
+      เขียน `if (status && 0b0100)` เพื่อถามบิตเดียว แล้วเงื่อนไขจริงตลอด
+    socraticCounterQuestionTh: >-
+      ลองคิด `2 & 1` กับ `2 && 1` ทีละตัว ตัวแรกเทียบบิตต่อบิต ตัวที่สองถามว่าสองฝั่งไม่เป็นศูนย์ใช่ไหม ได้คำตอบเหมือนกันไหม?
 crossLanguageLinks:
   - languageId: python
     idiom: "Unbounded int bitwise; MicroPython Pin(4, Pin.IN, Pin.PULL_UP)"
@@ -213,3 +220,140 @@ layers:
       edgeCaseAwarenessMax: 4
       terminologyClarityMax: 2
       passingScore: 8
+exercises:
+  - id: five-is-two-lights
+    titleTh: เลข 5 คือไฟสองดวง
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      ดูว่า 0b0101 เปิดดวงไหน แล้วเปลี่ยนเป็นเลขอื่นตั้งแต่ 0 ถึง 15 ทายก่อนรันทุกครั้ง
+    starterCodePath: exercises/five-is-two-lights.ino
+    solutionCodePath: exercises/five-is-two-lights.ino
+    requiredPins: [26, 27, 25, 33]
+    deterministicChecks:
+      - id: led2-and-led4-loops-1
+        descriptionTh: LED2 กับ LED4 ติด อีกสองดวงดับ
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["bits=101"]
+        expectedPinStates: { "26": HIGH, "27": LOW, "25": HIGH, "33": LOW }
+  - id: doorbell
+    titleTh: กริ่งที่ติดตอนไม่มีใครกด
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      LED2 ต้องติดเฉพาะตอนกด BTN1 ค้าง แก้บรรทัดที่อ่านปุ่มให้ตรงกับวงจร Pull-up
+    starterCodePath: exercises/doorbell.starter.ino
+    solutionCodePath: exercises/doorbell.solved.ino
+    requiredPins: [26, 4]
+    deterministicChecks:
+      - id: nobody-presses-loops-1
+        descriptionTh: ไม่กด ไฟต้องดับ
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["pressed=0"]
+        expectedPinStates: { "26": LOW, "4": INPUT_PULLUP }
+      - id: button-held-btn1-held-loops-1
+        descriptionTh: กดค้าง ไฟต้องติด
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["pressed=1"]
+        expectedPinStates: { "26": HIGH, "4": INPUT_PULLUP }
+  - id: mode-check
+    titleTh: เครื่องที่อยู่โหมด 2 ตลอดกาล
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ตั้งโหมด 1 แต่ Serial บอกว่าโหมดกลางคืน แก้หนึ่งตัวอักษรในวงเล็บของ if
+    starterCodePath: exercises/mode-check.starter.ino
+    solutionCodePath: exercises/mode-check.solved.ino
+    requiredPins: [26]
+    deterministicChecks:
+      - id: stays-in-mode-1-loops-1
+        descriptionTh: ต้องพิมพ์ day และ mode ยังเป็น 1
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["day", "mode=1"]
+        expectedPinStates: {}
+  - id: run-backwards
+    titleTh: ไฟวิ่งย้อนทาง
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เปลี่ยน 1 << step ให้ไฟเริ่มที่ LED5 แล้ววิ่งลงมาถึง LED2
+    starterCodePath: exercises/run-backwards.starter.ino
+    solutionCodePath: exercises/run-backwards.solved.ino
+    requiredPins: [26, 27, 25, 33]
+    deterministicChecks:
+      - id: four-to-one-loops-4
+        descriptionTh: 1000, 100, 10, 1 แล้วจบที่ LED2
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["1000", "100", "10", "1"]
+        expectedPinStates: { "26": HIGH, "27": LOW, "25": LOW, "33": LOW }
+      - id: starts-over-loops-5
+        descriptionTh: รอบที่ห้ากลับไปเริ่มที่ LED5
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        expectedSerialLines: ["1000", "100", "10", "1", "1000"]
+        expectedPinStates: { "26": LOW, "27": LOW, "25": LOW, "33": HIGH }
+  - id: ask-one-bit
+    titleTh: ถามทีละบิต
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      สถานะประตูสี่บานอยู่ในเลขตัวเดียว ตอนนี้ตอบว่าเปิดหมดทุกบาน แก้ตัวดำเนินการให้ถูกตัว
+    starterCodePath: exercises/ask-one-bit.starter.ino
+    solutionCodePath: exercises/ask-one-bit.solved.ino
+    requiredPins: [26]
+    deterministicChecks:
+      - id: doors-1-and-3-loops-1
+        descriptionTh: ประตู 1 กับ 3 เปิด ที่เหลือปิด
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["door0=0", "door1=1", "door2=0", "door3=1"]
+        expectedPinStates: {}
+  - id: set-clear-flip
+    titleTh: เปิด ปิด และพลิกทีละดวง
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      แก้ทีละบิตด้วย OR, AND กับมาสก์กลับด้าน และ XOR ดวงที่ไม่เกี่ยวต้องไม่ขยับ
+    starterCodePath: exercises/set-clear-flip.starter.ino
+    solutionCodePath: exercises/set-clear-flip.solved.ino
+    requiredPins: [26, 27, 25, 33]
+    deterministicChecks:
+      - id: one-bit-at-a-time-loops-1
+        descriptionTh: 1001 แล้ว 1000 แล้ว 1010
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["set 3: 1001", "clear 0: 1000", "flip 1: 1010"]
+        expectedPinStates: { "26": LOW, "27": HIGH, "25": LOW, "33": HIGH }
+  - id: missing-brackets
+    titleTh: วงเล็บที่หายไป
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ถังน้ำยังไม่เต็มแต่ปั๊มไม่ทำงาน เติมวงเล็บให้มาสก์ก่อนเทียบ
+    starterCodePath: exercises/missing-brackets.starter.ino
+    solutionCodePath: exercises/missing-brackets.solved.ino
+    requiredPins: [26]
+    deterministicChecks:
+      - id: pump-runs-loops-1
+        descriptionTh: บิต 2 เป็น 0 ปั๊มต้องทำงาน
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["pump ON"]
+        expectedPinStates: {}
+  - id: binary-counter
+    titleTh: นับเลขฐานสองด้วยไฟสี่ดวง
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      ไล่จาก 13 ขึ้นไปแล้ววนกลับ 0 เมื่อพ้น 15 สั่งไฟตามบิตและเก็บไว้แค่ 4 บิตล่าง
+    starterCodePath: exercises/binary-counter.starter.ino
+    solutionCodePath: exercises/binary-counter.solved.ino
+    requiredPins: [26, 27, 25, 33]
+    deterministicChecks:
+      - id: fourteen-loops-2
+        descriptionTh: เลข 14 คือ 1110 LED2 ต้องดับดวงเดียว
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["13 = 1101", "14 = 1110"]
+        expectedPinStates: { "26": LOW, "27": HIGH, "25": HIGH, "33": HIGH }
+      - id: wraps-to-zero-loops-5
+        descriptionTh: ต่อจาก 15 ต้องเป็น 0 แล้ว 1
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["13 = 1101", "14 = 1110", "15 = 1111", "0 = 0", "1 = 1"]
+        expectedPinStates: { "26": HIGH, "27": LOW, "25": LOW, "33": LOW }

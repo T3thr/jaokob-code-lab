@@ -1,0 +1,341 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · สมุดปฏิบัติการ 303203 เนื้อหาส่วนที่ 2 หน้า 39–44
+schemaVersion: "1.0.0"
+id: nu-303203-stage-05-iot-mcu-ohm-pinmap
+languageId: c-cpp
+trackId: nu-303203
+moduleId: stage-05-iot-mcu-ohm-pinmap
+stageNumber: 5
+titleTh: "Stage 5: เนื้อหาส่วนที่ 2 ไมโครคอนโทรลเลอร์ กฎของโอห์ม และแผนที่ขา"
+titleEn: "Stage 5: Part 2, Microcontrollers, Ohm's Law & the NodeMCU to ESP32 Pin Map"
+createdAt: "2026-12-24T20:58:32+07:00"
+updatedAt: "2026-12-24T20:58:32+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      เขียนสเก็ตช์ที่มี setup() กับ loop() สั่ง LED และอ่านปุ่มได้ คำนวณกระแส LED ด้วย I = (3.3 − Vꜰ) ÷ R
+      และแปลงป้าย D0 ถึง D8 เป็นเลข GPIO ได้
+    passCriteriaTh: >-
+      ผ่านชุดตรวจไฟดวงแรกครบ 3 กรณี และทำแบบฝึกระดับพื้นฐานของเนื้อหาส่วนที่ 2 ผ่านทุกข้อ
+  tier2:
+    objectiveTh: >-
+      เลือกตัวต้านทานจากกระแสที่ยอมให้ไหล รวมกระแสของหลายขา และบอกได้ว่าขาไหนของ NodeMCU ย้ายมา ESP32 ตรง ๆ ไม่ได้
+    passCriteriaTh: >-
+      ผ่านกรณีขอบทุกข้อ ทั้งงบกระแสที่ไม่มีตัวต้านทานตัวไหนในกล่องผ่าน และยอดกระแสรวมของไฟห้าดวง
+  tier3:
+    objectiveTh: >-
+      อธิบายได้ว่า ESP32 อ่านขา Strapping ตอนไหนและใช้ทำอะไร ทำไม GPIO 6 ถึง 11 แตะไม่ได้
+      และเทียบการสั่งขาใน C++ กับ MicroPython, Java และ Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2)
+primmWarmup:
+  predict:
+    code: |-
+      void setup() {
+        Serial.begin(115200);
+        int a = (3.3 - 2.0) / 220 * 1000;
+        float b = (3.3 - 2.0) / 220 * 1000;
+        Serial.println(a);
+        Serial.println(b);
+        Serial.println(D5);
+        Serial.println(D3);
+      }
+
+      void loop() {}
+    questionTh: >-
+      สูตรเดียวกันแต่เก็บลงกล่องคนละชนิด a กับ b พิมพ์ออกมาต่างกันอย่างไร แล้ว D5 กับ D3 พิมพ์ออกมาเป็นเลขอะไร
+    expectedAnswer: |-
+      5
+      5.91
+      14
+      0
+    explanationTh: >-
+      (3.3 − 2.0) ÷ 220 × 1000 ≈ 5.909 กล่อง int ทิ้งเศษเหลือ 5 ส่วน float เก็บเศษไว้และ Serial.println แสดงสองตำแหน่งเป็น 5.91
+      ป้าย D5 คือชื่อเล่นของ GPIO 14 และ D3 คือ GPIO 0 เลขบนป้ายกับเลข GPIO เป็นคนละชุดกัน
+  parsons:
+    promptTh: >-
+      เรียง 7 บรรทัดนี้ให้ LED1 ที่ GPIO 23 กะพริบทุกครึ่งวินาที คิดก่อนว่าบรรทัดไหนต้องทำแค่ครั้งเดียว
+    solutionLines:
+      - "void setup() {"
+      - "  pinMode(23, OUTPUT); }"
+      - "void loop() {"
+      - "  digitalWrite(23, HIGH);"
+      - "  delay(500);"
+      - "  digitalWrite(23, LOW);"
+      - "  delay(500); }"
+misconceptions:
+  - id: MC-S5-11
+    wrongBeliefTh: >-
+      ป้าย `D5` บน NodeMCU คือ GPIO 5
+    detectionSignal: >-
+      ย้ายโค้ดจากสมุดมา ESP32 แล้วต่อสายตามเลขบนป้าย หรือเขียน `pinMode(5, OUTPUT)` แทน `D5`
+    socraticCounterQuestionTh: >-
+      ลองพิมพ์ค่า `D5` ออก Serial ดูสิ ได้เลขอะไร แล้วเลขนั้นไปโผล่อยู่ตรงไหนบนบอร์ด ESP32
+  - id: MC-S5-12
+    wrongBeliefTh: >-
+      LED ต่อขา 3.3 V แล้วกระแสคือ `3.3 ÷ R`
+    detectionSignal: >-
+      คำนวณได้ 15 mA ที่ 220 Ω ทั้งที่แผงกฎของโอห์มแสดง 5.91 mA
+    socraticCounterQuestionTh: >-
+      แรงดัน 3.3 V ต้องแบ่งให้ใครบ้างในวงจรนี้ LED สีแดงเอาไปเท่าไร แล้วเหลือให้ตัวต้านทานเท่าไร
+  - id: MC-S5-13
+    wrongBeliefTh: >-
+      กดปุ่มแล้ว `digitalRead` ต้องได้ `HIGH`
+    detectionSignal: >-
+      ใช้ `INPUT_PULLUP` แต่เขียน `if (digitalRead(4) == HIGH)` แล้วไฟติดตอนไม่กด
+    socraticCounterQuestionTh: >-
+      ตอนไม่มีใครกด ตัวต้านทานข้างในชิปดึงขาไปทางไหน แล้วพอกด ปุ่มพาขาไปแตะอะไร
+  - id: MC-S5-14
+    wrongBeliefTh: >-
+      GPIO ของ ESP32 รับ 5 V ได้ เพราะบอร์ดเสียบ USB ที่จ่าย 5 V อยู่แล้ว
+    detectionSignal: >-
+      ต่อสัญญาณหรือตัวต้านทานดึงขึ้นจากขา `5V` เข้าขา GPIO
+    socraticCounterQuestionTh: >-
+      หยุดก่อน! ขา `5V` มีไว้เลี้ยงโมดูลเท่านั้น ขา GPIO ทุกขาของ ESP32 ทนได้ราว 3.3 V
+      ถอดสายนั้นออก แล้วใช้ `3V3` หรือตัวแปลงระดับแรงดันแทน
+    hardwareSafetyOverride: true
+crossLanguageLinks:
+  - languageId: python
+    idiom: "MicroPython: Pin(23, Pin.OUT).value(1)"
+    contrastTh: >-
+      MicroPython ไม่มี setup() กับ loop() โค้ดทำงานจากบนลงล่างเหมือน Python ปกติ อยากวนต้องเขียน while True เอง
+      ขาเป็นวัตถุที่จำโหมดของตัวเองไว้ จึงไม่ต้องส่งเลขขาซ้ำทุกคำสั่ง
+  - languageId: java
+    idiom: "Pi4J: DigitalOutput with a named state"
+    contrastTh: >-
+      Java ไม่ได้รันบน ESP32 โดยตรง มักใช้บน Raspberry Pi ผ่านไลบรารี Pi4J ระดับ HIGH กับ LOW เป็น enum
+      จึงส่งเลข 5 ผิดช่องไม่ได้ ต่างจาก digitalWrite ที่รับ int สองตัวและสลับกันก็ยังคอมไพล์ผ่าน
+  - languageId: rust
+    idiom: "esp-hal: Output::new(peripherals.GPIO23, ...)"
+    contrastTh: >-
+      ใน Rust ขาแต่ละขาเป็นชนิดของตัวเองและมีเจ้าของได้คนเดียว ถ้าสองส่วนของโปรแกรมแย่ง GPIO 23 จะคอมไพล์ไม่ผ่าน
+      ส่วนสเก็ตช์ C++ คอมไพล์ผ่านแล้วค่อยไปรวนบนบอร์ด
+layers:
+  history:
+    eraLabel: "1827–2016 · จากกฎของโอห์มถึง ESP32"
+    mdxSectionId: history-part2
+    sourceRefs:
+      - "Ohm, G. S. (1827). Die galvanische Kette, mathematisch bearbeitet. Berlin."
+      - "Boone, G. W. (1973). Computing systems CPU. US Patent 3,757,306 (Texas Instruments)."
+      - "Espressif Systems. ESP32 Series Datasheet: Strapping Pins, and ESP8266EX Datasheet."
+      - "สมุดปฏิบัติการวิชา 303203 มหาวิทยาลัยนเรศวร เนื้อหาส่วนที่ 2 หน้า 39–44"
+  lexicon:
+    - microcontroller
+    - gpio
+    - resistor
+    - strapping-pin
+    - pull-up
+    - active-low
+  mentalModel:
+    visualizerKind: bits-and-ohms
+    mdxSectionId: mental-model-ohm
+  guidedLab:
+    starterCodePath: starter.ino
+    unlockCardIds:
+      - CARD-HW-RESISTOR-220
+      - CARD-HW-NODEMCU-TO-ESP32
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        แรงดัน 3.3 V เหมือนเงินติดกระเป๋า LED เก็บค่าผ่านประตูไปก่อน 2.0 เหลือเท่าไรจึงเอาไปใช้กับตัวต้านทาน
+        ส่วนปุ่มเหมือนเชือกกริ่งหน้าบ้าน ปล่อยไว้เชือกตึงอยู่ข้างบน พอมีคนดึงลงถึงจะรู้ว่ามีแขกมา
+      tier2PinpointTh: >-
+        ดูบรรทัด return ใน ledCurrentMa ตัวตั้งยังไม่ได้หัก LED_VF ส่วนบรรทัดพิมพ์ใน reportCurrent
+        ต้องเลือกข้อความจากการเทียบ mA กับ LIMIT_MA และใน loop ให้นึกว่า INPUT_PULLUP ทำให้ขาเป็นอะไรตอนไม่มีใครกด
+      tier3MinimalSnippetTh: |-
+        return (SUPPLY_V - LED_VF) / ohms * 1000.0;
+        Serial.println(mA <= LIMIT_MA ? " mA OK" : " mA TOO HIGH");
+        bool pressed = digitalRead(BUTTON_PIN) == LOW;
+        digitalWrite(LED_PIN, pressed ? HIGH : LOW);
+    benchTier: 1
+    diagramPath: ../../../iot/circuits/tier1-led-btn.diagram.json
+    requiredPins:
+      - 23
+      - 4
+    deterministicChecks:
+      - id: press-and-release-loops-30-btn1-tap-100-300
+        descriptionTh: >-
+          กดปุ่มที่ 100 ms แล้วปล่อยที่ 300 ms ต้องได้กระแสสองบรรทัดถูกต้อง LED1 ติดแล้วดับ อย่างละครั้ง
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        expectedSerialLines:
+          - "220 ohm -> 5.91 mA OK"
+          - "47 ohm -> 27.66 mA TOO HIGH"
+          - "LED1 ON"
+          - "LED1 OFF"
+        expectedPinStates:
+          "23": LOW
+          "4": INPUT_PULLUP
+      - id: nobody-presses-loops-3
+        descriptionTh: >-
+          ไม่มีใครกด ไฟต้องดับและไม่พิมพ์สถานะไฟ
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        expectedSerialLines:
+          - "220 ohm -> 5.91 mA OK"
+          - "47 ohm -> 27.66 mA TOO HIGH"
+        expectedPinStates:
+          "23": LOW
+          "4": INPUT_PULLUP
+      - id: held-from-boot-btn1-held-loops-3
+        descriptionTh: >-
+          กดค้างตั้งแต่เปิดเครื่อง ไฟต้องติดและรายงานครั้งเดียว
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        expectedSerialLines:
+          - "220 ohm -> 5.91 mA OK"
+          - "47 ohm -> 27.66 mA TOO HIGH"
+          - "LED1 ON"
+        expectedPinStates:
+          "23": HIGH
+          "4": INPUT_PULLUP
+  professorDefense:
+    challengePromptTh: >-
+      หยิบวงจร LED1 มาเล่าให้เจ้ากบฟังตั้งแต่บรรทัด digitalWrite(23, HIGH) จนกระแสไหลลงกราวด์ แรงดันแต่ละช่วงเป็นเท่าไร
+      กระแสเท่าไร แล้วถ้าเพื่อนส่งโค้ดจากสมุดที่เขียน D3 มาให้ เธอจะย้ายลง ESP32 อย่างไร
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมสูตรต้องหัก Vꜰ ออกจาก 3.3 ก่อนหารด้วย R และถ้าเปลี่ยนเป็น LED สีน้ำเงินที่ Vꜰ ราว 3.0 V
+        โดยใช้ตัวต้านทานเดิม ไฟจะเป็นอย่างไร
+      edgeCaseProbeTh: >-
+        ถ้าต่อวงจรที่ดึง GPIO 12 ขึ้น HIGH ไว้ตลอดเวลา ESP32 จะเป็นอย่างไรตอนเปิดเครื่อง
+        และทำไมโค้ดเราแก้ปัญหานี้ไม่ได้
+      memoryTraceProbeTh: >-
+        ในรอบแรกที่กดปุ่ม ตัวแปร pressed กับ wasPressed มีค่าอะไรก่อนและหลังบรรทัด if
+        แล้วรอบถัดไปที่ยังกดค้างอยู่ ทำไมไม่พิมพ์ LED1 ON ซ้ำ
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: first-sketch
+    titleTh: สเก็ตช์แรก
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      ดูว่า ready พิมพ์กี่ครั้ง แล้ว LED1 on พิมพ์กี่ครั้ง จากนั้นย้ายบรรทัด ready ไปไว้ใน loop() แล้วรันอีกที
+    starterCodePath: exercises/first-sketch.ino
+    solutionCodePath: exercises/first-sketch.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: two-rounds-loops-2
+        descriptionTh: สองรอบของ loop() พิมพ์ ready ครั้งเดียว ไฟติดดับสองครั้ง
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["ready", "LED1 on", "LED1 off", "LED1 on", "LED1 off"]
+        expectedPinStates: { "23": LOW }
+  - id: lighthouse
+    titleTh: จังหวะไฟประภาคาร
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เปลี่ยนจากติดยาวครั้งเดียว เป็นกะพริบสั้นสองครั้งแล้วดับยาว ใช้ฟังก์ชัน light ที่ให้ไว้
+    starterCodePath: exercises/lighthouse.starter.ino
+    solutionCodePath: exercises/lighthouse.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: one-round-loops-1
+        descriptionTh: ติดที่ 0 และ 400 ms ดับที่ 200 และ 600 ms
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["t=0 on", "t=200 off", "t=400 on", "t=600 off"]
+        expectedPinStates: { "23": LOW }
+      - id: second-round-starts-on-time-loops-2
+        descriptionTh: รอบที่สองต้องเริ่มที่ 2001 ms เพราะตัวจำลองนับ loop() หนึ่งรอบเป็น 1 ms
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        expectedSerialLines: ["t=0 on", "t=200 off", "t=400 on", "t=600 off", "t=2001 on", "t=2201 off", "t=2401 on", "t=2601 off"]
+        expectedPinStates: { "23": LOW }
+  - id: led-current
+    titleTh: กระแสของ LED สองสี
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      สูตรในโค้ดลืมหักแรงดันที่ LED กินไป แก้แล้วดูว่า LED สีน้ำเงินเหลือกระแสเท่าไร
+    starterCodePath: exercises/led-current.starter.ino
+    solutionCodePath: exercises/led-current.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: three-leds-loops-1
+        descriptionTh: สีแดงกับ 220 Ω ได้ 5.91 mA กับ 330 Ω ได้ 3.94 mA สีน้ำเงินกับ 220 Ω ได้ 1.36 mA
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["red 220 ohm 5.91 mA", "red 330 ohm 3.94 mA", "blue 220 ohm 1.36 mA"]
+        expectedPinStates: {}
+  - id: pick-resistor
+    titleTh: เลือกตัวต้านทานจากกล่อง
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      รู้กระแสสูงสุดที่ยอมได้ แล้วหาตัวที่ค่าน้อยที่สุดที่ยังไม่เกิน ถ้าไม่มีเลยให้ตอบ none
+    starterCodePath: exercises/pick-resistor.starter.ino
+    solutionCodePath: exercises/pick-resistor.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: four-limits-loops-1
+        descriptionTh: งบ 20, 10, 5 และ 1 mA ต้องได้ 100, 150, 330 Ω และ none
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["20 mA -> 100 ohm", "10 mA -> 150 ohm", "5 mA -> 330 ohm", "1 mA -> none"]
+        expectedPinStates: {}
+  - id: d-labels
+    titleTh: D5 ไม่ใช่ GPIO 5
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      ให้บอร์ดบอกเองว่าป้าย D0 ถึง D8 ของ NodeMCU V.3 คือ GPIO เบอร์อะไร แล้วเทียบกับที่เดาไว้
+    starterCodePath: exercises/d-labels.starter.ino
+    solutionCodePath: exercises/d-labels.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: nine-labels-loops-1
+        descriptionTh: พิมพ์ครบเก้าป้าย ตรงกับรูปที่ 2.2 (ข) ในสมุด
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["D0 = GPIO 16", "D1 = GPIO 5", "D2 = GPIO 4", "D3 = GPIO 0", "D4 = GPIO 2", "D5 = GPIO 14", "D6 = GPIO 12", "D7 = GPIO 13", "D8 = GPIO 15"]
+        expectedPinStates: {}
+  - id: strapping-check
+    titleTh: ขาไหนย้ายมาตรง ๆ ไม่ได้
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      เขียนฟังก์ชันที่ตอบว่าเลข GPIO นั้นเป็นขาที่ ESP32 อ่านตอนบูตหรือไม่ แล้วไล่ถามครบทั้งเก้าป้าย
+    starterCodePath: exercises/strapping-check.starter.ino
+    solutionCodePath: exercises/strapping-check.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: five-to-avoid-loops-1
+        descriptionTh: D1, D3, D4, D6 และ D8 ต้องขึ้น AVOID ที่เหลือขึ้น ok
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["D0 GPIO 16 ok", "D1 GPIO 5 AVOID", "D2 GPIO 4 ok", "D3 GPIO 0 AVOID", "D4 GPIO 2 AVOID", "D5 GPIO 14 ok", "D6 GPIO 12 AVOID", "D7 GPIO 13 ok", "D8 GPIO 15 AVOID"]
+        expectedPinStates: {}
+  - id: button-active-low
+    titleTh: ไฟที่ติดกลับข้าง
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      กด BTN1 ค้างบนบอร์ดจำลองแล้วดูว่า GPIO4 อ่านได้เท่าไร จากนั้นแก้หนึ่งจุดให้ไฟติดเฉพาะตอนกด
+    starterCodePath: exercises/button-active-low.starter.ino
+    solutionCodePath: exercises/button-active-low.solved.ino
+    requiredPins: [23, 4]
+    deterministicChecks:
+      - id: released-loops-1
+        descriptionTh: ปล่อยปุ่ม ขา 4 อ่านได้ 1 ไฟต้องดับ
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["GPIO4=1"]
+        expectedPinStates: { "23": LOW, "4": INPUT_PULLUP }
+      - id: pressed-btn1-held-loops-1
+        descriptionTh: กดปุ่ม ขา 4 อ่านได้ 0 ไฟต้องติด
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["GPIO4=0"]
+        expectedPinStates: { "23": HIGH, "4": INPUT_PULLUP }
+  - id: current-budget
+    titleTh: งบกระแสของไฟห้าดวง
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      วนจุดไฟครบห้าดวง พิมพ์กระแสของแต่ละขาแล้วรวมยอด แต่ละขายังอยู่ในงบ แล้วทั้งบอร์ดล่ะ
+    starterCodePath: exercises/current-budget.starter.ino
+    solutionCodePath: exercises/current-budget.solved.ino
+    requiredPins: [23, 26, 27, 25, 33]
+    deterministicChecks:
+      - id: five-leds-loops-1
+        descriptionTh: ไฟติดครบห้าดวง ยอดรวม 21.67 mA
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["GPIO 23 5.91 mA", "GPIO 26 3.94 mA", "GPIO 27 3.94 mA", "GPIO 25 3.94 mA", "GPIO 33 3.94 mA", "total 21.67 mA"]
+        expectedPinStates: { "23": HIGH, "26": HIGH, "27": HIGH, "25": HIGH, "33": HIGH }

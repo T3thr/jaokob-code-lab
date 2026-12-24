@@ -312,6 +312,48 @@ describe("TimingDiagram", () => {
     for (const [i, { x, half }] of spans.slice(1).entries()) expect((spans[i]?.x ?? 0) + (spans[i]?.half ?? 0)).toBeLessThan(x - half);
   });
 
+  it("breaks each event line where a name or label stands, so no dash crosses a word", () => {
+    const square = (...edges: number[]) => edges.map((at, i) => ({ at, high: i % 2 === 0 }));
+    const drawings = [
+      // Stage 5: the ISR at 2 ms falls inside "GPIO 4".
+      timing({
+        total: 30,
+        signals: [
+          { name: "GPIO 4", levels: [...square(0, 2, 4, 5, 7), { at: 8, high: false, label: "นิ่ง" }] },
+          { name: "pressed", levels: [{ at: 0, high: false }, { at: 2, high: true, label: "ธงตั้ง" }, { at: 22, high: false }] },
+        ],
+        markers: [{ at: 2, label: "ISR" }, { at: 22, label: "อ่านซ้ำ" }],
+      }),
+      // Stage 2: four events, one at the very start and one in the middle of a pulse label.
+      timing({
+        total: 1000,
+        signals: [{ name: "GPIO 4", levels: [{ at: 0, high: true, label: "ปล่อย" }, { at: 200, high: false, label: "กด" }, { at: 600, high: true, label: "ปล่อย" }] }],
+        markers: [0, 400, 502, 753].map((at) => ({ at, label: "อ่าน" })),
+      }),
+      timing({ signals: [{ name: LONG_TH, levels: [{ at: 0, high: false }, { at: 5, high: true, label: LONG_TH }] }], markers: [{ at: 1, label: LONG_TH }, { at: 9, label: LONG_TH }] }),
+    ];
+    for (const [i, count] of [2, 4, 2].entries()) {
+      const { all } = draw(drawings[i] as ReactElement);
+      const markers = all("[data-slot=marker]");
+      expect(markers).toHaveLength(count);
+      const words = all("svg text").map((node) => {
+        const width = columnsOf(node.textContent ?? "") * 8.4;
+        const anchor = node.getAttribute("text-anchor");
+        const left = num(node, "x") - (anchor === "end" ? width : anchor === "middle" ? width / 2 : 0);
+        return { text: node.textContent, left, right: left + width, top: num(node, "y") - 11, bottom: num(node, "y") + 3 };
+      });
+      for (const marker of markers) {
+        expect(marker.tagName.toLowerCase()).toBe("path");
+        const parts = [...(marker.getAttribute("d") ?? "").matchAll(/M([\d.]+) ([\d.]+) V([\d.]+)/g)].map((m) => m.slice(1).map(Number));
+        expect(parts.length).toBeGreaterThan(0);
+        for (const [x = 0, from = 0, to = 0] of parts)
+          expect(words.filter((w) => x > w.left && x < w.right && from < w.bottom && to > w.top).map((w) => w.text)).toEqual([]);
+      }
+    }
+    // The first line really is broken, not merely elsewhere.
+    expect(draw(drawings[0] as ReactElement).all("[data-slot=marker]")[0]?.getAttribute("d")?.match(/M/g)?.length).toBeGreaterThan(1);
+  });
+
   it("lists a label that is wider than its pulse with its time", () => {
     expect(draw(timing({ total: 100, signals: [{ name: "x", levels: [{ at: 0, high: false }, { at: 98, high: true, label: "พัลส์สั้น" }] }] })).texts).toContain(
       "98 ms: พัลส์สั้น",
@@ -336,6 +378,39 @@ describe("PinoutWiringDiagram", () => {
       ["--color-semantic-pass", "--color-semantic-warn", "--color-semantic-error", "--color-text-secondary"].map((token) => `var(${token})`),
     );
     expect(summary).toContain("GPIO 23 (OUTPUT) ต่อกับ LED แดง: 220 Ω · 5.91 mA ปลอดภัย");
+  });
+
+  it("fits Stage 5's eight pins on one 520 px screen, each caution beside its detail", () => {
+    const pin = (gpio: string, role: string, component: string, detail: string, caution: "safe" | "warn" | "danger" = "safe") => ({ gpio, role, component, detail, caution });
+    const { all, height } = draw(
+      pinout([
+        pin("GPIO 4", "INPUT_PULLUP", "BTN1 → GND", "กด = LOW"),
+        pin("GPIO 16", "OUTPUT", "IN ของโมดูลรีเลย์", "LOW = ดูด"),
+        pin("GPIO 17", "OUTPUT", "IN1 ของ L298N", "ทิศทาง"),
+        pin("GPIO 19", "OUTPUT", "IN2 ของ L298N", "ทิศทาง"),
+        pin("GPIO 18", "PWM", "ENA ของ L298N", "5 kHz 8 บิต"),
+        pin("GND", "0 V ร่วม", "รีเลย์ L298N แหล่งจ่ายมอเตอร์", "ต่อถึงกันทุกตัว", "warn"),
+        pin("3V3", "ไฟเลี้ยง", "VCC ฝั่งอินพุตของรีเลย์", "ไม่ใช่ 5 V", "warn"),
+        pin("5V", "ไฟเลี้ยง", "JD-VCC ฝั่งคอยล์", "ห้ามเข้าขา GPIO", "danger"),
+      ]),
+    );
+    expect(height).toBeLessThanOrEqual(520);
+    // Wider than its box is no reason to grow past one screen.
+    expect(all("svg")[0]?.getAttribute("class")).toContain("max-h-[520px]");
+    for (const row of all("[data-caution]")) {
+      const [detail, caution] = [...row.querySelectorAll("text")].slice(-2);
+      expect(detail?.textContent).toMatch(/ ·$/);
+      expect(num(caution, "y")).toBe(num(detail, "y"));
+      expect(num(caution, "x")).toBeGreaterThanOrEqual(num(detail, "x") + columnsOf(detail?.textContent ?? "") * 8.4);
+    }
+  });
+
+  it("gives the caution its own line when the detail fills one, and never shrinks a tall drawing", () => {
+    const row = { gpio: "GPIO 4", role: "INPUT", component: "BTN1", detail: LONG_TH, caution: "warn" as const };
+    const { all } = draw(pinout(Array.from({ length: 8 }, () => row)));
+    const [detail, caution] = [...(all("[data-caution]")[0]?.querySelectorAll("text") ?? [])].slice(-2);
+    expect(num(caution, "y")).toBeGreaterThan(num(detail, "y"));
+    expect(all("svg")[0]?.getAttribute("class")).not.toContain("max-h-");
   });
 
   it("stacks rows without overlap", () => {

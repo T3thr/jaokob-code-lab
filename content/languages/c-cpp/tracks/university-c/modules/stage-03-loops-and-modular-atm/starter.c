@@ -1,7 +1,6 @@
 /*
  * Stage 3 · ตู้ ATM ครบวงจร · โค้ดตั้งต้น
  * เมนู do-while + ฟังก์ชันย่อย
- * Track university-c · executionProfile standard-c
  *
  * โครงเมนูและ deposit ให้มาแล้ว แต่ยอดเงินไม่เคยเปลี่ยน
  * กล่อง balance ของ main กับของ deposit

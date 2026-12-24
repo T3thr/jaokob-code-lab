@@ -56,6 +56,14 @@ export function stageState(row: LessonProgress | undefined): StageState {
 export const lastVisited = (rows: readonly (LessonProgress | undefined)[]) =>
   rows.reduce((last, row) => ((row?.lastVisitedAt ?? 0) > (last?.lastVisitedAt ?? 0) ? row : last), undefined);
 
+/** The depth a lesson opens at: the one picked in it, else the latest one picked in any of these rows, else 1. */
+export function depthOf(rows: readonly (LessonProgress | undefined)[], key: string): 1 | 2 | 3 {
+  const picked = rows.flatMap((row) => (row?.targetTier ? [{ ...row, targetTier: row.targetTier }] : []));
+  const at = (row: LessonProgress) => row.targetTierAt ?? row.lastVisitedAt ?? 0;
+  const own = picked.find((row) => row.key === key);
+  return (own ?? picked.sort((a, b) => at(b) - at(a))[0])?.targetTier ?? 1;
+}
+
 /**
  * Index of the stage to continue at, given each stage's row in order; null while nothing is started.
  * The last opened stage if it is not passed yet, else the next unpassed one after it.

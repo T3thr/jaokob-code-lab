@@ -1,0 +1,409 @@
+# Lesson manifest · LessonManifestSchema (code-and-memory) · สมุดปฏิบัติการ 303203 หน้า 1–12 และภาคผนวกหน้า 111
+schemaVersion: "1.0.0"
+id: nu-303203-stage-00-c-foundations-ascii
+languageId: c-cpp
+trackId: nu-303203
+moduleId: stage-00-c-foundations-ascii
+stageNumber: 0
+titleTh: "Stage 0: อ่านโปรแกรมภาษา C ให้ออก แล้วเปิดตาราง ASCII ให้เป็น"
+titleEn: "Stage 0: C Program Skeleton, Types, Operators & the ASCII Table"
+createdAt: "2026-12-24T17:37:33+07:00"
+updatedAt: "2026-12-24T18:52:07+07:00"
+workbenchMode: code-and-memory
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      ชี้ได้ว่าแต่ละบรรทัดของโปรแกรมภาษา C ทำหน้าที่อะไร พิมพ์เลขเดียวกันเป็นตัวอักษร ฐานสิบ และฐานสิบหกได้
+      และใช้ / กับ % แยกตัวเลขออกเป็นหลักได้
+    passCriteriaTh: >-
+      ผ่านชุดตรวจพาสปอร์ตของอักขระครบ 6 กรณี และบอกได้โดยไม่เปิดตารางว่า 'A' + 2 คือตัวอะไร และ '7' - '0' ได้เท่าไร
+  tier2:
+    objectiveTh: >-
+      อธิบายได้ว่าทำไมตารางชนิดข้อมูลในสมุดแล็บบอกว่า int มี 16 บิต แต่เครื่องที่ใช้จริงมี 32 บิต และซ่อมโปรแกรมตัวอย่าง
+      หน้า 1 ให้คอมไพล์ผ่านโดยอ่านข้อความจากตัวแปลภาษาทีละข้อ
+    passCriteriaTh: >-
+      ผ่านแบบฝึกครบทุกข้อรวมกรณีขอบ เช่น '@' กับ '[' ที่อยู่ติดช่วงตัวพิมพ์ใหญ่ และข้อสลับตัวพิมพ์ด้วยบิต 0x20
+  tier3:
+    objectiveTh: >-
+      แยกได้ว่าเรื่องใดมาตรฐาน ISO C กำหนด (sizeof(char) == 1, ค่าต่ำสุดของช่วง int, ผลของการเปรียบเทียบเป็น int 0 หรือ 1)
+      และเรื่องใดขึ้นกับเครื่อง (ขนาดจริงของ int, char มีเครื่องหมายหรือไม่) พร้อมเทียบกับ Python, Java และ Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2)
+primmWarmup:
+  predict:
+    code: |-
+      #include <stdio.h>
+
+      int main(void) {
+          char letter = 'A';
+          printf("%c %d\n", letter, letter);
+          printf("%c\n", letter + 2);
+          printf("%d %d\n", 7 / 2, 7 % 2);
+          printf("%d\n", 5 > 3);
+          printf("Hello");
+          printf("NU\n");
+          return 0;
+      }
+    questionTh: >-
+      ทายผลทุกบรรทัดที่ขึ้นบนจอ โดยเฉพาะว่า 'A' + 2 ออกมาเป็นอะไร การหารสองแบบได้เท่าไร 5 > 3 พิมพ์เป็นตัวเลขอะไร
+      และ Hello กับ NU อยู่บรรทัดเดียวกันไหม
+    expectedAnswer: |-
+      A 65
+      C
+      3 1
+      1
+      HelloNU
+    explanationTh: >-
+      ตัวแปร letter เก็บเลข 65 ส่วน %c กับ %d แค่เลือกว่าจะแสดงเลขนั้นเป็นตัวอักษรหรือเป็นฐานสิบ 65 + 2 ได้ 67 ซึ่งในตาราง
+      ASCII คือ C ส่วน 7 / 2 เป็นการหารจำนวนเต็มจึงทิ้งเศษเหลือ 3 และ 7 % 2 หยิบเศษ 1 ที่ทิ้งไปกลับมา ภาษา C ตอบคำถาม
+      5 > 3 ด้วยตัวเลข 1 (ถ้าไม่จริงได้ 0) สุดท้าย printf("Hello") ไม่มี \n คำว่า NU จึงต่อท้ายในบรรทัดเดียวกัน
+  parsons:
+    promptTh: >-
+      เรียง 7 บรรทัดนี้ให้เป็นโปรแกรมที่แปลง 3 ชั่วโมงเป็นนาทีแล้วพิมพ์ผล คิดก่อนว่าตัวแปรไหนต้องเกิดก่อน
+    solutionLines:
+      - "#include <stdio.h>"
+      - "int main(void) {"
+      - "int hours = 3;"
+      - "int minutes = hours * 60;"
+      - 'printf("%d\n", minutes);'
+      - "return 0;"
+      - "}"
+misconceptions:
+  - id: MC-S0-11
+    wrongBeliefTh: >-
+      ตัวแปร `char` เก็บรูปตัวอักษร ส่วน `int` เก็บตัวเลข สองอย่างนี้บวกลบกันไม่ได้
+    detectionSignal: >-
+      ไม่กล้าเขียน `'A' + 2` หรือเข้าใจว่า `'7'` มีค่าเท่ากับ 7
+    socraticCounterQuestionTh: >-
+      ลองพิมพ์ `'7'` ด้วย `%d` ดูสิ ได้ 7 หรือได้ 55? แล้วต้องลบด้วยอะไรถึงจะได้ 7 จริง ๆ
+  - id: MC-S0-12
+    wrongBeliefTh: >-
+      `int` มีขนาด 16 บิตเสมอเพราะตารางในสมุดแล็บเขียนไว้แบบนั้น
+    detectionSignal: >-
+      ตอบว่า `int` เก็บได้ไม่เกิน 32,767 บนคอมพิวเตอร์หรือ ESP32
+    socraticCounterQuestionTh: >-
+      ถ้า `int` มี 16 บิตบนเครื่องนี้ `sizeof(int)` ควรพิมพ์เลขอะไร ลองรันแล้วบอกกบหน่อยว่าได้เท่านั้นไหม
+  - id: MC-S0-13
+    wrongBeliefTh: >-
+      `printf` ขึ้นบรรทัดใหม่ให้เองทุกครั้งที่เรียก
+    detectionSignal: >-
+      ข้อความจาก `printf` สองคำสั่งติดกันเป็นบรรทัดเดียว
+    socraticCounterQuestionTh: >-
+      ในบรรดาอักขระที่เธอสั่งพิมพ์ มีตัวไหนบอกให้เลื่อนลงบรรทัดใหม่บ้าง ลองหารหัส 10 ในข้อความดูสิ
+  - id: MC-S0-14
+    wrongBeliefTh: >-
+      `7 / 2` ได้ `3.5` เพราะเครื่องคิดเลขตอบแบบนั้น
+    detectionSignal: >-
+      คาดว่าจะเห็นทศนิยมจากการหารจำนวนเต็มสองตัว
+    socraticCounterQuestionTh: >-
+      แบ่งขนม 7 ชิ้นให้เพื่อน 2 คนโดยไม่หักขนม ได้คนละกี่ชิ้น เหลือกี่ชิ้น เลขสองตัวนั้นตรงกับ `/` และ `%` ตัวไหน
+crossLanguageLinks:
+  - languageId: python
+    idiom: "print() adds the newline, chr() and ord(), int never overflows"
+    contrastTh: >-
+      Python รันจากบรรทัดบนสุดของไฟล์ได้เลย ไม่ต้องมี main และ print() ขึ้นบรรทัดใหม่ให้เอง ตัวอักษรกับตัวเลขเป็นคนละชนิด
+      'A' + 2 จึงเป็น TypeError ต้องแปลงเองด้วย chr(ord('A') + 2) ส่วน 7 / 2 ได้ 3.5 เสมอ ถ้าอยากได้ 3 ต้องใช้ //
+      และ int ของ Python ขยายได้ไม่จำกัด ไม่มีคำว่า 16 หรือ 32 บิต
+  - languageId: java
+    idiom: "char is a 16-bit unsigned UTF-16 unit, int is always 32 bits"
+    contrastTh: >-
+      Java กำหนดขนาดชนิดข้อมูลไว้ในภาษาเลย int มี 32 บิตทุกเครื่อง ไม่ขึ้นกับคอมไพเลอร์แบบภาษา C ส่วน char ของ Java มี
+      16 บิตและไม่มีเครื่องหมาย 'A' + 2 ได้ int 67 ต้องเขียน (char) ('A' + 2) จึงจะได้ 'C' และผลของ 5 > 3 เป็น boolean
+      true ไม่ใช่เลข 1
+  - languageId: rust
+    idiom: "Widths in the type name: u8, i16, i32"
+    contrastTh: >-
+      Rust ใส่ขนาดไว้ในชื่อชนิดเลย i16 กับ i32 จึงไม่มีใครเข้าใจผิดแบบตารางในสมุดแล็บ ตัวอักษรหนึ่งไบต์เขียนว่า b'A'
+      ได้ชนิด u8 ค่า 65 บวกเลขได้ ส่วน char เป็นรหัส Unicode ขนาด 4 ไบต์และบวกตรง ๆ ไม่ได้ ผลของการเปรียบเทียบเป็น bool
+layers:
+  history:
+    eraLabel: "1963–1989 · จากตาราง ASCII ถึงมาตรฐาน ANSI C"
+    mdxSectionId: history-c-and-ascii
+    sourceRefs:
+      - "ASA X3.4-1963, American Standard Code for Information Interchange."
+      - "Johnson, S. C. & Ritchie, D. M. (1978). Portability of C Programs and the UNIX System. Bell System Technical Journal 57(6)."
+      - "Ritchie, D. M. (1993). The Development of the C Language. ACM HOPL-II."
+      - "ISO/IEC 9899:2018 §5.1.2.2.1 Program startup, §5.2.4.2.1 Sizes of integer types, §6.5.5, §6.5.8."
+      - "สมุดปฏิบัติการวิชา 303203 มหาวิทยาลัยนเรศวร เนื้อหาส่วนที่ 1 หน้า 1–12 และภาคผนวก หน้า 111"
+  lexicon:
+    - compiler
+    - preprocessor
+    - stdout
+    - variable
+    - integer
+    - bit
+    - byte
+    - hexadecimal
+    - ascii
+    - operator
+    - precedence
+    - control-flow
+    - array
+    - pointer
+  mentalModel:
+    visualizerKind: bits-and-ascii
+    mdxSectionId: mental-model-ascii
+  guidedLab:
+    starterCodePath: starter.c
+    unlockCardIds:
+      - CARD-TYPE-BIT-BYTE
+      - CARD-C-STDIO-PRINTF
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        อักขระทุกตัวมีหมายเลขประจำตัวเหมือนเลขที่นั่งในห้องสอบ ตัวถัดไปในตารางก็คือที่นั่งถัดไป ส่วนการถามว่าเป็นตัวพิมพ์ใหญ่ไหม
+        ก็คือถามว่าเลขที่นั่งอยู่ระหว่างที่นั่งของ A กับ Z หรือเปล่า
+      tier2PinpointTh: >-
+        ดูที่ตัวแปร code ข้างในเป็นตัวเลขอยู่แล้ว จึงพิมพ์ซ้ำได้หลายแบบโดยเปลี่ยนแค่รหัสหลัง % (ฐานสิบกับฐานสิบหกใช้คนละตัว)
+        หลักซ้ายของฐานสิบหกคือผลหารเมื่อหารด้วย 16 หลักขวาคือเศษ ส่วนบรรทัด Upper กับ Number ต้องมีเงื่อนไขสองข้อเชื่อมด้วย &&
+        ข้อแรกเทียบกับหัวช่วง ข้อสองเทียบกับท้ายช่วง
+      tier3MinimalSnippetTh: |-
+        printf("Decimal : %d\n", code);
+        printf("Digits  : %d and %d\n", code / 16, code % 16);
+        printf("Upper   : %d\n", code >= 'A' && code <= 'Z');
+    deterministicChecks:
+      - id: capital-s
+        descriptionTh: >-
+          ป้อน S ต้องได้ 83, 0x53, ตัวถัดไป T และบอกว่าเป็นตัวพิมพ์ใหญ่
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "S\n"
+        expectedStdout: "Character: \n===== ASCII Passport =====\nChar    : S\nDecimal : 83\nHex     : 0x53\nDigits  : 5 and 3\nNext    : T\nUpper   : 1\nNumber  : 0\n"
+      - id: small-a
+        descriptionTh: >-
+          ป้อน a ต้องได้ 97 และ Upper เป็น 0 เพราะตัวพิมพ์เล็กอยู่คนละช่วง
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "a\n"
+        expectedStdout: "Character: \n===== ASCII Passport =====\nChar    : a\nDecimal : 97\nHex     : 0x61\nDigits  : 6 and 1\nNext    : b\nUpper   : 0\nNumber  : 0\n"
+      - id: digit-seven
+        descriptionTh: >-
+          ป้อน 7 ต้องได้รหัส 55 ไม่ใช่ 7 และ Number เป็น 1
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "7\n"
+        expectedStdout: "Character: \n===== ASCII Passport =====\nChar    : 7\nDecimal : 55\nHex     : 0x37\nDigits  : 3 and 7\nNext    : 8\nUpper   : 0\nNumber  : 1\n"
+      - id: capital-z-is-the-last-one
+        descriptionTh: >-
+          ป้อน Z ซึ่งเป็นตัวสุดท้ายของช่วง Upper ต้องยังเป็น 1 และตัวถัดไปคือ [
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "Z\n"
+        expectedStdout: "Character: \n===== ASCII Passport =====\nChar    : Z\nDecimal : 90\nHex     : 0x5A\nDigits  : 5 and 10\nNext    : [\nUpper   : 1\nNumber  : 0\n"
+      - id: just-before-capital-a
+        descriptionTh: >-
+          ป้อน @ รหัส 64 ติดกับ A แต่ยังไม่ใช่ตัวพิมพ์ใหญ่ Upper ต้องเป็น 0
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "@\n"
+        expectedStdout: "Character: \n===== ASCII Passport =====\nChar    : @\nDecimal : 64\nHex     : 0x40\nDigits  : 4 and 0\nNext    : A\nUpper   : 0\nNumber  : 0\n"
+      - id: space-is-a-character
+        descriptionTh: >-
+          ป้อนช่องว่าง ซึ่งเป็นอักขระรหัส 32 เหมือนตัวอื่น ตัวถัดไปคือเครื่องหมายตกใจ
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: " \n"
+        expectedStdout: "Character: \n===== ASCII Passport =====\nChar    :  \nDecimal : 32\nHex     : 0x20\nDigits  : 2 and 0\nNext    : !\nUpper   : 0\nNumber  : 0\n"
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่า ตอนป้อน 7 ทำไมโปรแกรมพิมพ์ Decimal : 55 ทั้งที่กดเลข 7 แล้ว Digits : 3 and 7 มาจากการคำนวณอะไร
+      จากนั้นบอกวิธีได้เลข 7 จริง ๆ กลับมาจาก 55 โดยไม่ต้องเปิดตาราง
+    probeQuestions:
+      whyQuestionTh: >-
+        สมุดแล็บบอกว่า int มี 16 บิต แต่ตัวจำลองพิมพ์ sizeof(int) ได้ 4 ใครถูก ใครผิด หรือถูกทั้งคู่? ตอบโดยอ้างว่ามาตรฐาน C
+        กำหนดอะไรและปล่อยอะไรไว้ให้เครื่อง
+      edgeCaseProbeTh: >-
+        ถ้าไม่มีอะไรให้อ่านเลย getchar() คืนค่าอะไร แล้วทำไมตัวแปรที่รับต้องเป็น int ไม่ใช่ char? พาสปอร์ตของเราจะพิมพ์อะไรออกมา
+        ในกรณีนั้น
+      memoryTraceProbeTh: >-
+        เขียนไบต์ของ 'S' เป็นเลขฐานสอง 8 หลัก แบ่งเป็นสองกลุ่ม แล้วชี้ว่ากลุ่มไหนกลายเป็น code / 16 และกลุ่มไหนกลายเป็น code % 16
+        ถ้าพลิกบิตน้ำหนัก 32 จะได้ตัวอักษรอะไร
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: hello-skeleton
+    titleTh: โปรแกรมแรกจากหน้า 9
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      โปรแกรม HelloProgram.c ในภาพหน้าจอ Code::Blocks กดรันแล้วลองแก้ข้อความในเครื่องหมายคำพูดให้เป็นชื่อตัวเอง
+    starterCodePath: exercises/hello-skeleton.c
+    solutionCodePath: exercises/hello-skeleton.c
+    deterministicChecks:
+      - id: says-hello
+        descriptionTh: พิมพ์ Hello world แล้วขึ้นบรรทัดใหม่
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "Hello world\n"
+  - id: three-faces
+    titleTh: เลขเดียว สามหน้าตา
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      แก้ printf บรรทัดเดียวให้พิมพ์ตัวอักษร รหัสฐานสิบ และรหัสฐานสิบหกของอักขระที่ป้อน เช่น S = 83 = 0x53
+    starterCodePath: exercises/three-faces.starter.c
+    solutionCodePath: exercises/three-faces.solved.c
+    deterministicChecks:
+      - id: letter-s
+        descriptionTh: ป้อน S ต้องได้ S = 83 = 0x53
+        allowedEvidenceTiers: [E3]
+        stdin: "S\n"
+        expectedStdout: "S = 83 = 0x53\n"
+      - id: letter-m
+        descriptionTh: ป้อน m ต้องได้ 0x6D ที่ใช้ D ตัวพิมพ์ใหญ่ (รหัส %X)
+        allowedEvidenceTiers: [E3]
+        stdin: "m\n"
+        expectedStdout: "m = 109 = 0x6D\n"
+      - id: digit-zero
+        descriptionTh: ป้อน 0 ต้องได้รหัส 48 ไม่ใช่ 0
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "0\n"
+        expectedStdout: "0 = 48 = 0x30\n"
+  - id: two-digit-minutes
+    titleTh: เลขสองหลักจากแป้นพิมพ์ แปลงเป็นชั่วโมง
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      ประกอบเลขสองหลักจากรหัส ASCII ของแต่ละหลัก แล้วใช้ / กับ % แยกเป็นชั่วโมงและนาที
+    starterCodePath: exercises/two-digit-minutes.starter.c
+    solutionCodePath: exercises/two-digit-minutes.solved.c
+    deterministicChecks:
+      - id: ninety-five
+        descriptionTh: ป้อน 95 ต้องได้ 1 ชั่วโมง 35 นาที
+        allowedEvidenceTiers: [E3]
+        stdin: "95\n"
+        expectedStdout: "95 min = 1 h 35 min\n"
+      - id: forty-two
+        descriptionTh: ป้อน 42 ยังไม่ครบชั่วโมง ต้องได้ 0 ชั่วโมง 42 นาที
+        allowedEvidenceTiers: [E3]
+        stdin: "42\n"
+        expectedStdout: "42 min = 0 h 42 min\n"
+      - id: exactly-one-hour
+        descriptionTh: ป้อน 60 พอดีหนึ่งชั่วโมง เศษต้องเป็น 0
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "60\n"
+        expectedStdout: "60 min = 1 h 0 min\n"
+      - id: leading-zero
+        descriptionTh: ป้อน 07 หลักสิบเป็นศูนย์ ต้องได้ 7 นาที
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "07\n"
+        expectedStdout: "7 min = 0 h 7 min\n"
+  - id: is-it-a-letter
+    titleTh: เป็นตัวอักษรอังกฤษไหม
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      รวมสองช่วงด้วย || ให้ตอบ 1 ทั้งตัวพิมพ์ใหญ่และตัวพิมพ์เล็ก ยังไม่ต้องใช้ if เพราะการเปรียบเทียบให้ผลเป็นตัวเลขอยู่แล้ว
+    starterCodePath: exercises/is-it-a-letter.starter.c
+    solutionCodePath: exercises/is-it-a-letter.solved.c
+    deterministicChecks:
+      - id: small-q
+        descriptionTh: q เป็นตัวพิมพ์เล็ก ต้องได้ 1
+        allowedEvidenceTiers: [E3]
+        stdin: "q\n"
+        expectedStdout: "Letter: 1\n"
+      - id: capital-q
+        descriptionTh: Q เป็นตัวพิมพ์ใหญ่ ต้องได้ 1
+        allowedEvidenceTiers: [E3]
+        stdin: "Q\n"
+        expectedStdout: "Letter: 1\n"
+      - id: digit-five
+        descriptionTh: 5 เป็นตัวเลข ต้องได้ 0
+        allowedEvidenceTiers: [E3]
+        stdin: "5\n"
+        expectedStdout: "Letter: 0\n"
+      - id: bracket-between-the-ranges
+        descriptionTh: "[ รหัส 91 อยู่ในช่องว่างระหว่าง Z (90) กับ a (97) ต้องได้ 0"
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "[\n"
+        expectedStdout: "Letter: 0\n"
+      - id: brace-after-small-z
+        descriptionTh: "{ รหัส 123 อยู่ถัดจาก z พอดี ต้องได้ 0"
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "{\n"
+        expectedStdout: "Letter: 0\n"
+  - id: stars-by-number
+    titleTh: ดาวตามจำนวน
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      ลองคำสั่งควบคุมสองตัวแรก ใช้ if พิมพ์ none เมื่อป้อน 0 และแก้เงื่อนไขของ for ให้พิมพ์ดาวครบตามจำนวน
+    starterCodePath: exercises/stars-by-number.starter.c
+    solutionCodePath: exercises/stars-by-number.solved.c
+    deterministicChecks:
+      - id: three-stars
+        descriptionTh: ป้อน 3 ต้องได้ดาว 3 ดวง
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n"
+        expectedStdout: "***\n"
+      - id: zero-says-none
+        descriptionTh: ป้อน 0 ต้องได้คำว่า none โดยไม่มีดาว
+        allowedEvidenceTiers: [E3]
+        stdin: "0\n"
+        expectedStdout: "none\n"
+      - id: nine-stars
+        descriptionTh: ป้อน 9 ต้องได้ดาว 9 ดวง
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "9\n"
+        expectedStdout: "*********\n"
+  - id: array-and-pointer-tour
+    titleTh: ตัวอย่างอาร์เรย์และตัวชี้จากหน้า 6–7
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      รันแล้วเปิดแท็บหน่วยความจำ ดูว่า pt เก็บที่อยู่ของช่องไหน ตอนนี้อ่านให้รู้เรื่องก่อนพอ จะได้ลงมือเขียนเองในการทดลองที่ 4
+    starterCodePath: exercises/array-and-pointer-tour.c
+    solutionCodePath: exercises/array-and-pointer-tour.c
+    deterministicChecks:
+      - id: reads-through-the-pointer
+        descriptionTh: พิมพ์ค่าในอาร์เรย์ b และค่าที่อ่านผ่านตัวชี้ pt
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "b: 0 5 10 15\nx = 10, xx = 11\n"
+  - id: repair-page-1
+    titleTh: ซ่อมโปรแกรมตัวอย่างหน้า 1
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      โครงโปรแกรมหน้า 1 ของสมุดแล็บมีจุดที่คอมไพล์ไม่ผ่าน 2 จุด กดรันแล้วอ่านข้อความจากตัวแปลภาษา แก้ทีละข้อจนรันได้
+    starterCodePath: exercises/repair-page-1.starter.c
+    solutionCodePath: exercises/repair-page-1.solved.c
+    deterministicChecks:
+      - id: both-functions-run
+        descriptionTh: func_1 ต้องคืน 200 กลับมาให้ main และ func_2 ต้องพิมพ์ข้อความของตัวเอง
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "result = 200\nfunc_2 was here\n"
+  - id: flip-case-bit
+    titleTh: สลับตัวพิมพ์ด้วยบิตเดียว
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      ตัวพิมพ์ใหญ่กับเล็กต่างกันที่บิตน้ำหนัก 32 บิตเดียว เลือกตัวดำเนินการระดับบิตที่พลิกบิตนั้นโดยไม่แตะบิตอื่น
+    starterCodePath: exercises/flip-case-bit.starter.c
+    solutionCodePath: exercises/flip-case-bit.solved.c
+    deterministicChecks:
+      - id: capital-to-small
+        descriptionTh: ป้อน S ต้องได้ s
+        allowedEvidenceTiers: [E3]
+        stdin: "S\n"
+        expectedStdout: "S -> s\n"
+      - id: small-to-capital
+        descriptionTh: ป้อน q ต้องได้ Q ด้วยโค้ดบรรทัดเดียวกัน
+        allowedEvidenceTiers: [E3]
+        stdin: "q\n"
+        expectedStdout: "q -> Q\n"
+      - id: at-sign-flips-too
+        descriptionTh: "@ ก็พลิกบิตเดียวกันได้เป็น ` จึงต้องตรวจก่อนว่าเป็นตัวอักษรถ้าจะใช้งานจริง"
+        allowedEvidenceTiers: [E3]
+        minTier: 3
+        stdin: "@\n"
+        expectedStdout: "@ -> `\n"

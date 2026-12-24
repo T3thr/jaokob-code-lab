@@ -45,7 +45,7 @@ export type Stmt = At &
     | { kind: "expr"; expr: Expr }
     | { kind: "if"; cond: Expr; then: Stmt; otherwise?: Stmt }
     | { kind: "while"; cond: Expr; body: Stmt }
-    | { kind: "doWhile"; body: Stmt; cond: Expr; condLine: number }
+    | { kind: "doWhile"; body: Stmt; cond: Expr; condLine: number; condCol: number }
     | { kind: "for"; init?: Stmt; cond?: Expr; update?: Expr; body: Stmt }
     | { kind: "switch"; expr: Expr; body: Stmt[] }
     | { kind: "case"; value: Expr }

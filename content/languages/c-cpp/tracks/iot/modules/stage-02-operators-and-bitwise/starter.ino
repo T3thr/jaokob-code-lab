@@ -1,8 +1,6 @@
 /*
  * Stage 2 · Operators & Bitwise · โค้ดตั้งต้น
  * ไฟวิ่ง 4 ดวงด้วย 1 << step + ปุ่ม Active-Low
- * Track iot · executionProfile arduino-esp32
- * วงจร: circuits/tier1-4led-shift.diagram.json
  *
  * รันแล้วดู Serial Monitor: ยังไม่กดปุ่มเลย
  * แต่โปรแกรมกลับบอกว่า pressed=1

@@ -67,6 +67,15 @@ export const styles = {
     color: "var(--color-accent-ink)",
     whiteSpace: "nowrap",
   },
+  summary: {
+    minHeight: 44,
+    padding: "12px 0",
+    boxSizing: "border-box",
+    fontWeight: 500,
+    color: "var(--color-text-secondary)",
+    cursor: "pointer",
+  },
+  others: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16 },
   slider: {
     width: "100%",
     minHeight: 44,

@@ -50,10 +50,14 @@ export interface HardwareInputs {
 }
 
 /**
- * "strict" is ISO C11/C23. "nu-303203" also accepts the NU 303203 lab-manual idioms (implicit-int
- * main(), "conio.h" and getch()) on standard-c, with one educational warning for each.
+ * "strict" is ISO C11/C23, or Arduino-ESP32 core 3.x. "nu-303203" also accepts the NU 303203 lab-manual
+ * idioms, with one educational warning for each: implicit-int main(), "conio.h" and getch() on
+ * standard-c; NodeMCU V.3 pin labels (D0 to D8, A0), a 10-bit A0 and analogWrite() on arduino-esp32.
  */
 export type CompatMode = "strict" | "nu-303203";
+
+/** What a live program waits for: a "line" ended by Enter (scanf, getchar), or one "key" (getch). */
+export type InputKind = "line" | "key";
 
 export interface RunRequest {
   sourceCode: string;
@@ -62,6 +66,12 @@ export interface RunRequest {
   hardwareInputs?: HardwareInputs;
   /** Defaults to "strict". */
   compatMode?: CompatMode;
+  /**
+   * A live terminal (standard-c on the tracer; see runInteractive). A read that finds no input stops the
+   * run with `inputRequest` instead of meeting end of input, unless `eof` closed stdin. `keys` feeds
+   * getch(), which reads the keyboard and never the '\n' a scanf left in stdin.
+   */
+  live?: { keys: string; eof: boolean };
 }
 
 /**
@@ -74,11 +84,17 @@ export type StepKind = "statement" | "call" | "return" | "branch" | "loop" | "is
 export interface ExecutionStep {
   index: number;
   line: number;
+  /** Column its statement starts at (the `while` of a do-while condition); with `line` it names a CfgNode. */
+  col?: number;
   event: "statement" | "end";
   function: string;
   depth: number;
   clockMs: number;
   kind?: StepKind;
+  /** Way out of a condition: 1 true, 0 false. For a switch, the place of the label it jumped to, or -1 for none. */
+  branch?: number;
+  /** On a return statement, the value the caller got, converted to the function's return type. */
+  returns?: string;
   /** UTF-16 length of the output on arrival here: `result.stdout.slice(0, stdoutLength)`. */
   stdoutLength?: number;
 }
@@ -164,6 +180,8 @@ export interface RunResult {
   terminatedByGuard: RunGuard | null;
   /** Status a standard-c program ended with: main's return value or the exit() argument. */
   exitCode?: number;
+  /** Set when a live program stopped to wait for input; everything else is its state up to that read. */
+  inputRequest?: { kind: InputKind };
   hardwareEvents?: HardwareEvent[];
 }
 

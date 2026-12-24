@@ -1,9 +1,9 @@
 import type { ExecutionProfile } from "@cp/curriculum-schema";
-import { NU_COMPAT, STANDARD_HEADERS, STRICT_REJECT } from "../core/nu-compat.ts";
+import { NODEMCU_PINS, NU_COMPAT, STANDARD_HEADERS, STRICT_REJECT } from "../core/nu-compat.ts";
 import type { DiagnosticItem } from "../core/port.ts";
 import { lex, type Token } from "./lexer.ts";
 
-/** Headers whose functions the tracer implements; "conio.h" is added only in NU 303203 Compat Mode. */
+/** Headers whose functions the tracer implements; "conio.h" is added only on standard-c in NU 303203 Compat Mode. */
 export const SUPPORTED_HEADERS = [
   ...STANDARD_HEADERS,
   "Arduino.h",
@@ -17,6 +17,8 @@ export interface Macro {
   tokens: Token[];
   /** Definition line; the macro applies to tokens after it (0 = predefined). */
   line: number;
+  /** Compat warning reported where the program first uses the macro. */
+  note?: string;
 }
 
 export interface Preprocessed {
@@ -25,6 +27,8 @@ export interface Preprocessed {
   /** Every definition of each name in source order, so a use sees the one in force on its line. */
   macros: Map<string, Macro[]>;
   headers: Set<string>;
+  /** Every #include and #define the source writes, in order; `headers` also holds the one Arduino adds. */
+  directives: { text: "#include" | "#define"; header?: string; line: number }[];
 }
 
 /** Expansion limits: a 30-level A → B B → C C chain would otherwise produce 2³⁰ tokens. */
@@ -61,13 +65,19 @@ export function preprocess(
 ): Preprocessed {
   const macros = new Map<string, Macro[]>();
   const headers = new Set<string>();
+  const directives: Preprocessed["directives"] = [];
   const define = (macro: Macro) =>
     macros.set(macro.name, [...(macros.get(macro.name) ?? []), macro]);
-  const predefine = (name: string, body: string) =>
-    define({ name, tokens: lex(body, diagnostics, 0).slice(0, -1), line: 0 });
+  const predefine = (name: string, body: string, note?: string) =>
+    define({ name, tokens: lex(body, diagnostics, 0).slice(0, -1), line: 0, note });
+  /** The manual's console idioms belong to its C programs, never to a sketch. */
+  const consoleCompat = nuCompat && profile === "standard-c";
   if (profile === "arduino-esp32") {
     headers.add("Arduino.h");
     for (const [name, body] of Object.entries(ARDUINO_MACROS)) predefine(name, body);
+    if (nuCompat)
+      for (const [name, { gpio, note }] of Object.entries(NODEMCU_PINS))
+        predefine(name, String(gpio), note);
   }
 
   let inComment = false;
@@ -100,15 +110,19 @@ export function preprocess(
       const warn = (code: string, message: string) =>
         diagnostics.push({ severity: "warning", code, message, line, column: indent + 1 });
       if (header === "conio.h") {
-        if (!nuCompat) {
-          fail(STRICT_REJECT.conio, "unsupported-header");
+        if (!consoleCompat) {
+          fail(
+            profile === "standard-c" ? STRICT_REJECT.conio : STRICT_REJECT.conioSketch,
+            "unsupported-header",
+          );
           return blank;
         }
         warn("nu-compat-conio", NU_COMPAT.conio);
         headers.add(header);
+        directives.push({ text: "#include", header, line });
         return blank;
       }
-      if (nuCompat && close === '"' && STANDARD_HEADERS.includes(header))
+      if (consoleCompat && close === '"' && STANDARD_HEADERS.includes(header))
         warn("nu-compat-quoted-header", NU_COMPAT.quotedHeader(header));
       if (!(SUPPORTED_HEADERS as readonly string[]).includes(header)) {
         fail(
@@ -118,6 +132,7 @@ export function preprocess(
         return blank;
       }
       headers.add(header);
+      directives.push({ text: "#include", header, line });
       if (header === "stdio.h") predefine("EOF", "(-1)");
       if (header === "stdlib.h") {
         predefine("EXIT_SUCCESS", "0");
@@ -151,12 +166,13 @@ export function preprocess(
         });
       }
       define({ name, tokens, line });
+      directives.push({ text: "#define", line });
       return blank;
     }
     fail(`unsupported preprocessing directive '#${directive}'`);
     return blank;
   });
-  return { text: lines.join("\n"), macros, headers };
+  return { text: lines.join("\n"), macros, headers, directives };
 }
 
 /**
@@ -169,6 +185,7 @@ export function expandMacros(
   diagnostics: DiagnosticItem[],
 ): Token[] {
   const out: Token[] = [];
+  const noted = new Set<Macro>();
   let expanded = 0;
   let stopped = false;
   const stop = (use: Token, message: string) => {
@@ -199,6 +216,16 @@ export function expandMacros(
     if (active.size >= MAX_MACRO_DEPTH) {
       stop(use, `macro '${use.text}' expands more than ${MAX_MACRO_DEPTH} macros deep`);
       return;
+    }
+    if (macro.note && !noted.has(macro)) {
+      noted.add(macro);
+      diagnostics.push({
+        severity: "warning",
+        code: "nu-compat-pin-alias",
+        message: macro.note,
+        line: use.line,
+        column: use.col,
+      });
     }
     const inside = new Set(active).add(macro.name);
     for (const part of macro.tokens) expand({ ...part, line: use.line, col: use.col }, inside, use);

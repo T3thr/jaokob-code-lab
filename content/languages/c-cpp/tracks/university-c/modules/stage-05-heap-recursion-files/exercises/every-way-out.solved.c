@@ -1,0 +1,20 @@
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    int *pair = malloc(2 * sizeof(int));
+    if (pair == NULL) {
+        printf("Out of memory\n");
+        return 1;
+    }
+
+    if (scanf("%d %d", &pair[0], &pair[1]) != 2) {
+        printf("Input error\n");
+        free(pair);
+        return 1;
+    }
+
+    printf("Sum %d\n", pair[0] + pair[1]);
+    free(pair);
+    return 0;
+}

@@ -64,6 +64,7 @@ function Predict({ predict, onDone }: { predict: Warmup["predict"]; onDone: () =
         </label>
         <textarea
           id={`${id}-guess`}
+          name="predict-guess"
           rows={2}
           value={guess}
           onChange={(event) => setGuess(event.target.value)}

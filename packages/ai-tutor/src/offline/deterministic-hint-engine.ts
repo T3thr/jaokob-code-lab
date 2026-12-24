@@ -219,6 +219,20 @@ const TIER_QUESTION = [
   "ทำไมโครงย่อนี้ถึงแก้ปัญหาตรงจุดที่เธอติดได้?",
 ] as const;
 
+/** At ลงลึก and มืออาชีพ the closing question goes deeper; the hint itself stays the one the learner earned. */
+const DEPTH_QUESTION = {
+  2: {
+    stuck: "ถ้าค่าที่ป้อนเข้ามาอยู่ตรงขอบพอดี จุดที่กบชี้จะให้ผลต่างไปอย่างไร?",
+    passed: "บรรทัดไหนในโค้ดของเธอที่รับมือค่าตรงขอบ และตอนนั้นตัวแปรเก็บค่าอะไรอยู่?",
+  },
+  3: {
+    stuck: "กฎข้อไหนของภาษาหรือของชิปที่อธิบายพฤติกรรมตรงนี้ได้?",
+    passed: "บรรทัดไหนในโค้ดของเธอที่ต้องพึ่งกฎของภาษาหรือของชิป และกฎนั้นว่าไว้อย่างไร?",
+  },
+} as const;
+const depthQuestion = (turn: TutorTurn, at: "stuck" | "passed") =>
+  turn.depthTier === 2 || turn.depthTier === 3 ? DEPTH_QUESTION[turn.depthTier][at] : undefined;
+
 /** The lesson's authored hint for a tier; the question lives only in follow_up_question_th. */
 function lessonHint(turn: TutorTurn, tier: 1 | 2 | 3): string {
   const hints = turn.fallbackHints;
@@ -305,15 +319,16 @@ function respond(
     return {
       mascot_state: "explaining",
       hint_tier_used: 0,
-      reply_th: `ผลลัพธ์ตรงกับที่โจทย์ต้องการแล้ว แต่กบยังไม่ให้ตราผ่านจนกว่าจะได้ยินเหตุผลจากเธอเอง เพราะโค้ดที่ถูกด้วยความบังเอิญมักพังในโจทย์ถัดไป${guessed}`,
-      follow_up_question_th: "บรรทัดไหนในโค้ดของเธอที่ทำให้ผลลัพธ์ออกมาถูกต้อง?",
+      reply_th: `ผลลัพธ์ตรงกับที่โจทย์ต้องการแล้ว แต่กบยังไม่ให้ตราผ่านจนกว่าจะได้ยินเหตุผลจากเธอเอง เพราะโค้ดที่ถูกด้วยความบังเอิญมักพังในโจทย์ถัดไป${guessed}${turn.depthTier === 3 ? " เล่าให้กบฟังได้เมื่อไร ก็ไปสอบ Professor Defense ต่อได้เลย" : ""}`,
+      follow_up_question_th:
+        depthQuestion(turn, "passed") ?? "บรรทัดไหนในโค้ดของเธอที่ทำให้ผลลัพธ์ออกมาถูกต้อง?",
     };
   }
   return {
     mascot_state: "explaining",
     hint_tier_used: tier,
     reply_th: lessonHint(turn, tier),
-    follow_up_question_th: TIER_QUESTION[tier],
+    follow_up_question_th: depthQuestion(turn, "stuck") ?? TIER_QUESTION[tier],
   };
 }
 

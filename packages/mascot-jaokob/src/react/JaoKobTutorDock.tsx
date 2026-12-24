@@ -557,6 +557,7 @@ export function JaoKobTutorDock(props: JaoKobTutorDockProps) {
         <form className="jk-form" onSubmit={send}>
           <textarea
             ref={inputRef}
+            name="tutor-message"
             rows={2}
             aria-label="ข้อความถึงเจ้ากบ"
             placeholder="เล่าให้เจ้ากบฟังว่าติดตรงไหน"

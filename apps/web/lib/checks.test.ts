@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { inlineCppRunner } from "@cp/code-runner";
+import { emptyResult, inlineCppRunner } from "@cp/code-runner";
 import { describe, expect, it } from "vitest";
-import { checkRequest, judge, profileOf, runChecks, serialLines } from "./checks";
+import { checkRequest, compatOf, judge, profileOf, runChecks, serialLines } from "./checks";
 import { LANGUAGES_ROOT, lessonParams, loadLesson } from "./curriculum";
 
 const lessons = lessonParams().map((p) => loadLesson(p.lang, p.track, p.lesson));
@@ -19,9 +19,10 @@ describe("lesson checks shared by the Studio worker and the BFF (E3)", () => {
   it.each(lessons.map((b) => [b.lesson.id, b] as const))(
     "%s: the solution passes every check and the starter does not",
     async (_, bundle) => {
-      const solved = await runChecks(inlineCppRunner, bundle.lesson, solutionOf(bundle));
+      const compat = compatOf(bundle.lesson);
+      const solved = await runChecks(inlineCppRunner, bundle.lesson, solutionOf(bundle), undefined, compat);
       expect(solved.outcomes.filter((o) => !o.passed).map((o) => o.id)).toEqual([]);
-      const starter = await runChecks(inlineCppRunner, bundle.lesson, bundle.starterCode);
+      const starter = await runChecks(inlineCppRunner, bundle.lesson, bundle.starterCode, undefined, compat);
       expect(starter.outcomes.some((o) => !o.passed)).toBe(true);
     },
   );
@@ -36,6 +37,10 @@ describe("lesson checks shared by the Studio worker and the BFF (E3)", () => {
     expect(checkRequest("arduino-esp32", held, "x").hardwareInputs).toEqual({
       maxLoopIterations: 2,
       pinLevels: { 4: "LOW" },
+    });
+    expect(checkRequest("arduino-esp32", { ...held, serialInput: "12" }, "x").hardwareInputs).toMatchObject({
+      pinLevels: { 4: "LOW" },
+      serialInput: "12",
     });
   });
 
@@ -53,5 +58,44 @@ describe("lesson checks shared by the Studio worker and the BFF (E3)", () => {
     expect(timedOut.actual).toContain("stopped");
     expect(serialLines("a\r\nb\r\n")).toEqual(["a", "b"]);
     expect(serialLines("a\r\nb")).toEqual(["a", "b"]);
+  });
+
+  describe("NU 303203 Compat", () => {
+    const check = { id: "x", descriptionTh: "x", allowedEvidenceTiers: ["E3" as const], stdin: "", expectedStdout: "hi\n" };
+    const manual = '#include <stdio.h>\n#include "conio.h"\nmain() {\n  printf("hi\\n");\n}\n';
+    const lesson = {
+      workbenchMode: "code-and-memory" as const,
+      layers: { guidedLab: { deterministicChecks: [check] } },
+    };
+    const finding = (severity: "error" | "warning", code: string) => ({ severity, code, message: code, line: 1, column: 1 });
+    const result = (...diagnostics: ReturnType<typeof finding>[]) => ({
+      ...emptyResult({ executionProfile: "standard-c", sourceCode: "" }),
+      stdout: "hi\n",
+      diagnostics,
+    });
+
+    it("forgives only its own teaching warnings", () => {
+      const compat = finding("warning", "nu-compat-conio");
+      expect(judge(check, result(compat), "nu-303203")).toMatchObject({ passed: true, actual: "hi\n" });
+      for (const blocking of [finding("error", "nu-compat-conio"), finding("warning", "uninitialized"), finding("error", "syntax")]) {
+        const outcome = judge(check, result(compat, blocking), "nu-303203");
+        expect(outcome.passed, `${blocking.severity} ${blocking.code}`).toBe(false);
+        expect(outcome.actual).toContain(blocking.code);
+      }
+      for (const mode of [undefined, "strict"] as const) expect(judge(check, result(compat), mode).passed).toBe(false);
+    });
+
+    it("runs a lab-manual program through the checks, which strict mode still rejects", async () => {
+      expect(checkRequest("standard-c", check, "x", "nu-303203").compatMode).toBe("nu-303203");
+      expect(checkRequest("standard-c", check, "x")).not.toHaveProperty("compatMode");
+      const compat = await runChecks(inlineCppRunner, lesson, manual, undefined, "nu-303203");
+      expect(compat.results[0]?.diagnostics.length).toBeGreaterThan(0);
+      expect(compat.outcomes[0]?.passed).toBe(true);
+      expect((await runChecks(inlineCppRunner, lesson, manual)).outcomes[0]?.passed).toBe(false);
+    });
+
+    it("is the dialect of the nu-303203 track alone", () => {
+      expect(["nu-303203", "university-c", "iot"].map((trackId) => compatOf({ trackId }))).toEqual(["nu-303203", undefined, undefined]);
+    });
   });
 });

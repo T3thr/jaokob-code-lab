@@ -1,7 +1,5 @@
 /*
  * Stage 5 · Interrupt + รีเลย์ + มอเตอร์ · โค้ดตั้งต้น
- * Track iot · executionProfile arduino-esp32
- * วงจร: circuits/tier2-actuators-lcd.diagram.json
  *
  * กดรันได้ทันที แต่มอเตอร์หมุนทางเดียวไม่ยอมพัก
  * และกด BTN1 ค้างแล้วรีเลย์ก็ยังไม่ปล่อย

@@ -1,5 +1,6 @@
-// Local-first learner store (FR-UI-002): code drafts, the Mastery Ledger, unlocked cards, their
-// spaced-repetition queue and the Lab Logbook in IndexedDB through Dexie 4.4.7. No account, no server copy.
+// Local-first learner store (FR-UI-002): code drafts (per lesson, per tab and the free sandbox), the
+// Mastery Ledger, unlocked cards, their spaced-repetition queue, the Lab Logbook and the Knowledge Codex
+// in IndexedDB through Dexie 4.4.7. No account, no server copy.
 import { Dexie, type Table } from "dexie";
 import { z } from "zod";
 
@@ -18,9 +19,19 @@ const DraftSchema = z.object({
   stdin: z.string(),
   updatedAt: z.number(),
 });
+const SandboxSchema = z.object({
+  id: z.string(),
+  mode: z.enum(["standard-c", "arduino-esp32"]),
+  compatMode: z.enum(["strict", "nu-303203"]).optional(),
+  code: z.string(),
+  stdin: z.string(),
+  updatedAt: z.number(),
+});
 const LessonSchema = z.object({
   key: z.string(),
   targetTier: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+  /** When the learner picked targetTier; rows from before Wave 15B have only the tier. */
+  targetTierAt: z.number().optional(),
   checksPassedAt: z.number().optional(),
   defenseSealedAt: z.number().optional(),
   predictDone: z.boolean().optional(),
@@ -36,17 +47,34 @@ const CardSchema = z.object({
   box: z.number().int().min(1).max(5),
   dueAt: z.number(),
 });
+/** Bounded to what Date can hold, so a corrupt row can never throw while its time is formatted. */
+const TimeSchema = z.number().min(0).max(8.64e15);
 const LogbookEntrySchema = z.object({
   id: z.string(),
   kind: z.string(),
-  /** Bounded to what Date can hold, so a corrupt row can never throw while its time is formatted. */
-  at: z.number().min(0).max(8.64e15),
+  at: TimeSchema,
   lessonKey: z.string().optional(),
   titleTh: z.string(),
   detailTh: z.string().optional(),
   evidenceTier: z.enum(["E1", "E2", "E3"]).optional(),
 });
+const CodexEntrySchema = z.object({
+  id: z.string(),
+  category: z.string(),
+  unlockedAt: TimeSchema,
+  /** The lesson and code of the first clean run that used it; later runs never replace them. */
+  firstLessonKey: z.string(),
+  firstSnippet: z.string(),
+  /** Clean runs that used it. */
+  useCount: z.number().int().min(1),
+});
 export type Draft = z.infer<typeof DraftSchema>;
+/** One Workbench tab's code; `key` names the lesson and the tab. */
+export type TabDraft = Draft;
+export type Sandbox = z.infer<typeof SandboxSchema>;
+export type CodexEntry = z.infer<typeof CodexEntrySchema>;
+/** What a clean run hands to recordCodexUnlocks(). */
+export type CodexUnlock = Omit<CodexEntry, "unlockedAt" | "useCount">;
 export type LessonProgress = z.infer<typeof LessonSchema>;
 export type CardProgress = z.infer<typeof CardSchema>;
 export type LogbookEntry = z.infer<typeof LogbookEntrySchema>;
@@ -56,6 +84,9 @@ type Db = Dexie & {
   lessons: Table<LessonProgress, string>;
   cards: Table<CardProgress, string>;
   logbook: Table<LogbookEntry, string>;
+  tabDrafts: Table<TabDraft, string>;
+  sandbox: Table<Sandbox, string>;
+  codex: Table<CodexEntry, string>;
 };
 
 /** Rows that fail their schema (an older build, a hand edit, a broken write) read as absent. */
@@ -120,6 +151,10 @@ export interface LearnerStore {
   status(): "indexeddb" | "memory";
   loadDraft(key: string): Promise<Draft | undefined>;
   saveDraft(key: string, code: string, stdin: string): Promise<void>;
+  loadTabDraft(key: string): Promise<TabDraft | undefined>;
+  saveTabDraft(key: string, code: string, stdin: string): Promise<void>;
+  loadSandbox(id: string): Promise<Sandbox | undefined>;
+  saveSandbox(id: string, sandbox: Omit<Sandbox, "id" | "updatedAt">): Promise<void>;
   lessons(): Promise<LessonProgress[]>;
   updateLesson(key: string, patch: Omit<LessonProgress, "key">): Promise<void>;
   /** Unlocks cards into box 1, due now; returns the ids that were new. */
@@ -132,6 +167,11 @@ export interface LearnerStore {
   recordLog(entry: Omit<LogbookEntry, "id" | "at">, now?: number): Promise<boolean>;
   /** Newest first. */
   logbook(limit?: number): Promise<LogbookEntry[]>;
+  codex(): Promise<CodexEntry[]>;
+  /** Counts one run for each id and unlocks the ones never seen; returns the ids that were new. */
+  recordCodexUnlocks(entries: readonly CodexUnlock[], now?: number): Promise<string[]>;
+  /** Runs the listener after this tab writes codex rows; returns the unsubscribe. */
+  onCodexChange(listener: () => void): () => void;
   close(): void;
 }
 
@@ -153,8 +193,12 @@ export function openLearnerStore(options: StoreOptions = {}): LearnerStore {
     lessons: new Map<string, LessonProgress>(),
     cards: new Map<string, CardProgress>(),
     logbook: new Map<string, LogbookEntry>(),
+    tabDrafts: new Map<string, TabDraft>(),
+    sandbox: new Map<string, Sandbox>(),
+    codex: new Map<string, CodexEntry>(),
   };
   const cardListeners = new Set<() => void>();
+  const codexListeners = new Set<() => void>();
   let db: Db | null = null;
   try {
     // Pass only what was given: an explicit undefined would override Dexie's global indexedDB.
@@ -165,6 +209,8 @@ export function openLearnerStore(options: StoreOptions = {}): LearnerStore {
     db.version(1).stores({ drafts: "&key", lessons: "&key", cards: "&id, dueAt" });
     // v2 only adds a store: v1 rows stay as they are, their new lesson fields simply absent.
     db.version(2).stores({ logbook: "&id, at" });
+    // v3 only adds stores too: every v1 and v2 row stays as it is.
+    db.version(3).stores({ tabDrafts: "&key", sandbox: "&id", codex: "&id, category, unlockedAt" });
   } catch (error) {
     options.onError?.(error);
     db = null;
@@ -186,6 +232,49 @@ export function openLearnerStore(options: StoreOptions = {}): LearnerStore {
       return fallback();
     }
   }
+
+  /** Load and save of one code store, staged so a reload cannot lose the last write (W4-01). */
+  function stagedStore<T extends { updatedAt: number }>(
+    prefix: string,
+    schema: z.ZodType<T>,
+    mirror: Map<string, T>,
+    table: (store: Db) => Table<T, string>,
+  ) {
+    const commit = (key: string, row: T, json: string | null) =>
+      guard(
+        (store) =>
+          store
+            .transaction("rw", table(store), () => table(store).put(row))
+            .then(() => unstage(`${prefix}:${key}`, json)),
+        () => undefined,
+      );
+    return {
+      async load(key: string): Promise<T | undefined> {
+        const stored = await guard(
+          async (store) => valid(schema, [await table(store).get(key)])[0],
+          () => mirror.get(key),
+        );
+        const recovered = valid(schema, [staged(`${prefix}:${key}`)])[0];
+        // A staged row at least as new as the stored one is a write a reload cut off: finish it.
+        if (!recovered || recovered.updatedAt < (stored?.updatedAt ?? 0)) {
+          unstage(`${prefix}:${key}`, null);
+          // Mirrored, so an IndexedDB failure later in the session still finds it.
+          if (stored && stored.updatedAt >= (mirror.get(key)?.updatedAt ?? 0)) mirror.set(key, stored);
+          return stored;
+        }
+        mirror.set(key, recovered);
+        await commit(key, recovered, null);
+        return recovered;
+      },
+      async save(key: string, row: T): Promise<void> {
+        mirror.set(key, row);
+        await commit(key, row, stage(`${prefix}:${key}`, row));
+      },
+    };
+  }
+  const drafts = stagedStore("draft", DraftSchema, memory.drafts, (store) => store.drafts);
+  const tabDrafts = stagedStore("tab", DraftSchema, memory.tabDrafts, (store) => store.tabDrafts);
+  const sandbox = stagedStore("sandbox", SandboxSchema, memory.sandbox, (store) => store.sandbox);
 
   async function cards() {
     return guard(
@@ -224,35 +313,12 @@ export function openLearnerStore(options: StoreOptions = {}): LearnerStore {
 
   return {
     status: () => (db ? "indexeddb" : "memory"),
-    async loadDraft(key) {
-      const stored = await guard(
-        async (store) => valid(DraftSchema, [await store.drafts.get(key)])[0],
-        () => memory.drafts.get(key),
-      );
-      const recovered = valid(DraftSchema, [staged(`draft:${key}`)])[0];
-      // A staged draft at least as new as the stored one is a write a reload cut off: finish it.
-      if (!recovered || recovered.updatedAt < (stored?.updatedAt ?? 0)) {
-        unstage(`draft:${key}`, null);
-        return stored;
-      }
-      memory.drafts.set(key, recovered);
-      await guard(
-        (store) =>
-          store.transaction("rw", store.drafts, () => store.drafts.put(recovered)).then(() => unstage(`draft:${key}`, null)),
-        () => undefined,
-      );
-      return recovered;
-    },
-    async saveDraft(key, code, stdin) {
-      const row = { key, code, stdin, updatedAt: Date.now() };
-      memory.drafts.set(key, row);
-      const json = stage(`draft:${key}`, row);
-      await guard(
-        (store) =>
-          store.transaction("rw", store.drafts, () => store.drafts.put(row)).then(() => unstage(`draft:${key}`, json)),
-        () => undefined,
-      );
-    },
+    loadDraft: drafts.load,
+    saveDraft: (key, code, stdin) => drafts.save(key, { key, code, stdin, updatedAt: Date.now() }),
+    loadTabDraft: tabDrafts.load,
+    saveTabDraft: (key, code, stdin) => tabDrafts.save(key, { key, code, stdin, updatedAt: Date.now() }),
+    loadSandbox: sandbox.load,
+    saveSandbox: (id, row) => sandbox.save(id, { ...row, id, updatedAt: Date.now() }),
     async lessons() {
       const rows = await guard(
         async (store) => valid(LessonSchema, await store.lessons.toArray()),
@@ -348,6 +414,49 @@ export function openLearnerStore(options: StoreOptions = {}): LearnerStore {
         () => [...memory.logbook.values()],
       );
       return newestFirst(rows).slice(0, limit);
+    },
+    async codex() {
+      const rows = await guard(
+        async (store) => valid(CodexEntrySchema, await store.codex.toArray()),
+        () => [...memory.codex.values()],
+      );
+      // Rows of earlier sessions back the mirror; the ones this session wrote are already there.
+      for (const row of rows) if (!memory.codex.has(row.id)) memory.codex.set(row.id, row);
+      return rows;
+    },
+    async recordCodexUnlocks(entries, now = Date.now()) {
+      // One run counts once per id, however often its code uses the symbol.
+      const run = new Map<string, CodexUnlock>();
+      for (const entry of entries) if (!run.has(entry.id)) run.set(entry.id, entry);
+      if (run.size === 0) return [];
+      const after = (owned: ReadonlyMap<string, CodexEntry>) =>
+        [...run.values()].map((entry): CodexEntry => {
+          const row = owned.get(entry.id);
+          return row ? { ...row, useCount: row.useCount + 1 } : { ...entry, unlockedAt: now, useCount: 1 };
+        });
+      const mirror = (rows: CodexEntry[]) => {
+        for (const row of rows) memory.codex.set(row.id, row);
+        return rows;
+      };
+      const rows = await guard(
+        async (store) => {
+          const written = await store.transaction("rw", store.codex, async () => {
+            const owned = valid(CodexEntrySchema, await store.codex.bulkGet([...run.keys()]));
+            const next = after(new Map(owned.map((row) => [row.id, row])));
+            await store.codex.bulkPut(next);
+            return next;
+          });
+          return mirror(written);
+        },
+        // Read and written in one go, so overlapping calls cannot both see a stale mirror.
+        () => mirror(after(memory.codex)),
+      );
+      for (const listener of codexListeners) listener();
+      return rows.filter((row) => row.useCount === 1).map((row) => row.id);
+    },
+    onCodexChange(listener) {
+      codexListeners.add(listener);
+      return () => void codexListeners.delete(listener);
     },
     close: () => db?.close(),
   };

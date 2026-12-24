@@ -132,6 +132,7 @@ function SerialControls({ session }: { session: SerialSession }) {
           <span>ไฟล์ .bin (ไม่เกิน 4 MiB)</span>
           <input
             type="file"
+            name="firmware"
             accept=".bin"
             disabled={flashing}
             onChange={(event) => void pick(event.target.files?.[0])}
@@ -146,6 +147,7 @@ function SerialControls({ session }: { session: SerialSession }) {
         <label className="grid gap-2 text-sm">
           <span>ตำแหน่งในแฟลช</span>
           <select
+            name="flash-offset"
             value={offset}
             disabled={flashing}
             onChange={(event) =>
@@ -164,6 +166,7 @@ function SerialControls({ session }: { session: SerialSession }) {
           <span>SHA-256 จากผู้สอน (ไม่บังคับ)</span>
           <input
             type="text"
+            name="expected-sha256"
             value={expected}
             disabled={flashing}
             spellCheck={false}

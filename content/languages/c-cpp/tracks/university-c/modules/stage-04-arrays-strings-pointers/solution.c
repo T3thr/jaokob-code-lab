@@ -1,6 +1,5 @@
 /*
  * Stage 4 · สมุดคะแนนห้องเรียน: อาร์เรย์ สตริง พอยน์เตอร์ และ struct · เฉลย
- * Track university-c · executionProfile standard-c
  *
  * อินพุตจาก stdin:
  *   บรรทัดแรก: จำนวนนิสิต 1 ถึง MAX_STUDENTS

@@ -1,6 +1,5 @@
 /*
  * Stage 6 · Linked List, Stack และ Queue · โค้ดตั้งต้น
- * Track university-c · executionProfile standard-c
  *
  * คำสั่ง: push N, pop, enq N, deq, find N, show, quit
  * main, newNode, push และ forEach ให้มาแล้ว

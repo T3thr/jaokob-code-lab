@@ -2,21 +2,25 @@ import type { ExecutionProfile } from "@cp/curriculum-schema";
 import {
   type ArduinoPinMode,
   type DiagnosticItem,
+  type ExecutionStep,
   type FrameSnapshot,
   type HardwareEvent,
   type HardwareInputs,
   type HeapBlockSnapshot,
+  type InputKind,
   type InterruptMode,
   type LogicLevel,
   MAX_STDOUT_BYTES,
   type MemorySnapshot,
   type PinEvent,
   type RunGuard,
+  type RunRequest,
   type RunResult,
   type StepKind,
 } from "../core/port.ts";
-import { STRICT_REJECT } from "../core/nu-compat.ts";
+import { NU_A0_GPIO, NU_COMPAT, NU_PWM, STRICT_REJECT } from "../core/nu-compat.ts";
 import type { Expr, FunctionDef, Initializer, LcdDevice, Program, Stmt, VarDecl } from "./ast.ts";
+import { BUILTINS, LCD_METHODS, VOID_PTR } from "./builtins.ts";
 import {
   copyInto,
   decodeBytes,
@@ -57,6 +61,8 @@ interface Frame {
   fn: string;
   line: number;
   scopes: Map<string, Slot>[];
+  /** The return statement that ended it, which then learns the value the caller got. */
+  returnStep?: ExecutionStep;
 }
 
 /** Calls nested deeper than this abort as a stack overflow (ESP32's loop task has an 8 KB stack). */
@@ -84,74 +90,6 @@ export const MAX_HEAP_BYTES = 64 * 1024;
  */
 export const HEAP_SNAPSHOT_CELLS = 256;
 const HEAP_BLOCK_COST = 4;
-const VOID_PTR: CType = { kind: "pointer", to: T.void };
-const CHAR_PTR: CType = { kind: "pointer", to: T.char };
-
-/** <string.h>, <stdlib.h> and <math.h>: Arduino.h pulls all three into every sketch. */
-const C_LIBRARY: Record<string, CType> = {
-  strlen: T.sizeT,
-  strcpy: CHAR_PTR,
-  strncpy: CHAR_PTR,
-  strcmp: T.int,
-  strcat: CHAR_PTR,
-  memcpy: VOID_PTR,
-  memset: VOID_PTR,
-  abs: T.int,
-  malloc: VOID_PTR,
-  calloc: VOID_PTR,
-  free: T.void,
-  pow: T.double,
-  sqrt: T.double,
-  fabs: T.double,
-};
-
-/** Return types of the library functions each profile provides. */
-export const BUILTINS: Record<ExecutionProfile, Record<string, CType>> = {
-  "standard-c": {
-    printf: T.int,
-    scanf: T.int,
-    getchar: T.int,
-    getch: T.int,
-    exit: T.void,
-    ...C_LIBRARY,
-  },
-  "arduino-esp32": {
-    pinMode: T.void,
-    digitalWrite: T.void,
-    digitalRead: T.int,
-    delay: T.void,
-    millis: T.ulong,
-    "Serial.begin": T.void,
-    "Serial.print": T.uint,
-    "Serial.println": T.uint,
-    "Serial.printf": T.uint,
-    "Serial.available": T.int,
-    "Serial.read": T.int,
-    ledcAttach: T.bool,
-    ledcWrite: T.bool,
-    analogRead: T.uint16,
-    map: T.long,
-    constrain: T.long,
-    attachInterrupt: T.void,
-    digitalPinToInterrupt: T.int,
-    "Wire.begin": T.bool,
-    "Wire.beginTransmission": T.void,
-    "Wire.write": T.sizeT,
-    "Wire.endTransmission": T.uint8,
-    ...C_LIBRARY,
-  },
-};
-
-/** Methods of a `LiquidCrystal_I2C` object and what they return. */
-export const LCD_METHODS: Record<string, CType> = {
-  init: T.void,
-  begin: T.void,
-  backlight: T.void,
-  clear: T.void,
-  setCursor: T.void,
-  print: T.sizeT,
-};
-
 /** exit(code): unwinds every frame and ends the run cleanly (C11 7.22.4.4). */
 class ProgramExit extends Error {
   readonly code: number;
@@ -229,6 +167,15 @@ class RunAbort extends Error {
   }
 }
 
+/** A live program needs input nobody has typed yet. */
+class InputWait extends Error {
+  readonly kind: InputKind;
+  constructor(kind: InputKind) {
+    super(`waiting for a ${kind}`);
+    this.kind = kind;
+  }
+}
+
 const toBytes = (text: string): string => String.fromCharCode(...new TextEncoder().encode(text));
 
 export interface MachineOptions {
@@ -238,8 +185,9 @@ export interface MachineOptions {
   maxSteps: number;
   maxLoopIterations: number;
   loopTickMs: number;
-  /** NU 303203 Compat on standard-c: the only setting in which getch() exists. */
+  /** NU 303203 Compat: getch() on standard-c; the 10-bit A0 and analogWrite() on arduino-esp32. */
   nuCompat: boolean;
+  live?: RunRequest["live"];
 }
 
 /** Deterministic tree-walking interpreter: one step + memory snapshot per executed statement. */
@@ -250,6 +198,7 @@ export class Machine {
   private readonly globals = new Map<string, Slot>();
   private readonly frames: Frame[] = [];
   private readonly stdin: StdinQueue;
+  private readonly keys: StdinQueue;
   private readonly strings = new Map<Expr, Slot>();
   private readonly warned = new Set<string>();
   private readonly pins = new Map<number, { mode: ArduinoPinMode; level: LogicLevel }>();
@@ -282,6 +231,8 @@ export class Machine {
   private readonly staticSlots = new WeakSet<Slot>();
   private readonly functionSlots = new Map<string, Slot>();
   private readonly ledc = new Map<number, number>();
+  /** Pins whose LEDC channel analogWrite() set up; pinMode() and ledcAttach() take the pin back. */
+  private readonly analogWritePins = new Set<number>();
   private readonly lcdsBegun = new Set<string>();
   private wireAddress: number | null = null;
   private readonly events: HardwareEvent[] = [];
@@ -291,6 +242,7 @@ export class Machine {
     this.options = options;
     this.result = result;
     this.stdin = { text: toBytes(options.stdin), pos: 0 };
+    this.keys = { text: toBytes(options.live?.keys ?? ""), pos: 0 };
     this.serialIn = { text: toBytes(options.hardware.serialInput ?? ""), pos: 0 };
     this.pinEvents = [...(options.hardware.pinEvents ?? [])].sort((a, b) => a.atMs - b.atMs);
     for (const [pin, level] of Object.entries(options.hardware.pinLevels ?? {}))
@@ -325,7 +277,7 @@ export class Machine {
         endLine = loop.endLine;
         this.reportLeaks();
       }
-      this.step(endLine, "end");
+      this.step({ line: endLine }, "end");
     } catch (error) {
       if (error instanceof RangeError && error.message.includes("call stack")) {
         // Last resort behind the parser's nesting limit: report at the last traced line instead of crashing.
@@ -341,7 +293,8 @@ export class Machine {
       } else if (error instanceof RunAbort) {
         this.result.diagnostics.push(error.diagnostic);
         this.result.terminatedByGuard = error.guard;
-      } else throw error;
+      } else if (error instanceof InputWait) this.result.inputRequest = { kind: error.kind };
+      else throw error;
     }
     if (this.events.length) this.result.hardwareEvents = this.events;
     this.result.stdout = decodeBytes(this.stdout);
@@ -378,6 +331,13 @@ export class Machine {
     });
   }
 
+  /** A compat lesson: reported where the sketch first needs it, then never again in the run. */
+  private teach(code: string, message: string, at: At): void {
+    if (this.warned.has(code)) return;
+    this.warned.add(code);
+    this.warn(code, message, at);
+  }
+
   /** Appends program output up to MAX_STDOUT_BYTES, then drops the rest with one warning. */
   private emit(bytes: string, at: At): void {
     const room = MAX_STDOUT_BYTES - this.stdout.length;
@@ -398,7 +358,7 @@ export class Machine {
 
   // ── trace ──────────────────────────────────────────────────────────────────
 
-  private step(line: number, kind: StepKind = "statement"): void {
+  private step({ line, col }: { line: number; col?: number }, kind: StepKind = "statement"): ExecutionStep {
     const { steps } = this.result;
     if (steps.length >= this.options.maxSteps) {
       this.fail(
@@ -410,16 +370,18 @@ export class Machine {
     }
     const frame = this.frames.at(-1);
     if (frame) frame.line = line;
-    steps.push({
+    const step: ExecutionStep = {
       index: steps.length,
       line,
+      ...(col !== undefined && { col }),
       event: kind === "end" ? "end" : "statement",
       function: frame?.fn ?? "",
       depth: this.frames.length,
       clockMs: this.clockMs,
       kind: this.entering ?? kind,
       stdoutLength: this.stdoutLength,
-    });
+    };
+    steps.push(step);
     this.entering = null;
     const callStack: FrameSnapshot[] = this.frames.map((f) => ({
       function: f.fn,
@@ -434,6 +396,14 @@ export class Machine {
       globals: [...this.globals].map(([name, slot]) => snapshotSlot(name, slot)),
       ...this.heapSnapshot(),
     });
+    return step;
+  }
+
+  /** Evaluates the condition the step stands on and writes down which way it went. */
+  private branch(step: ExecutionStep, cond: Expr | undefined): boolean {
+    const yes = !cond || this.truthy(this.eval(cond));
+    step.branch = Number(yes);
+    return yes;
   }
 
   /** Live blocks in allocation order, up to HEAP_SNAPSHOT_CELLS; nothing at all for an empty heap. */
@@ -623,21 +593,19 @@ export class Machine {
       case "default":
         return undefined;
       case "decl":
-        this.step(s.line);
+        this.step(s);
         for (const d of s.decls) this.declareVar(d, this.scope(), false);
         return undefined;
       case "expr":
-        this.step(s.line);
+        this.step(s);
         this.eval(s.expr);
         return undefined;
       case "if":
-        this.step(s.line, "branch");
-        if (this.truthy(this.eval(s.cond))) return this.exec(s.then);
+        if (this.branch(this.step(s, "branch"), s.cond)) return this.exec(s.then);
         return s.otherwise ? this.exec(s.otherwise) : undefined;
       case "while":
         for (;;) {
-          this.step(s.line, "loop");
-          if (!this.truthy(this.eval(s.cond))) return undefined;
+          if (!this.branch(this.step(s, "loop"), s.cond)) return undefined;
           const flow = this.exec(s.body);
           if (flow === "break") return undefined;
           if (flow && flow !== "continue") return flow;
@@ -647,8 +615,8 @@ export class Machine {
           const flow = this.exec(s.body);
           if (flow === "break") return undefined;
           if (flow && flow !== "continue") return flow;
-          this.step(s.condLine, "loop");
-          if (!this.truthy(this.eval(s.cond))) return undefined;
+          const step = this.step({ line: s.condLine, col: s.condCol }, "loop");
+          if (!this.branch(step, s.cond)) return undefined;
         }
       case "for":
         return this.withScope(() => {
@@ -656,8 +624,7 @@ export class Machine {
             for (const d of s.init.decls) this.declareVar(d, this.scope(), false);
           else if (s.init?.kind === "expr") this.eval(s.init.expr);
           for (;;) {
-            this.step(s.line, "loop");
-            if (s.cond && !this.truthy(this.eval(s.cond))) return undefined;
+            if (!this.branch(this.step(s, "loop"), s.cond)) return undefined;
             const flow = this.exec(s.body);
             if (flow === "break") return undefined;
             if (flow && flow !== "continue") return flow;
@@ -665,12 +632,16 @@ export class Machine {
           }
         });
       case "switch": {
-        this.step(s.line, "branch");
+        const step = this.step(s, "branch");
         const value = this.integer(this.eval(s.expr), s.expr);
         let start = s.body.findIndex(
           (c) => c.kind === "case" && this.integer(this.eval(c.value), c.value) === value,
         );
         if (start < 0) start = s.body.findIndex((c) => c.kind === "default");
+        step.branch =
+          start < 0
+            ? -1
+            : s.body.slice(0, start).filter((c) => c.kind === "case" || c.kind === "default").length;
         if (start < 0) return undefined;
         // Execution falls through every later case label until a break, as in C.
         return this.withScope(() => {
@@ -684,10 +655,10 @@ export class Machine {
       }
       case "break":
       case "continue":
-        this.step(s.line);
+        this.step(s);
         return s.kind;
       case "return":
-        this.step(s.line, "return");
+        (this.frames.at(-1) as Frame).returnStep = this.step(s, "return");
         return { ret: s.value ? this.eval(s.value) : VOID };
     }
   }
@@ -1419,7 +1390,8 @@ export class Machine {
       this.store(slot, args[i] ?? VOID, at, true);
       params.set(param.name, slot);
     });
-    this.frames.push({ fn: fn.name, line: fn.line, scopes: [params] });
+    const frame: Frame = { fn: fn.name, line: fn.line, scopes: [params] };
+    this.frames.push(frame);
     const outer = this.entering;
     this.entering = entry;
     let flow: Flow;
@@ -1446,6 +1418,7 @@ export class Machine {
     // Returning copies the value into the function's return type, like initializing a new object.
     const result = makeSlot(returnType, `${fn.name}()`, false);
     this.store(result, value, at, true);
+    if (frame.returnStep) frame.returnStep.returns = snapshotSlot("", result).value;
     return this.rvalue(result, at);
   }
 
@@ -1461,12 +1434,12 @@ export class Machine {
         if (this.options.profile !== "standard-c" || !this.options.nuCompat)
           return this.fail("implicit-declaration", STRICT_REJECT.getch, e);
         // conio getch(): the next key without echo; at end of input 0, so a trailing getch() ends cleanly.
-        const before = this.stdin.pos;
-        const c =
-          this.stdin.pos < this.stdin.text.length
-            ? this.stdin.text.charCodeAt(this.stdin.pos++)
-            : 0;
-        this.recordStdin("getch", before, e);
+        const queue = this.options.live ? this.keys : this.stdin;
+        const before = queue.pos;
+        const ended = before >= queue.text.length;
+        if (ended && this.options.live) throw new InputWait("key");
+        const c = ended ? 0 : queue.text.charCodeAt(queue.pos++);
+        this.recordStdin("getch", before, e, queue);
         return int(c);
       }
       case "exit":
@@ -1559,10 +1532,7 @@ export class Machine {
         return int(this.scanf(e));
       case "getchar": {
         const before = this.stdin.pos;
-        const c =
-          this.stdin.pos < this.stdin.text.length
-            ? this.stdin.text.charCodeAt(this.stdin.pos++)
-            : -1;
+        const c = this.stdinEnded() ? -1 : this.stdin.text.charCodeAt(this.stdin.pos++);
         this.recordStdin("getchar", before, e);
         return int(c);
       }
@@ -1574,6 +1544,7 @@ export class Machine {
           this.fail("pin-mode", "unsupported pin mode (use INPUT, OUTPUT or INPUT_PULLUP)", e);
         const latched = this.siliconMode(pin, mode, e);
         if (latched) this.pins.set(pin, { mode: latched, level: "LOW" });
+        this.analogWritePins.delete(pin);
         this.result.pinCommands.push({
           op: "pinMode",
           pin,
@@ -1696,38 +1667,27 @@ export class Machine {
         const pin = this.pin(pinValue, e);
         const frequency = this.integer(freqValue ?? VOID, e);
         const resolutionBits = this.integer(bitsValue ?? VOID, e);
-        if (SPI_FLASH_PINS.includes(pin) || INPUT_ONLY_PINS.includes(pin)) {
+        return bool(this.attachPwm(pin, frequency, resolutionBits, e));
+      }
+      case "analogWrite": {
+        if (!this.options.nuCompat) return this.fail("analog-write", STRICT_REJECT.analogWrite, e);
+        const [pinValue, dutyValue] = args();
+        const pin = this.pin(pinValue, e);
+        const value = this.integer(dutyValue ?? VOID, e);
+        this.teach("nu-compat-analog-write", NU_COMPAT.analogWrite, e);
+        const duty = Math.min(NU_PWM.maxDuty, Math.max(0, value));
+        if (duty !== value)
           this.warn(
-            "ledc-pin",
-            `GPIO ${pin} has no output driver for PWM (${SPI_FLASH_PINS.includes(pin) ? "it is wired to the SPI flash" : "it is input-only"}); ledcAttach returns false`,
+            "nu-compat-pwm-range",
+            `analogWrite(${pin}, ${value}) is outside 0 to ${NU_PWM.maxDuty}, so the duty is clamped to ${duty}`,
             e,
           );
-          return bool(false);
+        if (!this.analogWritePins.has(pin)) {
+          if (!this.attachPwm(pin, NU_PWM.frequency, NU_PWM.resolutionBits, e)) return VOID;
+          this.analogWritePins.add(pin);
         }
-        // The LEDC timer counts an 80 MHz APB clock, so frequency × 2^bits cannot exceed it.
-        if (
-          resolutionBits < 1 ||
-          resolutionBits > 20 ||
-          frequency <= 0 ||
-          frequency * 2 ** resolutionBits > 80_000_000
-        ) {
-          this.warn(
-            "ledc-config",
-            `ledcAttach(${pin}, ${frequency}, ${resolutionBits}) cannot be configured: use 1 to 20 bits with frequency × 2^bits at most 80 MHz (e.g. 5000 Hz at 12 bits); it returns false`,
-            e,
-          );
-          return bool(false);
-        }
-        this.ledc.set(pin, resolutionBits);
-        this.events.push({
-          device: "ledc",
-          op: "attach",
-          pin,
-          frequency,
-          resolutionBits,
-          ...this.when(),
-        });
-        return bool(true);
+        this.events.push({ device: "ledc", op: "write", pin, duty, ...this.when() });
+        return VOID;
       }
       case "ledcWrite": {
         const [pinValue, dutyValue] = args();
@@ -1762,6 +1722,8 @@ export class Machine {
           );
           return u16(0);
         }
+        const nuA0 = this.options.nuCompat && pin === NU_A0_GPIO;
+        if (nuA0) this.teach("nu-compat-adc10", NU_COMPAT.adc10, e);
         const raw = this.options.hardware.analogLevels?.[pin];
         if (raw === undefined) {
           this.warn(
@@ -1771,7 +1733,8 @@ export class Machine {
           );
           return u16(0);
         }
-        return u16(Number.isFinite(raw) ? Math.min(4095, Math.max(0, Math.round(raw))) : 0);
+        const level = Number.isFinite(raw) ? Math.min(4095, Math.max(0, Math.round(raw))) : 0;
+        return u16(nuA0 ? Math.round((level * 1023) / 4095) : level);
       }
       case "map": {
         // Arduino-ESP32 core 3.x WMath.cpp: integer math in long, and -1 when the input range is empty.
@@ -1889,6 +1852,43 @@ export class Machine {
     const lcd = this.program.lcds.get(object);
     if (lcd) return this.lcdCall(e, object, method, lcd);
     return this.fail("implicit-declaration", `implicit declaration of function '${e.callee}'`, e);
+  }
+
+  /** ledcAttach(): gives the pin an LEDC channel, or warns and returns false. */
+  private attachPwm(pin: number, frequency: number, resolutionBits: number, e: At): boolean {
+    if (SPI_FLASH_PINS.includes(pin) || INPUT_ONLY_PINS.includes(pin)) {
+      this.warn(
+        "ledc-pin",
+        `GPIO ${pin} has no output driver for PWM (${SPI_FLASH_PINS.includes(pin) ? "it is wired to the SPI flash" : "it is input-only"}); ledcAttach returns false`,
+        e,
+      );
+      return false;
+    }
+    // The LEDC timer counts an 80 MHz APB clock, so frequency × 2^bits cannot exceed it.
+    if (
+      resolutionBits < 1 ||
+      resolutionBits > 20 ||
+      frequency <= 0 ||
+      frequency * 2 ** resolutionBits > 80_000_000
+    ) {
+      this.warn(
+        "ledc-config",
+        `ledcAttach(${pin}, ${frequency}, ${resolutionBits}) cannot be configured: use 1 to 20 bits with frequency × 2^bits at most 80 MHz (e.g. 5000 Hz at 12 bits); it returns false`,
+        e,
+      );
+      return false;
+    }
+    this.ledc.set(pin, resolutionBits);
+    this.analogWritePins.delete(pin);
+    this.events.push({
+      device: "ledc",
+      op: "attach",
+      pin,
+      frequency,
+      resolutionBits,
+      ...this.when(),
+    });
+    return true;
   }
 
   /** Virtual time and step of a hardware event, like PinCommand's. */
@@ -2305,13 +2305,25 @@ export class Machine {
 
   // ── scanf ──────────────────────────────────────────────────────────────────
 
-  private recordStdin(call: "scanf" | "getchar" | "getch", before: number, at: At): void {
+  /** Whether stdin has no byte left. A live run waits here for more, until it holds `need` bytes or was closed. */
+  private stdinEnded(need = 1): boolean {
+    const left = this.stdin.text.length - this.stdin.pos;
+    if (left < need && this.options.live && !this.options.live.eof) throw new InputWait("line");
+    return left <= 0;
+  }
+
+  private recordStdin(
+    call: "scanf" | "getchar" | "getch",
+    before: number,
+    at: At,
+    queue = this.stdin,
+  ): void {
     this.result.stdinBufferSnapshots.push({
       step: this.result.steps.length - 1,
       line: at.line,
       call,
-      before: decodeBytes(this.stdin.text.slice(before)),
-      after: decodeBytes(this.stdin.text.slice(this.stdin.pos)),
+      before: decodeBytes(queue.text.slice(before)),
+      after: decodeBytes(queue.text.slice(queue.pos)),
     });
   }
 
@@ -2337,16 +2349,17 @@ export class Machine {
     let argIndex = 0;
     let eof = false;
     let i = 0;
-    const atEnd = () => q.pos >= q.text.length;
     while (i < fmt.length) {
       const c = fmt[i] ?? "";
       if (c === " " || c === "\t" || c === "\n") {
         skipSpace(q);
+        // Whitespace in the format keeps reading until something else arrives, so "%d\n" waits for one more line.
+        this.stdinEnded();
         i++;
         continue;
       }
       if (c !== "%") {
-        if (atEnd()) {
+        if (this.stdinEnded()) {
           eof = true;
           break;
         }
@@ -2365,6 +2378,7 @@ export class Machine {
       const conv = fmt[i++] ?? "";
       if (conv !== "c") skipSpace(q);
       if (conv === "%") {
+        this.stdinEnded();
         if (q.text[q.pos] !== "%") break;
         q.pos++;
         continue;
@@ -2377,7 +2391,7 @@ export class Machine {
         );
         break;
       }
-      if (atEnd()) {
+      if (this.stdinEnded(conv === "c" ? width || 1 : 1)) {
         eof = true;
         break;
       }

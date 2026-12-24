@@ -1,13 +1,14 @@
 ---
 title: "Curriculum Syllabus SSOT (v1.0-ready): 1 Core Standard C + Multi-Track (University C & ESP32 IoT) · 3 Mastery Tiers (Stage 0–8)"
-timestamp: "2026-12-07T21:35:43+07:00"
+timestamp: "2026-12-24T12:41:52+07:00"
 created_at: "2026-12-04T23:50:33+07:00"
-updated_at: "2026-12-07T21:35:43+07:00"
-version: "1.0.0-ready"
-status: "v1.0-ready"
+updated_at: "2026-12-24T12:41:52+07:00"
+version: "2.0.0"
+status: "active"
 owner: "main-director"
 language_id: "c-cpp"
 tracks:
+  - "nu-303203"
   - "university-c"
   - "iot"
 total_study_hours: 36.0
@@ -178,3 +179,43 @@ sources:
 2. **ห้ามใช้คำอธิบายที่ผิดสเปก C/C++:** ระบุให้ชัดว่า Signed Integer Overflow คือ Undefined Behavior, การส่ง `float` เข้า `%d` คือ Undefined Behavior, และ `scanf(" %c", &ch)` ต้องมีช่องว่างนำหน้าเพื่อข้าม whitespace/newline ใน `stdin` buffer
 3. **โค้ดเฉลยทุกด่านต้องรันผ่านจริงทั้ง 2 Tracks:** `solution.c` (Track `university-c` ผ่าน `stdin`/`stdout` assertions) และ `solution.ino` (Track `iot` ผ่าน `code-runner` + `circuit-sim` assertions) ต้องผ่าน `tests.json` 100%
 4. **ความซื่อสัตย์ของหลักฐาน (`E1–E4`):** การรันบน Browser Tracer/Simulator ระบุเป็น `E3` เสมอ ห้ามระบุเป็น `E1` (บอร์ดจริง)
+
+---
+
+## 5. ส่วนขยายหลักสูตร v2 (`PHASE-02.6`): Unified 3-Track Spine, NU 303203 Hybrid Track & 4-Axis Depth Modes
+
+### 5.1 สถาปัตยกรรม 3 เส้นทางที่เชื่อมเป็นเนื้อเดียวกัน
+
+ทุกเส้นทางใช้คลังศัพท์ (`lexicon/`), การ์ดอ้างอิง (`cards/`) และ **First-Run Knowledge Codex (`/codex`)** ชุดเดียวกัน:
+
+| แทร็ก (`trackId`) | `workbenchMode` | กลุ่มผู้เรียนเป้าหมาย | ขอบเขต |
+| :--- | :---: | :--- | :--- |
+| **`nu-303203`** *(เรือธงใหม่)* | `"hybrid"` | นิสิตวิศวกรรมไฟฟ้า ม.น. ที่เรียนวิชา 303203 โดยตรง | Part 1 C (`Stage 0`–`4`, Lab 1–4 + Appendix ASCII) → Part 2 IoT (`Stage 5`–`8`, Lab 5–7 · Dual-Board Compat `NodeMCU V.3 ↔ ESP32`) |
+| **`university-c`** *(คง URL เดิม)* | `"code-and-memory"` | ผู้เรียน Core C Mastery ตั้งแต่ 0 ถึงโครงสร้างข้อมูล | `Stage 0`–`6` ปรับเป็น Atomic Sub-Lessons + `exercises[]` 4–8 ข้อ/บท |
+| **`iot`** *(คง URL เดิม)* | `"code-and-circuit"` | ผู้เรียน ESP32 IoT Engineering ต่อยอด `305432` | `Stage 0`–`6` ปรับเป็น Atomic Sub-Lessons + `exercises[]` 4–8 ข้อ/บท |
+
+### 5.2 แผนที่บทเรียน NU 303203 Hybrid Lab Track (`Stage 0`–`8`)
+
+| Stage | โหมดหลัก | เอกสารต้นทาง (`Manual_303203_LAB_md`) | หัวข้อและการทดลองย่อยบังคับ |
+| :---: | :---: | :--- | :--- |
+| **Stage 0** | `code-and-memory` | `part-1-theory.md` + `appendix-ascii.md` | โครงสร้างภาษา C, ชนิดข้อมูล, ตัวดำเนินการ, ลำดับคำสั่ง, บิตและตาราง ASCII (หน้า 1–12, 111) |
+| **Stage 1** | `code-and-memory` | `lab-01.md` | การทดลองที่ 1: `Lab01-1`..`Lab01-7` (`printf`, `scanf` เดี่ยว/หลายค่า, `#define`, ATM แตกธนบัตร) + แบบฝึกท้ายบท |
+| **Stage 2** | `code-and-memory` | `lab-02.md` | การทดลองที่ 2: `Lab02-1`..`Lab02-5` (กันหารศูนย์, เครื่องคิดเลข, `switch-case`, ตัดเกรด `if-else`/`switch`) + แบบฝึกท้ายบท |
+| **Stage 3** | `code-and-memory` | `lab-03.md` | การทดลองที่ 3: `Lab03-1`..`Lab03-3` (ลูปพิมพ์ ASCII 32–127, `A–Z`, ลูปไม่รู้จบ + `getch()`/`break`) + แบบฝึกท้ายบท |
+| **Stage 4** | `code-and-memory` | `lab-04.md` | การทดลองที่ 4: `Lab04-1`..`Lab04-5` (ฟังก์ชัน `void`, คืนค่า, `maximum`, โมดูล + พอยน์เตอร์ `getData`) + แบบฝึกท้ายบท |
+| **Stage 5** | `code-and-circuit` | `part-2-iot-theory.md` | ทฤษฎีส่วนที่ 2: MCU, IoT, กฎของโอห์ม `I = (3.3 − Vꜰ) ÷ R`, และตารางเทียบขา `NodeMCU V.3 (D0–D8, A0 10-bit) ↔ ESP32 (GPIO, ADC1 12-bit)` |
+| **Stage 6** | `code-and-circuit` | `lab-05.md` | การทดลองที่ 5: `Lab05-1`..`Lab05-3` (รีเลย์ SPDT Active-Low, `PC617`, `1N4007` Flyback, Serial Control) + แบบฝึกท้ายบท |
+| **Stage 7** | `code-and-circuit` | `lab-06.md` | การทดลองที่ 6: `Lab06-1`..`Lab06-3` (DC Motor, PWM, ชุดเฟือง 4:1/80:1, H-Bridge, `L298N`, `I2C LCD` `0x27`) + แบบฝึกท้ายบท |
+| **Stage 8** | `code-and-circuit` | `lab-07.md` | การทดลองที่ 7: `Lab07-1`..`Lab07-2` (LDR, `LM393`, ADC 10-bit vs 12-bit, สมการ Lux + `I2C LCD`) + แบบฝึกท้ายบท |
+
+### 5.3 เมทริกซ์พฤติกรรมจริง 4 แกนของโหมดความลึก (`พื้นฐาน / ลงลึก / มืออาชีพ`)
+
+| แกน | พื้นฐาน (`tier1`) | ลงลึก (`tier2`) | มืออาชีพ (`tier3`) |
+| :--- | :--- | :--- | :--- |
+| **1. เนื้อหา & `<DeepDive>`** | ภาษาจับมือทำ ซ่อน UB ลึก พับ `<DeepDive>` เสริม | เปิด `<DeepDive>` กลไก RAM/Bit/ไฟฟ้า และกับดัก Edge Case อัตโนมัติ | เปิดครบทุก `<DeepDive>` รวม `ISO C11/C23`, UB และ Cross-Language (`Python`/`Java`/`Rust`) |
+| **2. โค้ดตั้งต้น & ชุดทดสอบ** | โครง starter ช่วยครบ + กรณีทดสอบแกนหลัก | เพิ่มกรณีทดสอบ Edge Case & Misconception | โจทย์เปล่า (blank scaffold) + เกณฑ์ตรวจเข้มครบทุกกรณีขอบ |
+| **3. โต๊ะทดลอง & แผนผัง** | Flow อ่านง่าย ซ่อน Heap/ป้ายเทคนิคลึก | แสดง Byte/Bit layout + ป้ายหลักฐาน `E1`–`E3` + คำเตือนฮาร์ดแวร์ละเอียด | เปิดตัวเลือก `Clang WASM` + แสดงข้อมูลวิศวกรรมเต็มรูปแบบ |
+| **4. เจ้ากบ & Defense** | อธิบายด้วยภาพเปรียบเทียบ อนุญาตคำใบ้ครบ 3 ขั้น | ถามเน้น Edge Case และการไล่หน่วยความจำ | บังคับ/ชูสอบ **Professor Defense** (`≥ 8/10`) เกรดเข้มตามมาตรฐานวิชาการ |
+
+### 5.4 มาตรฐานการเขียนและตรวจรับบทเรียน (Contract v2)
+รายละเอียดเช็กลิสต์บังคับ **`Lesson Authoring & QA Contract v2`** สำหรับ Wave 17–20 อยู่ใน [2026-12-24-hotfix-deep-overhaul-ssot.md](../sprints/2026-12-24-hotfix-deep-overhaul-ssot.md) §4

@@ -7,7 +7,7 @@ import { STAGE_STATE_TH, type StageState, stageState } from "@/lib/mastery";
 export interface TrackLink {
   id: string;
   titleTh: string;
-  workbenchMode: "code-and-memory" | "code-and-circuit";
+  workbenchMode: "code-and-memory" | "code-and-circuit" | "hybrid";
   firstLesson: string;
 }
 
@@ -30,7 +30,11 @@ export interface LessonNavProps {
   log: LogbookEntry[];
 }
 
-const MODE_LABEL = { "code-and-memory": "คอนโซลและหน่วยความจำ", "code-and-circuit": "บอร์ด ESP32 จำลอง" };
+const MODE_LABEL = {
+  "code-and-memory": "คอนโซลและหน่วยความจำ",
+  "code-and-circuit": "บอร์ด ESP32 จำลอง",
+  hybrid: "คอนโซลและบอร์ด ESP32 จำลอง",
+};
 // Lesson titles are authored as "Stage N: …"; the row already shows S0, S1 …
 const bare = (title: string) => title.replace(/^Stage \d+:\s*/, "");
 

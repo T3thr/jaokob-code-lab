@@ -1,6 +1,5 @@
 /*
  * Stage 5 · คลังคะแนนที่โตได้ · โค้ดตั้งต้น
- * Track university-c · executionProfile standard-c
  *
  * main และ openScores ให้มาแล้ว
  * งานของเธอคือ 4 ฟังก์ชันด้านล่าง

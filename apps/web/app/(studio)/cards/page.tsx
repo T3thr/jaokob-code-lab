@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import { CardDeck } from "@/components/cards/CardDeck";
 import { TopBar } from "@/components/TopBar";
-import { listLanguages, loadCards } from "@/lib/curriculum";
+import { listLanguages, loadCardLessons, loadCards, loadLanguage, loadTrack } from "@/lib/curriculum";
 
 export const metadata: Metadata = { title: "การ์ดสะสม IC-Datasheet" };
 
 export default function CardsPage() {
-  const cards = listLanguages().flatMap((lang) => loadCards(lang));
+  const languages = listLanguages();
+  const cards = languages.flatMap((lang) => loadCards(lang));
+  const lessons = languages.flatMap((lang) => loadCardLessons(lang));
+  const tracks = languages.flatMap((lang) =>
+    loadLanguage(lang).trackIds.map((id) => ({ id, titleTh: loadTrack(lang, id).track.titleTh })),
+  );
   return (
     <div className="min-h-dvh">
       <TopBar current="/cards" />
@@ -17,7 +22,7 @@ export default function CardsPage() {
             ผ่านชุดตรวจของแต่ละด่านแล้วการ์ดจะเข้ามาในคลัง ทบทวนทีละใบตามรอบ Spaced Repetition ทุกอย่างเก็บไว้ในเบราว์เซอร์นี้เท่านั้น
           </p>
         </header>
-        <CardDeck cards={cards} />
+        <CardDeck cards={cards} lessons={lessons} tracks={tracks} />
       </main>
     </div>
   );

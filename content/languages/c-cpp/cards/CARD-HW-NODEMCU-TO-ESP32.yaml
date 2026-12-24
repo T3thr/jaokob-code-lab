@@ -6,6 +6,7 @@ titleTh: แปลงขา NodeMCU V.3 เป็น ESP32
 stageNumber: 5
 trackIds:
   - iot
+  - nu-303203
 evidenceTier: E3
 visualKind: truth-table
 summaryTh: >-

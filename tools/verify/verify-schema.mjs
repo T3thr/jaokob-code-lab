@@ -28,8 +28,8 @@ const CONTENT_RULES = [
   [/\/cards\/[^/]+\.yaml$/, "card"],
   [/\/circuits\/[^/]+\.json$/, "circuit"],
 ];
-/** Code file extension each runner profile executes (starter and its sibling solution). */
-const CODE_EXT = { "standard-c": ".c", "arduino-esp32": ".ino" };
+/** Code file extension each lesson workbench mode executes (starters and solutions). */
+const CODE_EXT = { "code-and-memory": ".c", "code-and-circuit": ".ino" };
 const BOARD_PART = "board-esp32-devkit-c-v4";
 
 /** { "<name>.schema.json": text } for every exported Zod schema, Draft 2020-12. */
@@ -37,7 +37,8 @@ export function renderSchemas() {
   return Object.fromEntries(
     Object.entries(JSON_SCHEMAS).map(([name, schema]) => [
       `${name}.schema.json`,
-      `${JSON.stringify(schema.toJSONSchema(), null, 2)}\n`,
+      // "input" describes the authored file, where a field with a default may be left out.
+      `${JSON.stringify(schema.toJSONSchema({ io: "input" }), null, 2)}\n`,
     ]),
   );
 }
@@ -94,7 +95,7 @@ function checkLesson(root, ctx, lessonRel, lesson) {
   if (lesson.trackId !== track.id) fail(`trackId "${lesson.trackId}" must be "${track.id}"`);
   if (lesson.moduleId !== moduleId)
     fail(`moduleId "${lesson.moduleId}" must match its folder "${moduleId}"`);
-  if (lesson.workbenchMode !== track.workbenchMode) {
+  if (track.workbenchMode !== "hybrid" && lesson.workbenchMode !== track.workbenchMode) {
     fail(`workbenchMode "${lesson.workbenchMode}" must match track.yaml "${track.workbenchMode}"`);
   }
   lesson.misconceptions.forEach((misconception, i) => {
@@ -132,13 +133,15 @@ function checkLesson(root, ctx, lessonRel, lesson) {
     }
     return rel;
   };
-  const ext = CODE_EXT[track.executionProfile];
-  const starter = fileInLanguage("layers.guidedLab.starterCodePath", lab.starterCodePath);
-  if (starter && posix.extname(starter) !== ext) {
-    fail(
-      `layers.guidedLab.starterCodePath: track profile ${track.executionProfile} runs ${ext} files`,
-    );
-  }
+  // The lesson, not the track, picks the runner: a hybrid track mixes .c and .ino lessons.
+  const ext = CODE_EXT[lesson.workbenchMode];
+  const codeInLanguage = (field, path) => {
+    const rel = fileInLanguage(field, path);
+    if (rel && posix.extname(rel) !== ext) {
+      fail(`${field}: a ${lesson.workbenchMode} lesson runs ${ext} files`);
+    }
+  };
+  codeInLanguage("layers.guidedLab.starterCodePath", lab.starterCodePath);
   fileInLanguage(`sibling solution${ext}`, `solution${ext}`, `missing sibling solution${ext}`);
 
   if (lab.diagramPath !== undefined) {
@@ -161,21 +164,37 @@ function checkLesson(root, ctx, lessonRel, lesson) {
       });
     }
   }
-  if (lesson.workbenchMode === "code-and-circuit") {
-    lab.deterministicChecks.forEach((check, i) => {
-      const at = `layers.guidedLab.deterministicChecks.${i}`;
+  const circuitChecks = (field, checks, requiredPins) =>
+    checks.forEach((check, i) => {
+      const at = `${field}.${i}`;
       try {
         parseBenchScenario(check.id);
       } catch (error) {
         fail(`${at}.id "${check.id}": ${error.message}`);
       }
       for (const pin of Object.keys(check.expectedPinStates)) {
-        if (!lab.requiredPins.includes(Number(pin))) {
+        if (!requiredPins.includes(Number(pin))) {
           fail(`${at}.expectedPinStates: GPIO ${pin} is not in requiredPins`);
         }
       }
     });
+  const circuit = lesson.workbenchMode === "code-and-circuit";
+  if (circuit) {
+    circuitChecks("layers.guidedLab.deterministicChecks", lab.deterministicChecks, lab.requiredPins);
   }
+  // Exercise ids are unique already: LessonManifestSchema rejects duplicates.
+  lesson.exercises?.forEach((exercise, i) => {
+    for (const key of ["starterCodePath", "solutionCodePath"]) {
+      if (exercise[key] !== undefined) codeInLanguage(`exercises.${i}.${key}`, exercise[key]);
+    }
+    if (circuit) {
+      circuitChecks(
+        `exercises.${i}.deterministicChecks`,
+        exercise.deterministicChecks ?? [],
+        exercise.requiredPins ?? lab.requiredPins,
+      );
+    }
+  });
 
   const mdxRel = fileInLanguage("sibling lesson.mdx", "lesson.mdx", "missing sibling lesson.mdx");
   if (mdxRel) {

@@ -9,7 +9,7 @@ stageNumber: 3
 titleTh: "Stage 3: Control Flow, millis() และ SOS State Machine แบบไม่บล็อก"
 titleEn: "Stage 3: Control Flow, millis() & a Non-Blocking SOS State Machine"
 createdAt: "2026-12-10T17:56:38+07:00"
-updatedAt: "2026-12-22T23:38:25+07:00"
+updatedAt: "2026-12-25T02:29:43+07:00"
 workbenchMode: code-and-circuit
 masteryTiers:
   tier1:
@@ -17,14 +17,15 @@ masteryTiers:
       อธิบายได้ว่า delay(2000) ทำให้โค้ดใน loop() หยุดอ่านปุ่มทั้ง 2 วินาที ใช้ if, for และ while คุมลำดับงานได้ และเขียนเงื่อนไข
       เวลาแบบไม่บล็อก (long)(millis() - เวลานัด) >= 0 ได้
     passCriteriaTh: >-
-      ทายผลก่อนรันได้ว่าการกดปุ่ม 0.3 วินาทีระหว่าง delay(2000) หายไปทั้งครั้ง และเรียงโครงเช็กเวลา 6 บรรทัดได้ครบ
+      ทายผลก่อนรันได้ว่าการกดปุ่ม 0.3 วินาทีระหว่าง delay(2000) หายไปทั้งครั้ง เรียงโครงเช็กเวลา 6 บรรทัดได้ครบ
+      และทำแบบฝึกของทุกตอนผ่านในระดับพื้นฐาน
   tier2:
     objectiveTh: >-
       แปลงสเก็ตช์แบบ delay() เป็น State Machine ที่เล่น SOS_PATTERN[] บน LED1 (GPIO 23) ด้วย millis() พร้อมอ่านปุ่ม BTN1
       (GPIO 4) ทุกรอบเพื่อคุม LED สถานะบน GPIO 2 และทำงานถูกต้องข้ามจุดวนรอบของ millis()
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 3 เคส (E3) รวมเคสวนรอบ 2³² โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว แล้วปลดล็อก CARD-FLOW-MILLIS-GUARD
-      และ CARD-FSM-SOS
+      ผ่านชุดตรวจครบ 3 กรณีรวมฉากที่นาฬิกาวนรอบ 2³² โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว และแยกกดสั้นกับกดค้างได้
+      แล้วปลดล็อกการ์ดอ้างอิง 2 ใบ
   tier3:
     objectiveTh: >-
       พิสูจน์ด้วยเลขคณิตโมดูโล 2³² ว่าทำไม (long)(now - nextAt) >= 0 ปลอดภัยแต่ now >= nextAt ไม่ปลอดภัย อธิบายการเลื่อนนัด
@@ -80,6 +81,21 @@ misconceptions:
     socraticCounterQuestionTh: >-
       ตอน CPU ยืนนิ่งนับเวลาอยู่ใน `delay(2000)` มีใครเดินไปอ่านบรรทัด `digitalRead(4)` ไหม? แล้วถ้าเราแค่ชำเลืองดูนาฬิกา
       `millis()` แทนจะเป็นยังไง?
+  - id: MC-S3-05
+    wrongBeliefTh: >-
+      เทียบเวลาด้วย `now >= nextAt` ก็พอ เห็นทำงานถูกมาตลอด
+    detectionSignal: >-
+      เงื่อนไขเวลาเทียบตรง ๆ โดยไม่ลบกันก่อน ฉากที่ `millis()` วนรอบจึงทำงานรัว
+    socraticCounterQuestionTh: >-
+      ถ้าตอนนี้ `millis()` เป็น 4,294,967,200 แล้วนัดไว้อีก 200 ms ค่า `nextAt` จะเป็นเลขอะไร? แล้ว `now >= nextAt`
+      ตอบว่าอย่างไร?
+  - id: MC-S3-06
+    wrongBeliefTh: >-
+      เก็บเวลาจาก `millis()` ไว้ใน `int` ก็ได้ เป็นจำนวนเต็มเหมือนกัน
+    detectionSignal: >-
+      ประกาศ `int nextAt` หรือ `int now = millis();`
+    socraticCounterQuestionTh: >-
+      `int` เก็บได้ถึง 2,147,483,647 ถ้าเปิดบอร์ดทิ้งไว้หนึ่งเดือน `millis()` จะไปถึงเลขเท่าไร ยังลงกล่องนั้นได้ไหม?
 crossLanguageLinks:
   - languageId: python
     idiom: "time.sleep vs asyncio; MicroPython time.ticks_diff()"
@@ -131,8 +147,7 @@ layers:
       tier2PinpointTh: >-
         ดูบรรทัด delay() ทั้งสองบรรทัดก่อน ระหว่างที่ CPU ยืนอยู่บนบรรทัดนั้น มีบรรทัดไหนได้อ่านปุ่มบ้าง? แทนที่จะยืนรอ
         ให้จดเวลานัดของก้าวถัดไปไว้ในตัวแปรชนิดเดียวกับที่ millis() คืน แล้วทุกรอบของ loop() ถามแค่ว่าถึงนัดหรือยัง
-        หัวข้อ "โครงของโค้ดที่ไม่ยืนรอ" บอกว่าการถามแบบไหนรอดจุดวนรอบ และแถบ "เลื่อนนัดจากนัดเดิม"
-        บอกว่านัดถัดไปควรนับต่อจากอะไร
+        หัวข้อ "โครงของโค้ดที่ไม่ยืนรอ" บอกวิธีถาม และหัวข้อ "นัดครั้งถัดไปนับจากไหน" บอกว่านัดถัดไปควรนับต่อจากอะไร
       tier3MinimalSnippetTh: |-
         if ((long)(millis() - nextAt) >= 0) {   // ถึงนัดหรือยัง
           nextAt += SOS_PATTERN[stepIndex];     // นัดถัดไปนับจากนัดเดิม
@@ -218,7 +233,7 @@ layers:
         ทำไมต้องเลื่อนนัดด้วย nextAt += SOS_PATTERN[stepIndex] แทน nextAt = now + SOS_PATTERN[stepIndex]? ถ้าแต่ละรอบ loop()
         ช้าไปไม่กี่มิลลิวินาที สองแบบนี้ให้ผลสะสมหลังผ่านไปหลายชั่วโมงต่างกันอย่างไร
       edgeCaseProbeTh: >-
-        อธิบายด้วยตัวเลขจริงจากเคส millis-rollover ว่าทำไม (long)(now - nextAt) >= 0 ยังถูกต้องตอน millis() วนรอบที่ 2³²
+        อธิบายด้วยตัวเลขจริงจากฉากที่เริ่มก่อนวนรอบ 300 ms ว่าทำไม (long)(now - nextAt) >= 0 ยังถูกต้องตอน millis() วนรอบที่ 2³²
         แต่ now >= nextAt ยิงรัวทุกรอบ แล้วบอกขีดจำกัดของสูตรนี้ (นัดห่างจากปัจจุบันได้มากสุดเท่าไร) และเหตุที่ GPIO 2
         ได้คำเตือน Strapping Pin
       memoryTraceProbeTh: >-
@@ -229,3 +244,146 @@ layers:
       edgeCaseAwarenessMax: 4
       terminologyClarityMax: 2
       passingScore: 8
+exercises:
+  - id: two-blinkers
+    titleTh: ไฟสองดวง คนละจังหวะ
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      LED1 สลับทุก 200 ms LED2 สลับทุก 300 ms ลองเปลี่ยนตัวเลขแล้วดูว่าอีกดวงไม่สะดุด
+    starterCodePath: exercises/two-blinkers.ino
+    solutionCodePath: exercises/two-blinkers.ino
+    requiredPins: [23, 26]
+    deterministicChecks:
+      - id: six-hundred-ms-tick-10-loops-61
+        descriptionTh: สองจังหวะเดินพร้อมกันจนมาเจอกันที่ 600 ms
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["t=0 LED1 ON", "t=0 LED2 ON", "t=200 LED1 OFF", "t=300 LED2 OFF", "t=400 LED1 ON", "t=600 LED1 OFF", "t=600 LED2 ON"]
+        expectedPinStates: { "23": LOW, "26": HIGH }
+  - id: lamp-test
+    titleTh: ไล่ทดสอบไฟสี่ดวง
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ลูปเดินเลยแถวไปหนึ่งช่อง อ่านข้อความจากตัวแปลภาษาแล้วแก้เงื่อนไขให้หยุดทัน
+    starterCodePath: exercises/lamp-test.starter.ino
+    solutionCodePath: exercises/lamp-test.solved.ino
+    requiredPins: [26, 27, 25, 33]
+    deterministicChecks:
+      - id: all-four-loops-1
+        descriptionTh: ติดครบสี่ดวงและไม่มีข้อความจากตัวแปลภาษา
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["test GPIO 26", "test GPIO 27", "test GPIO 25", "test GPIO 33"]
+        expectedPinStates: { "26": HIGH, "27": HIGH, "25": HIGH, "33": HIGH }
+  - id: deaf-button
+    titleTh: ไฟกะพริบที่ไม่ยอมฟังปุ่ม
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      กดปุ่มแค่ 100 ms แล้ว Serial เงียบ เปลี่ยน delay เป็นเวลานัดให้ไฟกะพริบต่อได้โดยไม่พลาดปุ่ม
+    starterCodePath: exercises/deaf-button.starter.ino
+    solutionCodePath: exercises/deaf-button.solved.ino
+    requiredPins: [23, 4]
+    deterministicChecks:
+      - id: short-press-seen-tick-10-loops-60-btn1-tap-100-200
+        descriptionTh: กดช่วง 100 ถึง 200 ms ต้องเห็น และไฟดับที่ 500 ms ตามจังหวะ
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["press seen"]
+        expectedPinStates: { "23": LOW, "4": INPUT_PULLUP }
+      - id: blink-without-press-tick-10-loops-40
+        descriptionTh: ไม่มีใครกด Serial ต้องเงียบ และไฟยังติดอยู่
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: []
+        expectedPinStates: { "23": HIGH, "4": INPUT_PULLUP }
+  - id: late-train
+    titleTh: รถไฟที่ช้าสะสม
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ตารางบอกว่าออกทุก 100 ms แต่ขบวนหลัง ๆ ช้าลงเรื่อย ๆ แก้วิธีนัดขบวนถัดไป
+    starterCodePath: exercises/late-train.starter.ino
+    solutionCodePath: exercises/late-train.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: plan-stays-tick-30-loops-15
+        descriptionTh: คอลัมน์ plan ต้องเป็น 0, 100, 200, 300, 400
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["plan=0 real=0", "plan=100 real=120", "plan=200 real=210", "plan=300 real=300", "plan=400 real=420"]
+        expectedPinStates: {}
+  - id: early-alarm
+    titleTh: นาฬิกาปลุกที่ดังก่อนเวลา
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      นัดไว้อีก 200 ms แต่ดังทันทีเพราะ millis() กำลังจะวนกลับศูนย์ แก้เงื่อนไขเวลา
+    starterCodePath: exercises/early-alarm.starter.ino
+    solutionCodePath: exercises/early-alarm.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: across-zero-wrap-150-tick-10-loops-45
+        descriptionTh: ต้องดังหลังผ่านไป 200 และ 400 ms
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["ring after 200", "ring after 400"]
+        expectedPinStates: {}
+      - id: normal-day-tick-10-loops-45
+        descriptionTh: วันปกติที่ไม่วนรอบก็ต้องได้ผลเดิม
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        expectedSerialLines: ["ring after 200", "ring after 400"]
+        expectedPinStates: {}
+  - id: traffic-light
+    titleTh: ไฟจราจรสามสถานะ
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      เขียว เหลือง แดง แล้ววนกลับเขียว เติมบรรทัดที่ย้ายสถานะ
+    starterCodePath: exercises/traffic-light.starter.ino
+    solutionCodePath: exercises/traffic-light.solved.ino
+    requiredPins: [25, 27, 26]
+    deterministicChecks:
+      - id: one-cycle-tick-50-loops-15
+        descriptionTh: เปลี่ยนที่ 300, 400 แล้ววนกลับที่ 700 ms
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["t=0 state=0", "t=300 state=1", "t=400 state=2", "t=700 state=0"]
+        expectedPinStates: { "25": HIGH, "27": LOW, "26": LOW }
+      - id: red-holds-tick-50-loops-10
+        descriptionTh: ที่ 450 ms ต้องแดงดวงเดียว
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        expectedSerialLines: ["t=0 state=0", "t=300 state=1", "t=400 state=2"]
+        expectedPinStates: { "25": LOW, "27": LOW, "26": HIGH }
+  - id: count-presses
+    titleTh: นับครั้งที่กด ไม่ใช่นับรอบ
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      กดครั้งเดียวแต่นับได้ถึง 10 แก้ให้นับเฉพาะจังหวะที่เพิ่งเปลี่ยนจากปล่อยเป็นกด
+    starterCodePath: exercises/count-presses.starter.ino
+    solutionCodePath: exercises/count-presses.solved.ino
+    requiredPins: [4]
+    deterministicChecks:
+      - id: one-press-tick-10-loops-40-btn1-tap-100-200
+        descriptionTh: กดหนึ่งครั้งต้องได้ count=1 บรรทัดเดียว
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["count=1"]
+        expectedPinStates: { "4": INPUT_PULLUP }
+  - id: long-press
+    titleTh: กดสั้นกับกดค้าง
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      แยกการกดสั้นกับกดค้างครบ 1 วินาที โดยรายงาน LONG ทันทีที่ครบเวลา
+    starterCodePath: exercises/long-press.starter.ino
+    solutionCodePath: exercises/long-press.solved.ino
+    requiredPins: [4]
+    deterministicChecks:
+      - id: short-tick-10-loops-200-btn1-tap-100-300
+        descriptionTh: ปล่อยที่ 300 ms ต้องได้ SHORT
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["SHORT t=300"]
+        expectedPinStates: { "4": INPUT_PULLUP }
+      - id: long-tick-10-loops-200-btn1-tap-100-1500
+        descriptionTh: ค้างถึง 1500 ms ต้องได้ LONG ที่ 1100 ms และไม่มี SHORT ตามมา
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["LONG t=1100"]
+        expectedPinStates: { "4": INPUT_PULLUP }

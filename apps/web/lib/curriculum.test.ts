@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -33,15 +33,16 @@ const status = (run: () => unknown) => {
 };
 
 describe("dynamic discovery of content/languages", () => {
-  it("finds c-cpp with its 14 dual-track lessons and skips _template, dotfiles and symlinks", () => {
+  it("finds c-cpp with its 23 lessons on 3 tracks and skips _template, dotfiles and symlinks", () => {
     mkdirSync(join(root, ".hidden"));
     mkdirSync(join(root, "Not_A_Slug"));
     symlinkSync(join(root, "c-cpp"), join(root, "linked-lang"));
     expect(listLanguages(root)).toEqual(["c-cpp"]);
-    expect(lessonParams(root)).toHaveLength(14);
+    expect(lessonParams(root)).toHaveLength(23);
     expect(lessonParams(root).map((p) => p.track)).toEqual([
       ...Array(7).fill("university-c"),
       ...Array(7).fill("iot"),
+      ...Array(9).fill("nu-303203"),
     ]);
     expect(historyParams(root)).toEqual([{ lang: "c-cpp", story: "00-silicon-to-c" }]);
   });
@@ -106,5 +107,26 @@ describe("slug validation (400) and containment (404)", () => {
     expect(historyPath("c-cpp", "00-silicon-to-c", root)).toBe("c-cpp/history/00-silicon-to-c.mdx");
     expect(status(() => historyPath("c-cpp", "99-missing", root))).toBe(404);
     expect(status(() => historyPath("c-cpp", "../lexicon/core-cpp", root))).toBe(400);
+  });
+
+  it("reads an exercise's starter file into starterCode, and never through a symlink out of the folder", () => {
+    const dir = join(root, "c-cpp/tracks/university-c/modules/stage-02-operators-branching");
+    mkdirSync(join(dir, "exercises"), { recursive: true });
+    writeFileSync(join(dir, "exercises/first.c"), "// from the file\n");
+    // The lesson's own exercises, its last key, give way to these two.
+    const manifest = join(dir, "lesson.yaml");
+    writeFileSync(
+      manifest,
+      `${readFileSync(manifest, "utf8").split(/^exercises:$/m)[0]}
+exercises:
+  - { id: from-file, titleTh: จากไฟล์, kind: drill, starterCodePath: exercises/first.c }
+  - { id: inline, titleTh: ในบรรทัด, kind: example, starterCode: "// inline" }
+`,
+    );
+    const load = () => loadLesson("c-cpp", "university-c", "stage-02-operators-branching", root);
+    expect(load().lesson.exercises?.map((exercise) => exercise.starterCode)).toEqual(["// from the file\n", "// inline"]);
+    rmSync(join(dir, "exercises/first.c"));
+    symlinkSync(join(outside, "secret.c"), join(dir, "exercises/first.c"));
+    expect(status(load)).toBe(404);
   });
 });

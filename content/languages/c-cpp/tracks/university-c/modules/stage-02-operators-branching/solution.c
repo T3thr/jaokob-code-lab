@@ -1,6 +1,5 @@
 /*
  * Stage 2 · ตู้ ATM ธุรกรรมเดียว: สิทธิ์แบบบิตแฟล็ก + switch-case · เฉลย
- * Track university-c · executionProfile standard-c
  *
  * อินพุตจาก stdin:
  *   บรรทัด 1: flags สิทธิ์ผู้ใช้ 4 บิต (0-15)

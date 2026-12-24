@@ -349,3 +349,192 @@ describe("Dexie learner store: version 2 (FR-P25-GAM-001)", () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 });
+
+const V1 = { drafts: "&key", lessons: "&key", cards: "&id, dueAt" };
+const V2 = { ...V1, logbook: "&id, at" };
+const V3 = { ...V2, tabDrafts: "&key", sandbox: "&id", codex: "&id, category, unlockedAt" };
+const printf = { id: "fn-printf", category: "stdlib", firstLessonKey: KEY, firstSnippet: 'printf("hi");' };
+const forLoop = { id: "kw-for", category: "keyword", firstLessonKey: KEY, firstSnippet: "for (;;) {}" };
+const scratch = { mode: "arduino-esp32", compatMode: "nu-303203", code: "void loop() {}", stdin: "" } as const;
+
+describe("Dexie learner store: version 3 (FR-P26-SCH-001)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    [1, V1],
+    [2, V2],
+  ])("upgrades a v%i database in place, then uses the new stores", async (version, stores) => {
+    const { indexedDB, open } = browser();
+    const old = new Dexie("test", { indexedDB, IDBKeyRange });
+    old.version(version).stores(stores);
+    const draft = { key: KEY, code: "int main(void) { return 0; }", stdin: "5\n", updatedAt: 1 };
+    const lesson = { key: KEY, targetTier: 2, checksPassedAt: 1000, milestones: ["warmup-done"] };
+    const card = { id: "CARD-A", unlockedAt: 0, box: 3, dueAt: 5 };
+    const log = { ...passed, id: `checks-passed:${KEY}`, at: 7 };
+    await old.table("drafts").put(draft);
+    await old.table("lessons").put(lesson);
+    await old.table("cards").put(card);
+    if (version === 2) await old.table("logbook").put(log);
+    old.close();
+
+    const store = open();
+    expect(await store.codex()).toEqual([]);
+    await store.saveTabDraft(`${KEY}#hello`, "tab", "1\n");
+    await store.saveSandbox("main", scratch);
+    expect(await store.recordCodexUnlocks([printf], 9)).toEqual(["fn-printf"]);
+    expect(store.status()).toBe("indexeddb");
+    store.close();
+
+    const reloaded = open();
+    expect(await reloaded.loadDraft(KEY)).toEqual(draft);
+    expect(await reloaded.lessons()).toEqual([lesson]);
+    expect(await reloaded.cards()).toEqual([card]);
+    expect(await reloaded.logbook()).toEqual(version === 2 ? [log] : []);
+    expect(await reloaded.loadTabDraft(`${KEY}#hello`)).toMatchObject({ code: "tab", stdin: "1\n" });
+    expect(await reloaded.loadSandbox("main")).toMatchObject({ id: "main", ...scratch });
+    expect(await reloaded.codex()).toEqual([{ ...printf, unlockedAt: 9, useCount: 1 }]);
+    expect(reloaded.status()).toBe("indexeddb");
+  });
+
+  it("keeps lesson, tab and sandbox code apart under the same key", async () => {
+    const store = browser().open();
+    await store.saveDraft("k", "lesson", "");
+    await store.saveTabDraft("k", "tab", "");
+    await store.saveSandbox("k", { mode: "standard-c", code: "sandbox", stdin: "" });
+    expect((await store.loadDraft("k"))?.code).toBe("lesson");
+    expect((await store.loadTabDraft("k"))?.code).toBe("tab");
+    expect((await store.loadSandbox("k"))?.code).toBe("sandbox");
+    expect(await store.loadTabDraft("other")).toBeUndefined();
+  });
+
+  it("ignores corrupt rows, and the next write replaces them", async () => {
+    const { indexedDB, open } = browser();
+    const raw = new Dexie("test", { indexedDB, IDBKeyRange });
+    raw.version(3).stores(V3);
+    await raw.table("tabDrafts").put({ key: "t", code: 42 });
+    await raw.table("sandbox").put({ id: "main", mode: "hybrid", code: "", stdin: "", updatedAt: 1 });
+    await raw.table("codex").bulkPut([
+      { ...printf, unlockedAt: 1e20, useCount: 1 },
+      { ...forLoop, unlockedAt: 5, useCount: 0 },
+      { id: "kw-if", category: "keyword", firstLessonKey: KEY, firstSnippet: "if", unlockedAt: 5, useCount: 4 },
+    ]);
+    raw.close();
+
+    const store = open();
+    expect(await store.loadTabDraft("t")).toBeUndefined();
+    expect(await store.loadSandbox("main")).toBeUndefined();
+    expect((await store.codex()).map(({ id }) => id)).toEqual(["kw-if"]);
+    expect(await store.recordCodexUnlocks([printf], 10)).toEqual(["fn-printf"]);
+    await store.saveSandbox("main", scratch);
+    expect((await store.codex()).find(({ id }) => id === "fn-printf")).toEqual({ ...printf, unlockedAt: 10, useCount: 1 });
+    expect((await store.loadSandbox("main"))?.mode).toBe("arduino-esp32");
+    expect(store.status()).toBe("indexeddb");
+  });
+
+  it("recovers tab and sandbox code a reload cut off, then finishes the writes", async () => {
+    const staged = tabStorage();
+    const { open } = browser();
+    const page = open();
+    await page.saveTabDraft("k", "t1", "");
+    await page.saveSandbox("main", { ...scratch, code: "s1" });
+    expect(staged.size).toBe(0);
+    page.close();
+    await page.saveTabDraft("k", "t2", "7\n");
+    await page.saveSandbox("main", { ...scratch, code: "s2" });
+    expect(staged.size).toBe(2);
+
+    const reloaded = open();
+    expect(await reloaded.loadTabDraft("k")).toMatchObject({ code: "t2", stdin: "7\n" });
+    expect(await reloaded.loadSandbox("main")).toMatchObject({ ...scratch, code: "s2" });
+    expect(staged.size).toBe(0);
+    reloaded.close();
+    const later = open();
+    expect((await later.loadTabDraft("k"))?.code).toBe("t2");
+    expect((await later.loadSandbox("main"))?.code).toBe("s2");
+  });
+
+  it("drops a staged sandbox that is stale or unreadable", async () => {
+    const staged = tabStorage();
+    const store = browser().open();
+    await store.saveSandbox("main", scratch);
+    for (const row of [{ id: "main", ...scratch, code: "old", updatedAt: 0 }, { id: "main", code: 1 }]) {
+      staged.set("jaokob-code-lab:staged:sandbox:main", JSON.stringify(row));
+      expect((await store.loadSandbox("main"))?.code).toBe(scratch.code);
+      expect(staged.size).toBe(0);
+    }
+  });
+
+  it("counts every overlapping run once, and the first one keeps the unlock", async () => {
+    const { open } = browser();
+    const store = open();
+    const later = { ...printf, firstLessonKey: "c-cpp/iot/stage-00", firstSnippet: 'printf("later");' };
+    const fresh = await Promise.all([
+      store.recordCodexUnlocks([printf, printf], 1),
+      store.recordCodexUnlocks([later, forLoop], 2),
+      store.recordCodexUnlocks([later], 3),
+    ]);
+    expect(fresh).toEqual([["fn-printf"], ["kw-for"], []]);
+    store.close();
+    const reloaded = open();
+    expect(await reloaded.recordCodexUnlocks([later], 4)).toEqual([]);
+    expect(await reloaded.codex()).toEqual([
+      { ...printf, unlockedAt: 1, useCount: 4 },
+      { ...forLoop, unlockedAt: 2, useCount: 1 },
+    ]);
+  });
+
+  it("tells codex listeners about written rows only", async () => {
+    const store = browser().open();
+    const listener = vi.fn();
+    const off = store.onCodexChange(listener);
+    expect(await store.recordCodexUnlocks([])).toEqual([]);
+    expect(listener).not.toHaveBeenCalled();
+    await store.recordCodexUnlocks([printf], 1);
+    await store.recordCodexUnlocks([printf], 2);
+    expect(listener).toHaveBeenCalledTimes(2);
+    off();
+    await store.recordCodexUnlocks([forLoop], 3);
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("does all of it in memory when IndexedDB never opens", async () => {
+    const onError = vi.fn();
+    const store = openLearnerStore({ name: "broken", indexedDB: refusing, IDBKeyRange, onError });
+    const listener = vi.fn();
+    store.onCodexChange(listener);
+    await store.saveTabDraft("k", "tab", "");
+    await store.saveSandbox("main", scratch);
+    expect(
+      await Promise.all([store.recordCodexUnlocks([printf], 1), store.recordCodexUnlocks([printf, forLoop], 2)]),
+    ).toEqual([["fn-printf"], ["kw-for"]]);
+    expect(store.status()).toBe("memory");
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect((await store.loadTabDraft("k"))?.code).toBe("tab");
+    expect((await store.loadSandbox("main"))?.code).toBe(scratch.code);
+    expect((await store.codex()).map(({ id, unlockedAt, useCount }) => [id, unlockedAt, useCount])).toEqual([
+      ["fn-printf", 1, 2],
+      ["kw-for", 2, 1],
+    ]);
+  });
+
+  it("still knows what it read from IndexedDB when a later call fails", async () => {
+    const { open } = browser();
+    const earlier = open();
+    await earlier.saveTabDraft("k", "tab", "");
+    await earlier.saveSandbox("main", scratch);
+    await earlier.recordCodexUnlocks([printf], 1);
+    earlier.close();
+
+    const store = open(vi.fn());
+    await store.loadTabDraft("k");
+    await store.loadSandbox("main");
+    await store.codex();
+    store.close();
+    expect(await store.recordCodexUnlocks([printf], 2)).toEqual([]);
+    expect(store.status()).toBe("memory");
+    expect(await store.codex()).toEqual([{ ...printf, unlockedAt: 1, useCount: 2 }]);
+    expect((await store.loadTabDraft("k"))?.code).toBe("tab");
+    expect((await store.loadSandbox("main"))?.code).toBe(scratch.code);
+  });
+});

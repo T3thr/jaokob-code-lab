@@ -1,0 +1,390 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · สมุดปฏิบัติการ 303203 การทดลองที่ 5 หน้า 45–54
+schemaVersion: "1.0.0"
+id: nu-303203-stage-06-lab05-relay-serial
+languageId: c-cpp
+trackId: nu-303203
+moduleId: stage-06-lab05-relay-serial
+stageNumber: 6
+titleTh: "Stage 6: การทดลองที่ 5 รีเลย์ ไดโอดกันไฟย้อน และคำสั่งจากแป้นพิมพ์"
+titleEn: "Stage 6: Lab 5, Active-Low Relays, Flyback Diodes & Serial Control"
+createdAt: "2026-12-24T20:58:32+07:00"
+updatedAt: "2026-12-24T20:58:32+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      สั่งรีเลย์ Active-Low ให้ดูดและปล่อยถูกข้าง ปล่อยรีเลย์ตั้งแต่เปิดเครื่อง และรับแป้นพิมพ์ผ่าน Serial.available()
+      กับ Serial.read() ได้
+    passCriteriaTh: >-
+      ผ่านชุดตรวจหลอดไฟสองสวิตช์ครบ 5 กรณี และทำการทดลองที่ 5-1 ถึง 5-3 ผ่านในระดับพื้นฐาน
+  tier2:
+    objectiveTh: >-
+      คำนวณแรงดันย้อนกลับของคอยล์ได้ บอกเส้นทางกระแสจาก VCC ถึงขา IN1 ได้ และเขียนตัวจับเวลาที่ไม่หยุดรอ
+    passCriteriaTh: >-
+      ผ่านกรณีขอบทุกข้อ รวมถึงกลอนประตูที่กดซ้ำระหว่างนับเวลา
+  tier3:
+    objectiveTh: >-
+      ตรวจโมดูลรีเลย์ก่อนใช้กับ ESP32 ได้ อธิบายการแยก JD-VCC กับ VCC ขีดจำกัดของหน้าสัมผัส
+      และเหตุผลที่ไม่ต่อไฟบ้านบนโต๊ะแล็บ
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2)
+primmWarmup:
+  predict:
+    code: |-
+      const int RELAY_PIN = 16;
+
+      void setup() {
+        Serial.begin(115200);
+        pinMode(RELAY_PIN, OUTPUT);
+        Serial.println(digitalRead(RELAY_PIN) == LOW ? "pull" : "release");
+        digitalWrite(RELAY_PIN, HIGH);
+        Serial.println(digitalRead(RELAY_PIN) == LOW ? "pull" : "release");
+        Serial.println(Serial.available());
+        Serial.println(Serial.read());
+        Serial.println('1' + 0);
+      }
+
+      void loop() {}
+    questionTh: >-
+      รีเลย์เป็นแบบ Active-Low และยังไม่มีใครกดแป้นอะไร ทายครบห้าบรรทัด รีเลย์ดูดหรือปล่อยหลัง pinMode
+      ถ้าไม่มีข้อมูลรออยู่ Serial.read() จะคืนอะไร และตัวอักษร '1' บวก 0 ได้เท่าไร
+    expectedAnswer: |-
+      pull
+      release
+      0
+      -1
+      49
+    explanationTh: >-
+      หลัง pinMode ขาเริ่มที่ LOW รีเลย์ Active-Low จึงดูดทันทีจนกว่าเราจะสั่ง HIGH ส่วน Serial.available() ได้ 0 เพราะไม่มีไบต์รออยู่
+      Serial.read() จึงคืน -1 ที่แปลว่าไม่มีอะไรให้อ่าน และ '1' คือรหัส ASCII 49 บวก 0 แล้วกลายเป็น int จึงพิมพ์เป็นตัวเลข
+  parsons:
+    promptTh: >-
+      เรียง 6 บรรทัดใน loop() ให้แป้น 1 สลับไฟผ่านรีเลย์ Active-Low ตัวแปร lampOn ประกาศไว้แล้ว
+    solutionLines:
+      - "if (Serial.available() > 0) {"
+      - "  int key = Serial.read();"
+      - "  if (key == '1') {"
+      - "    lampOn = !lampOn;"
+      - "    digitalWrite(16, lampOn ? LOW : HIGH);"
+      - "  } }"
+misconceptions:
+  - id: MC-S6-11
+    wrongBeliefTh: >-
+      `digitalWrite(pin, HIGH)` แปลว่าเปิดเสมอ รีเลย์จึงต้องดูดตอน HIGH
+    detectionSignal: >-
+      รีเลย์ดูดตอนโค้ดสั่งปิด และปล่อยตอนโค้ดสั่งเปิด
+    socraticCounterQuestionTh: >-
+      LED ในออปโตคัปเปลอร์ต่ออยู่ระหว่าง `VCC` กับขา `IN1` ขา `IN1` ต้องอยู่ที่ระดับไหน กระแสถึงจะมีทางไหล
+  - id: MC-S6-12
+    wrongBeliefTh: >-
+      กดแป้น 1 แล้ว `Serial.read()` คืนจำนวน 1
+    detectionSignal: >-
+      เขียน `if (key == 1)` แล้วรีเลย์ไม่ขยับ ทั้งที่ Serial พิมพ์ 49
+    socraticCounterQuestionTh: >-
+      เปิดตาราง ASCII ของ Stage 0 ดูสิ ตัวอักษร `'1'` มีรหัสเท่าไร แล้วสิ่งที่วิ่งมาตามสายคือจำนวนหรือตัวอักษร
+  - id: MC-S6-13
+    wrongBeliefTh: >-
+      ต่อคอยล์รีเลย์เข้าขา GPIO ตรง ๆ ได้ เพราะเป็นอุปกรณ์ตัวเล็กเหมือน LED
+    detectionSignal: >-
+      วงจรไม่มีทรานซิสเตอร์หรือไดโอดคร่อมคอยล์ → `circuit-alert` `relay-missing-flyback`
+    socraticCounterQuestionTh: >-
+      หยุดก่อน! คอยล์กินราว 70 mA เกินที่ขาจ่ายไหว และตอนตัดไฟยังสร้างแรงดันย้อนได้หลายร้อยโวลต์
+      ใช้โมดูลรีเลย์ หรือขับผ่านทรานซิสเตอร์แล้วคร่อมคอยล์ด้วย `1N4007`
+    hardwareSafetyOverride: true
+  - id: MC-S6-14
+    wrongBeliefTh: >-
+      โค้ดผ่านแล้ว ต่อหลอดไฟบ้าน 220 V ตามรูปที่ 5.5 ได้เลย
+    detectionSignal: >-
+      ผู้เรียนถามวิธีต่อปลั๊กหรือสายไฟบ้านเข้าขั้ว `COM` กับ `NO`
+    socraticCounterQuestionTh: >-
+      หยุดก่อน! ไฟ 220 VAC ทำให้เสียชีวิตได้ ห้ามต่อเองบนโต๊ะแล็บ ใช้ LED หรือหลอด 12 V แทน
+      โค้ดเหมือนกันทุกบรรทัด ส่วนไฟบ้านเป็นงานของช่างไฟฟ้าที่ผ่านการรับรอง
+    hardwareSafetyOverride: true
+crossLanguageLinks:
+  - languageId: python
+    idiom: "pyserial: port.write(b'1') and port.read()"
+    contrastTh: >-
+      ฝั่งคอมพิวเตอร์เขียน Python ส่งแป้นแทนคนได้ pyserial แยก bytes ออกจาก str ชัดเจน ส่ง 1 ที่เป็นจำนวนไม่ได้
+      ต้องส่ง b'1' ถ้าไม่มีข้อมูลเข้ามาจนหมดเวลา read() คืน bytes ว่าง ไม่ใช่ -1
+  - languageId: java
+    idiom: "InputStream.read() returns -1 at the end"
+    contrastTh: >-
+      InputStream.read() ของ Java คืน int ที่เป็น 0 ถึง 255 หรือ -1 เหมือน Serial.read() ด้วยเหตุผลเดียวกัน
+      คือต้องมีค่าที่บอกว่า "ไม่มีข้อมูล" โดยไม่ชนกับไบต์จริง ถ้ารีบแปลงเป็น byte ก่อนตรวจก็แยกสองอย่างนี้ไม่ออก
+  - languageId: rust
+    idiom: "Option<u8> and an enum for the relay state"
+    contrastTh: >-
+      Rust ไม่ใช้ -1 แทนความว่าง แต่คืน None ถ้าลืมตรวจจะคอมไพล์ไม่ผ่าน ส่วน Active-Low มักห่อไว้ในชนิดใหม่ที่มีเมธอด
+      energize() กับ release() คนเรียกจึงไม่ต้องจำว่า LOW แปลว่าอะไร
+layers:
+  history:
+    eraLabel: "1835–1947 · จากรีเลย์โทรเลขถึงแมลงใน Mark II"
+    mdxSectionId: history-lab05
+    sourceRefs:
+      - "Smithsonian Institution Archives. Joseph Henry Papers: the electromagnetic relay (c. 1835)."
+      - "Naval Surface Warfare Center / Smithsonian NMAH. Harvard Mark II log book, 9 September 1947."
+      - "Songle Relay. SRD-05VDC-SL-C datasheet."
+      - "สมุดปฏิบัติการวิชา 303203 มหาวิทยาลัยนเรศวร การทดลองที่ 5 หน้า 45–54"
+  lexicon:
+    - relay
+    - optocoupler
+    - active-low
+    - ascii
+    - buffer
+    - flyback-diode
+    - non-blocking
+  mentalModel:
+    visualizerKind: stdin-buffer
+    mdxSectionId: mental-model-serial-queue
+  guidedLab:
+    starterCodePath: starter.ino
+    unlockCardIds:
+      - CARD-HW-FLYBACK-DIODE
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        สวิตช์บันไดบ้านไม่ได้จำว่าตัวไหนเปิดตัวไหนปิด กดตัวไหนก็พลิกสถานะของไฟดวงเดียวกัน
+        ส่วน Serial เหมือนตู้จดหมาย ต้องดูก่อนว่ามีซองอยู่ไหม แล้วค่อยหยิบทีละซอง
+      tier2PinpointTh: >-
+        setLamp เปลี่ยนตัวแปรกับพิมพ์ข้อความแล้ว แต่ยังไม่มีบรรทัดไหนแตะขา 16 เลย ส่วนใน loop ให้ครอบทุกอย่างด้วยคำถามว่า
+        มีไบต์รออยู่ไหม แล้วเปลี่ยน setLamp(true) เป็นการส่งค่าตรงข้ามกับสถานะปัจจุบัน
+      tier3MinimalSnippetTh: |-
+        digitalWrite(RELAY_PIN, on ? RELAY_ON : RELAY_OFF);
+        if (Serial.available() > 0) { int key = Serial.read(); /* ... */ }
+        if (key == '1' || key == '2') setLamp(!lampOn);
+        else if (key != '\n' && key != '\r') Serial.println((char)key);
+    benchTier: 2
+    diagramPath: ../../../iot/circuits/tier2-actuators-lcd.diagram.json
+    requiredPins:
+      - 16
+    deterministicChecks:
+      - id: switch-one-loops-20
+        descriptionTh: >-
+          เปิดเครื่องไฟดับ กดแป้น 1 ไฟติดและรีเลย์ดูดจริง (ขา 16 เป็น LOW)
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        serialInput: "1"
+        expectedSerialLines:
+          - "lamp OFF"
+          - "switch 1 -> lamp ON"
+        expectedPinStates:
+          "16": LOW
+      - id: nobody-types-loops-20
+        descriptionTh: >-
+          ไม่มีใครกดแป้น รีเลย์ต้องปล่อยอยู่ (ขา 16 เป็น HIGH) และไม่มีข้อความเพิ่ม
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        expectedSerialLines:
+          - "lamp OFF"
+        expectedPinStates:
+          "16": HIGH
+      - id: both-switches-loops-20
+        descriptionTh: >-
+          กด 1 แล้วกด 2 ไฟต้องติดแล้วดับ เพราะสวิตช์ทั้งสองคุมดวงเดียวกัน
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        serialInput: "12"
+        expectedSerialLines:
+          - "lamp OFF"
+          - "switch 1 -> lamp ON"
+          - "switch 2 -> lamp OFF"
+        expectedPinStates:
+          "16": HIGH
+      - id: enter-after-every-key-loops-20
+        descriptionTh: >-
+          Serial Monitor ที่ส่ง Enter ตามหลังทุกแป้น ต้องได้ผลเหมือนเดิมและไม่บ่นเรื่อง Enter
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        serialInput: "1\n2\n1\n"
+        expectedSerialLines:
+          - "lamp OFF"
+          - "switch 1 -> lamp ON"
+          - "switch 2 -> lamp OFF"
+          - "switch 1 -> lamp ON"
+        expectedPinStates:
+          "16": LOW
+      - id: wrong-key-loops-20
+        descriptionTh: >-
+          กด x ต้องแจ้งว่าไม่รู้จักและไฟไม่เปลี่ยน แล้วกด 1 ยังใช้ได้ตามปกติ
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        serialInput: "x1"
+        expectedSerialLines:
+          - "lamp OFF"
+          - "unknown key: x"
+          - "switch 1 -> lamp ON"
+        expectedPinStates:
+          "16": LOW
+  professorDefense:
+    challengePromptTh: >-
+      เล่าให้เจ้ากบฟังทีละจังหวะ ตั้งแต่นิ้วกดแป้น 1 บนคอมพิวเตอร์จนหน้าสัมผัส COM ย้ายไปแตะ NO มีใครรับช่วงต่อบ้าง
+      แล้วตอนกดอีกครั้งเพื่อปิดไฟ พลังงานในคอยล์หายไปไหน
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมโมดูลรีเลย์ใช้ออปโตคัปเปลอร์กับทรานซิสเตอร์คั่นกลาง ทั้งที่ต่อสายตรงจะถูกกว่า
+      edgeCaseProbeTh: >-
+        ถ้าลืมบรรทัดที่สั่งปล่อยรีเลย์ใน setup() แล้วไฟฟ้าดับไปและกลับมาเองตอนตีสาม อุปกรณ์ที่ต่ออยู่จะเป็นอย่างไร
+        และถ้าต่อรีเลย์ไว้ที่ GPIO 0 ของ ESP32 จะมีเรื่องอะไรเพิ่ม
+      memoryTraceProbeTh: >-
+        ส่ง "12" กับ Enter เข้ามาพร้อมกัน ไล่ให้ดูว่าในคิวเหลืออะไรบ้างหลัง loop() แต่ละรอบ ตัวแปร key กับ lampOn มีค่าอะไร
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: lab05-1-four-relays
+    titleTh: การทดลองที่ 5-1 รีเลย์สี่ตัว
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      โค้ดตามสมุดหน้า 49 ใช้ป้ายขาของ NodeMCU รันแล้วเปิดแท็บหน่วยความจำและบิต ดูระดับของขา 0, 2, 14 และ 12 ทีละคำสั่ง
+    starterCodePath: exercises/lab05-1-four-relays.ino
+    solutionCodePath: exercises/lab05-1-four-relays.ino
+    requiredPins: [0, 2, 14, 12]
+    deterministicChecks:
+      - id: one-round-ends-off-loops-1
+        descriptionTh: จบรอบแล้วทั้งสี่ขาเป็น HIGH คือปล่อยครบทุกตัว
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: []
+        expectedPinStates: { "0": HIGH, "2": HIGH, "14": HIGH, "12": HIGH }
+  - id: quiet-boot
+    titleTh: เปิดเครื่องแล้วต้องเงียบ
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      รีเลย์ที่ GPIO 16 ดูดเองตั้งแต่เปิดเครื่อง เติมหนึ่งบรรทัดให้ปล่อยทันที
+    starterCodePath: exercises/quiet-boot.starter.ino
+    solutionCodePath: exercises/quiet-boot.solved.ino
+    requiredPins: [16]
+    deterministicChecks:
+      - id: released-after-boot-loops-1
+        descriptionTh: หลัง setup() ขา 16 ต้องเป็น HIGH
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["ready"]
+        expectedPinStates: { "16": HIGH }
+  - id: lab05-2-status
+    titleTh: การทดลองที่ 5-2 รายงานสถานะ
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      ลอกจากสมุดหน้า 50 แล้วคอมไพล์ไม่ผ่านเพราะตัวอักษรที่หน้าตาคล้ายกัน หาให้เจอแล้วแก้ให้ครบทุกบรรทัด
+    starterCodePath: exercises/lab05-2-status.starter.ino
+    solutionCodePath: exercises/lab05-2-status.solved.ino
+    requiredPins: [0, 2, 14, 12]
+    deterministicChecks:
+      - id: eight-lines-loops-1
+        descriptionTh: หนึ่งรอบต้องได้แปดบรรทัด เปิดแล้วปิดทีละตัว
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["Relay1 = ON", "Relay1 = OFF", "Relay2 = ON", "Relay2 = OFF", "Relay3 = ON", "Relay3 = OFF", "Relay4 = ON", "Relay4 = OFF"]
+        expectedPinStates: { "0": HIGH, "2": HIGH, "14": HIGH, "12": HIGH }
+  - id: relay-function
+    titleTh: ฟังก์ชันเดียวคุมสี่ตัว
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      Serial บอกว่าเปิดปิดถูกหมด แต่ขายังไม่มีใครสั่ง เติมสองบรรทัดใน setRelay ให้ของจริงตรงกับข้อความ
+    starterCodePath: exercises/relay-function.starter.ino
+    solutionCodePath: exercises/relay-function.solved.ino
+    requiredPins: [0, 2, 14, 12]
+    deterministicChecks:
+      - id: odd-on-even-off-loops-1
+        descriptionTh: รีเลย์ 1 กับ 3 เป็น LOW ส่วน 2 กับ 4 เป็น HIGH
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["Relay1 = ON", "Relay2 = OFF", "Relay3 = ON", "Relay4 = OFF"]
+        expectedPinStates: { "0": LOW, "2": HIGH, "14": LOW, "12": HIGH }
+  - id: key-is-a-character
+    titleTh: แป้น 1 ส่งเลข 49
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ส่ง 1 เข้าบอร์ดแล้วรีเลย์ไม่ขยับ อ่านค่าหลังคำว่า got แล้วแก้เงื่อนไข
+    starterCodePath: exercises/key-is-a-character.starter.ino
+    solutionCodePath: exercises/key-is-a-character.solved.ino
+    requiredPins: [16]
+    deterministicChecks:
+      - id: key-one-loops-10
+        descriptionTh: ส่ง 1 ต้องพิมพ์ got 49 แล้วรีเลย์ดูด
+        allowedEvidenceTiers: [E3]
+        serialInput: "1"
+        expectedSerialLines: ["got 49", "relay ON"]
+        expectedPinStates: { "16": LOW }
+      - id: key-two-loops-10
+        descriptionTh: ส่ง 2 พิมพ์ got 50 แต่รีเลย์ต้องไม่ขยับ
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        serialInput: "2"
+        expectedSerialLines: ["got 50"]
+        expectedPinStates: { "16": HIGH }
+  - id: lab05-3-serial
+    titleTh: การทดลองที่ 5-3 แปดแป้น สี่รีเลย์
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      แป้น 1 ถึง 4 เปิด แป้น 5 ถึง 8 ปิด เติมแป้นที่ขาดให้ครบ แล้วลองส่งหลายแป้นติดกัน เช่น 1526
+    starterCodePath: exercises/lab05-3-serial.starter.ino
+    solutionCodePath: exercises/lab05-3-serial.solved.ino
+    requiredPins: [0, 2, 14, 12]
+    deterministicChecks:
+      - id: relays-one-and-two-loops-20
+        descriptionTh: ส่ง 1526 ต้องเปิดแล้วปิดรีเลย์ 1 ตามด้วยรีเลย์ 2
+        allowedEvidenceTiers: [E3]
+        serialInput: "1526"
+        expectedSerialLines: ["Relay1 = ON", "Relay1 = OFF", "Relay2 = ON", "Relay2 = OFF"]
+        expectedPinStates: { "0": HIGH, "2": HIGH, "14": HIGH, "12": HIGH }
+      - id: relays-three-and-four-loops-20
+        descriptionTh: ส่ง 348 รีเลย์ 3 ต้องค้างเปิด รีเลย์ 4 เปิดแล้วปิด
+        allowedEvidenceTiers: [E3]
+        serialInput: "348"
+        expectedSerialLines: ["Relay3 = ON", "Relay4 = ON", "Relay4 = OFF"]
+        expectedPinStates: { "0": HIGH, "2": HIGH, "14": LOW, "12": HIGH }
+      - id: other-keys-do-nothing-loops-20
+        descriptionTh: แป้น 0, 9 และ Enter ต้องไม่เกิดอะไรขึ้น
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        serialInput: "09\n"
+        expectedSerialLines: []
+        expectedPinStates: { "0": HIGH, "2": HIGH, "14": HIGH, "12": HIGH }
+  - id: flyback-number
+    titleTh: แรงดันย้อนกลับเป็นกี่โวลต์
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      คำนวณ V = L × dI ÷ dt ของคอยล์ 0.1 H ที่กระแส 0.07 A แก้เรื่องหน่วยเวลา แล้วดูว่ายิ่งตัดเร็วแรงดันยิ่งเป็นอย่างไร
+    starterCodePath: exercises/flyback-number.starter.ino
+    solutionCodePath: exercises/flyback-number.solved.ino
+    requiredPins: [16]
+    deterministicChecks:
+      - id: three-times-loops-1
+        descriptionTh: ดับใน 10, 100 และ 1000 µs ต้องได้ 700, 70 และ 7 V
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["10 us -> 700.0 V", "100 us -> 70.0 V", "1000 us -> 7.0 V"]
+        expectedPinStates: {}
+  - id: door-timer
+    titleTh: กลอนประตูที่ล็อกเอง
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      กดแป้น 1 ปลดกลอน 2 วินาทีแล้วล็อกเอง กดซ้ำระหว่างนั้นต้องเริ่มนับใหม่ ใช้ millis() แทน delay()
+    starterCodePath: exercises/door-timer.starter.ino
+    solutionCodePath: exercises/door-timer.solved.ino
+    requiredPins: [16]
+    deterministicChecks:
+      - id: opens-then-locks-tick-10-loops-300
+        descriptionTh: ปลดที่ 0 ms ล็อกที่ 2000 ms
+        allowedEvidenceTiers: [E3]
+        serialInput: "1"
+        expectedSerialLines: ["t=0 OPEN", "t=2000 LOCKED"]
+        expectedPinStates: { "16": HIGH }
+      - id: still-open-at-one-second-tick-10-loops-100
+        descriptionTh: ผ่านไป 1 วินาที กลอนยังต้องปลดอยู่
+        allowedEvidenceTiers: [E3]
+        serialInput: "1"
+        expectedSerialLines: ["t=0 OPEN"]
+        expectedPinStates: { "16": LOW }
+      - id: second-press-restarts-tick-10-loops-300
+        descriptionTh: กดซ้ำที่ 20 ms ต้องล็อกที่ 2020 ms และไม่พิมพ์ OPEN ซ้ำ
+        allowedEvidenceTiers: [E3]
+        minTier: 3
+        serialInput: "1\n1"
+        expectedSerialLines: ["t=0 OPEN", "t=2020 LOCKED"]
+        expectedPinStates: { "16": HIGH }

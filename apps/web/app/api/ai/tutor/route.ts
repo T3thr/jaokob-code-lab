@@ -22,7 +22,8 @@ const tutor = createTutorServer();
 /**
  * The TutorTurn contract plus the lesson route. sessionId, checksPassed, fallbackHints and lexicon
  * stay accepted for contract compatibility but are replaced from the cookie and content/; hintTier
- * is read only as the tier the learner asks for, and the server grants at most one more.
+ * is read only as the tier the learner asks for, and the server grants at most one more. depthTier
+ * passes through as the learner's reading preference: it never changes a hint tier or a check result.
  */
 const TutorRequestSchema = TutorTurnSchema.omit({
   lessonId: true,

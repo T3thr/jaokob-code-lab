@@ -4,7 +4,7 @@ import { type CircuitAlert, simulateBench } from "@cp/circuit-sim";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { type ZodType, z } from "zod";
-import { runChecks } from "./checks";
+import { compatOf, runChecks } from "./checks";
 import { CurriculumError, type LessonBundle } from "./curriculum";
 import { LEARNER_COOKIE, verifyLearner } from "./learner-session";
 
@@ -143,11 +143,18 @@ export const grantTier = (current: LessonProgress["unlockedHintTier"], requested
   Math.max(current, Math.min(requested, current + 1, 3)) as LessonProgress["unlockedHintTier"];
 
 /**
- * Reruns the lesson checks on the submitted code with the inline tracer (bounded by its step and
- * loop guards) and, on a circuit lesson, replays every run's pins and peripherals on its bench tier.
+ * Reruns every lesson check on the submitted code, whatever depth the learner reads at, with the
+ * inline tracer (bounded by its step and loop guards) and, on a circuit lesson, replays every run's
+ * pins and peripherals on its bench tier.
  */
 export async function trustedChecks(bundle: LessonBundle, code: string) {
-  const { outcomes, results } = await runChecks(inlineCppRunner, bundle.lesson, code);
+  const { outcomes, results } = await runChecks(
+    inlineCppRunner,
+    bundle.lesson,
+    code,
+    undefined,
+    compatOf(bundle.lesson),
+  );
   const alerts = new Map<string, CircuitAlert>();
   if (bundle.lesson.workbenchMode === "code-and-circuit") {
     const tier = bundle.lesson.layers.guidedLab.benchTier;

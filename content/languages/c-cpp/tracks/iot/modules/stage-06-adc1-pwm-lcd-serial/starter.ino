@@ -1,7 +1,5 @@
 /*
  * Stage 6 · ADC1 + PWM + จอ I2C LCD · โค้ดตั้งต้น
- * Track iot · executionProfile arduino-esp32
- * วงจร: circuits/tier2-actuators-lcd.diagram.json
  *
  * กดรันได้ทันที แต่พัดลมไม่หมุน และจอมีแค่ป้ายชื่อ
  * ลองเลื่อน POT-1 กับ LDR แล้วรันซ้ำ

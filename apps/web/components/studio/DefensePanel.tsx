@@ -76,6 +76,7 @@ export function DefensePanel({ defense, initialDraft, onDraft, onSubmit, onClose
         </label>
         <textarea
           id={`${id}-text`}
+          name="defense-explanation"
           rows={6}
           value={draft}
           maxLength={8000}

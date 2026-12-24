@@ -2,7 +2,7 @@ import { rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { stringify } from "yaml";
-import { benchScenario } from "../verify/verify-schema.mjs";
+import { benchScenario, renderSchemas } from "../verify/verify-schema.mjs";
 import { makeTree, runScript } from "./helpers.mjs";
 
 const SCRIPT = "tools/verify/verify-schema.mjs";
@@ -354,14 +354,144 @@ describe("verify-schema CLI", () => {
     expect(out).toContain(`requiredPins.2: GPIO 20 is not wired in ${circuit}`);
   });
 
-  it("requires the starter and solution to match the track's execution profile", () => {
+  it("requires the starter and solution to match the lesson's workbench mode", () => {
     const root = repo({ [`${MODULE}/lesson.yaml`]: labWith({ starterCodePath: "starter.c" }) });
     writeFileSync(join(root, `${MODULE}/starter.c`), "int main(void) { return 0; }\n");
     const { code, out } = runScript(SCRIPT, [root]);
     expect(code).toBe(1);
     expect(out).toContain(
-      "layers.guidedLab.starterCodePath: track profile arduino-esp32 runs .ino files",
+      "layers.guidedLab.starterCodePath: a code-and-circuit lesson runs .ino files",
     );
+  });
+});
+
+describe("hybrid tracks and exercises[] (FR-P26-SCH-001)", () => {
+  const lesson = `${MODULE}/lesson.yaml`;
+  const HYBRID = {
+    [`${IOT}/track.yaml`]: CONTENT[`${IOT}/track.yaml`]
+      .replace("workbenchMode: code-and-circuit", "workbenchMode: hybrid")
+      .replace("executionProfile: arduino-esp32", "executionProfile: hybrid"),
+  };
+  const CHECK = LESSON.layers.guidedLab.deterministicChecks[0];
+  const exercise = (patch = {}) => ({
+    id: "blink-twice",
+    titleTh: "กะพริบสองครั้ง",
+    kind: "drill",
+    starterCodePath: "exercises/twice.ino",
+    solutionCodePath: "exercises/twice.solution.ino",
+    deterministicChecks: [CHECK],
+    ...patch,
+  });
+  const FILES = {
+    [`${MODULE}/exercises/twice.ino`]: "void setup() {}\nvoid loop() {}\n",
+    [`${MODULE}/exercises/twice.solution.ino`]: "void setup() {}\nvoid loop() {}\n",
+  };
+  const verify = (files) => runScript(SCRIPT, [repo({ ...FILES, ...files })]);
+  const { diagramPath: _d, requiredPins: _p, benchTier: _b, ...lab } = LESSON.layers.guidedLab;
+  const { expectedSerialLines: _s, expectedPinStates: _e, ...check } = CHECK;
+  /** The same lesson as a standard-c one. */
+  const MEMORY = {
+    workbenchMode: "code-and-memory",
+    layers: {
+      ...LESSON.layers,
+      guidedLab: {
+        ...lab,
+        starterCodePath: "starter.c",
+        deterministicChecks: [{ ...check, id: "prints-hi", stdin: "", expectedStdout: "hi" }],
+      },
+    },
+  };
+  const C_FILES = {
+    [`${MODULE}/starter.c`]: "int main(void) { return 0; }\n",
+    [`${MODULE}/solution.c`]: "int main(void) { return 0; }\n",
+  };
+
+  it("takes a lesson of either mode in a hybrid track, with the file extension of that lesson", () => {
+    expect(verify(HYBRID).code).toBe(0);
+    expect(verify({ ...HYBRID, ...C_FILES, [lesson]: lessonWith(MEMORY) }).code).toBe(0);
+    // Only the .ino solution exists: a memory lesson still needs its own solution.c.
+    const missing = verify({
+      ...HYBRID,
+      [lesson]: lessonWith(MEMORY),
+      [`${MODULE}/starter.c`]: C_FILES[`${MODULE}/starter.c`],
+    });
+    expect(missing.code).toBe(1);
+    expect(missing.out).toContain(`${lesson}: missing sibling solution.c`);
+  });
+
+  it("still requires the lesson mode of a single-mode track to match", () => {
+    const { code, out } = verify({ ...C_FILES, [lesson]: lessonWith(MEMORY) });
+    expect(code).toBe(1);
+    expect(out).toContain('workbenchMode "code-and-memory" must match track.yaml');
+  });
+
+  it("accepts exercises, whose pins default to the lab's", () => {
+    const inline = {
+      ...exercise({ id: "inline", kind: "example", starterCode: "void setup() {}" }),
+      starterCodePath: undefined,
+      solutionCodePath: undefined,
+    };
+    const { code, out } = verify({
+      [lesson]: lessonWith({ exercises: [exercise(), JSON.parse(JSON.stringify(inline))] }),
+    });
+    expect(out).toContain("lessons 1");
+    expect(code).toBe(0);
+  });
+
+  it("reports duplicate ids, missing files, wrong extensions, bad scenarios and uncovered pins", () => {
+    const duplicate = verify({ [lesson]: lessonWith({ exercises: [exercise(), exercise()] }) });
+    expect(duplicate.code).toBe(1);
+    expect(duplicate.out).toContain(`${lesson}: [lesson] exercises.1.id: duplicate id "blink-twice"`);
+
+    const { code, out } = verify({
+      [`${MODULE}/exercises/twice.c`]: "int main(void) { return 0; }\n",
+      [lesson]: lessonWith({
+        exercises: [
+          exercise({
+            starterCodePath: "exercises/twice.c",
+            solutionCodePath: "exercises/gone.ino",
+            deterministicChecks: [{ ...CHECK, id: "no-loop-count" }],
+          }),
+          exercise({ id: "other-pin", requiredPins: [26] }),
+        ],
+      }),
+    });
+    expect(code).toBe(1);
+    for (const message of [
+      "exercises.0.starterCodePath: a code-and-circuit lesson runs .ino files",
+      'exercises.0.solutionCodePath: "exercises/gone.ino" is not a file inside',
+      'exercises.0.deterministicChecks.0.id "no-loop-count": missing the required "loops-<n>" token',
+      "exercises.1.deterministicChecks.0.expectedPinStates: GPIO 23 is not in requiredPins",
+    ]) {
+      expect(out).toContain(`${lesson}: ${message}`);
+    }
+  });
+
+  it("rejects exercise code paths that leave the language folder, by ../ or through a symlink", () => {
+    const escaping = "../../../../../../outside.ino";
+    const root = repo({
+      ...FILES,
+      "content/outside.ino": "void setup() {}\nvoid loop() {}\n",
+      [lesson]: lessonWith({
+        exercises: [exercise({ starterCodePath: escaping, solutionCodePath: "exercises/link.ino" })],
+      }),
+    });
+    symlinkSync(join(root, "content/outside.ino"), join(root, `${MODULE}/exercises/link.ino`));
+    const { code, out } = runScript(SCRIPT, [root]);
+    expect(code).toBe(1);
+    expect(out).toContain(`exercises.0.starterCodePath: "${escaping}" is not a file inside ${LANG}`);
+    expect(out).toContain(
+      `exercises.0.solutionCodePath: "exercises/link.ino" resolves outside ${LANG} through a symlink`,
+    );
+  });
+
+  it("exports JSON Schemas that let an author omit an exercise's minTier", () => {
+    const text = renderSchemas()["lesson.schema.json"];
+    for (const branch of JSON.parse(text).oneOf) {
+      const { required, properties } = branch.properties.exercises.items;
+      expect(properties.minTier.default).toBe(1);
+      expect(required).toEqual(["id", "titleTh", "kind"]);
+    }
   });
 });
 

@@ -1,7 +1,5 @@
 /*
  * Stage 4 · ตาราง struct + Callback · โค้ดตั้งต้น
- * Track iot · executionProfile arduino-esp32
- * วงจร: circuits/tier1-4led-shift.diagram.json
  *
  * PACKETS[] จำลองข้อมูลดิบจากวิทยุ ซึ่งเชื่อถือไม่ได้
  * กดรันได้ทันที แต่ตารางยังไม่ครบและยังไม่มีการตรวจ

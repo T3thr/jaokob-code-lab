@@ -44,6 +44,7 @@ export function buildLayer3(
     lesson_id: turn.lessonId,
     track_id: turn.trackId,
     hint_tier_unlocked: extra.hintTierUnlocked,
+    depth_tier: turn.depthTier ?? 1,
     active_file: turn.activeFile,
     compiler_status: turn.diagnostics.length ? "error" : "ok",
     diagnostics: turn.diagnostics,

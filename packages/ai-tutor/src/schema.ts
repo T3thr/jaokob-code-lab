@@ -27,6 +27,8 @@ export const TutorTurnSchema = z.strictObject({
   message: z.string().max(4000),
   /** Tier the learner has unlocked with the Segmented Control: 0 = none yet. */
   hintTier: z.number().int().min(0).max(3),
+  /** Depth mode the learner reads in: 1 พื้นฐาน, 2 ลงลึก, 3 มืออาชีพ. A preference: it unlocks nothing. */
+  depthTier: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
   activeFile: z.string().max(128).default("sketch.ino"),
   activeCode: z.string().max(20_000).default(""),
   diagnostics: z.array(z.string().max(500)).max(50).default([]),

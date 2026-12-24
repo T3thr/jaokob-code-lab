@@ -1,8 +1,7 @@
 /*
  * Stage 4 · ตาราง struct + memcpy แบบตรวจขอบ + Callback คุม LED 4 ดวง · เฉลย
- * Track iot · executionProfile arduino-esp32 · Bench Tier 1 (circuits/tier1-4led-shift.diagram.json)
  *
- * PACKETS[] จำลองข้อมูลดิบที่จะมาจากวิทยุใน Stage 7: ไบต์กับความยาว ซึ่งเชื่อถือไม่ได้
+ * PACKETS[] จำลองข้อมูลดิบที่จะมาจากวิทยุ: ไบต์กับความยาว ซึ่งเชื่อถือไม่ได้
  * loop() ส่งเข้า onReceive() ทีละแพ็กเก็ต ผ่านการตรวจแล้วจึงเปลี่ยนไฟ แล้ว Callback เป็นคนรายงาน
  * กด BTN1 เพื่อดับไฟทุกดวง
  */

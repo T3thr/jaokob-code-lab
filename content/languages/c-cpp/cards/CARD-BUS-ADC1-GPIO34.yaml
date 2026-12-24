@@ -6,6 +6,7 @@ titleTh: ADC1 ขนาด 12 บิตบน GPIO 34
 stageNumber: 6
 trackIds:
   - iot
+  - nu-303203
 evidenceTier: E3
 visualKind: waveform
 summaryTh: >-

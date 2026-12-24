@@ -1,0 +1,367 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · สมุดปฏิบัติการ 303203 การทดลองที่ 7 หน้า 69–76
+schemaVersion: "1.0.0"
+id: nu-303203-stage-08-lab07-ldr-adc-lux-lcd
+languageId: c-cpp
+trackId: nu-303203
+moduleId: stage-08-lab07-ldr-adc-lux-lcd
+stageNumber: 8
+titleTh: "Stage 8: การทดลองที่ 7 เซนเซอร์แสง ADC และค่าลักซ์บนจอ LCD"
+titleEn: "Stage 8: Lab 7, LDR, LM393, 10-bit vs 12-bit ADC & a Lux Meter on LCD"
+createdAt: "2026-12-24T21:00:43+07:00"
+updatedAt: "2026-12-24T21:00:43+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      อธิบายวงจรแบ่งแรงดันของ LDR ได้ แปลงค่าดิบเป็นโวลต์ด้วยตัวหารที่ถูกกับบอร์ด แปลงโวลต์เป็นลักซ์โดยไม่ได้ค่าอนันต์
+      และสั่งรีเลย์ตามตารางที่ 7.1 ได้
+    passCriteriaTh: >-
+      ผ่านชุดตรวจมิเตอร์แสงครบ 5 กรณี และทำการทดลองที่ 7-1 กับ 7-2 ผ่านในระดับพื้นฐาน
+  tier2:
+    objectiveTh: >-
+      เทียบ ADC 10 บิตกับ 12 บิตได้ เลียนแบบ LM393 ด้วยโค้ด และแก้รีเลย์ที่สั่นตรงเส้นแบ่งด้วยเส้นสองเส้น
+    passCriteriaTh: >-
+      ผ่านกรณีขอบทุกข้อ ทั้งแรงดัน 0 V ค่าที่ตรงเส้นแบ่งพอดี และแสงที่แกว่งแถว 100 ลักซ์
+  tier3:
+    objectiveTh: >-
+      อธิบายได้ว่าทำไมต้องใช้ ADC1 เมื่อเปิด Wi-Fi ADC จริงเพี้ยนตรงไหน สูตรลักซ์เชื่อได้แค่ไหน และต้องสอบเทียบอย่างไร
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2)
+primmWarmup:
+  predict:
+    code: |-
+      void setup() {
+        Serial.begin(115200);
+        int raw = 810;
+        float a = raw * 3.3 / 1024;
+        float b = raw * 3.3 / 4095;
+        float c = raw / 1024 * 3.3;
+        Serial.println(a);
+        Serial.println(b);
+        Serial.println(c);
+        Serial.println(42.0 * pow(a, -3.15));
+        Serial.println(pow(0, -3.15));
+      }
+
+      void loop() {}
+    questionTh: >-
+      ค่าดิบ 810 มาจากตัวอย่างในสมุด a หารแบบ 10 บิต b หารแบบ 12 บิต c สลับลำดับคูณกับหาร ทายสามค่าแรก
+      แล้วเดาว่าสองบรรทัดสุดท้ายจะเป็นอะไร
+    expectedAnswer: |-
+      2.61
+      0.65
+      0.00
+      2.04
+      inf
+    explanationTh: >-
+      a ได้ 2.61 V ตรงกับสมการ 7.4 ถ้าใช้ตัวหารของ ESP32 กับค่าจากบอร์ด 10 บิต แรงดันจะต่ำลงราว 4 เท่า ส่วน c ได้ 0 เพราะ 810 / 1024
+      เป็นการหารจำนวนเต็มจึงเหลือ 0 ตั้งแต่ก่อนคูณ 2.61 V แปลงเป็น 2.04 ลักซ์ตามสมุด และ 0 ยกกำลังลบคือหนึ่งหารด้วยศูนย์ ได้ inf
+  parsons:
+    promptTh: >-
+      เรียง 5 บรรทัดนี้ให้อ่าน LDR ที่ GPIO 35 แล้วพิมพ์ค่าลักซ์ อย่าให้ pow เจอแรงดัน 0
+    solutionLines:
+      - "int raw = analogRead(35);"
+      - "float volts = raw * 3.3 / 4095;"
+      - "if (volts < 0.01f) volts = 0.01f;"
+      - "float lux = 42.0 * pow(volts, -3.15);"
+      - "Serial.println(lux);"
+misconceptions:
+  - id: MC-S8-11
+    wrongBeliefTh: >-
+      ยิ่งสว่าง ค่าจาก `analogRead` ยิ่งมาก
+    detectionSignal: >-
+      เขียนเงื่อนไขสว่างเป็น `raw > 3000` แล้วไฟทำงานกลับข้าง
+    socraticCounterQuestionTh: >-
+      ในรูปที่ 7.3 LDR อยู่ฝั่งไฟเลี้ยงหรือฝั่งกราวด์ พอโดนแสงแล้วความต้านทานลดลง จุดตรงกลางจะขยับเข้าใกล้ฝั่งไหน
+  - id: MC-S8-12
+    wrongBeliefTh: >-
+      สูตร `(3.3/1024) * data` ใช้ได้กับทุกบอร์ด
+    detectionSignal: >-
+      ค่าที่คำนวณบน ESP32 สูงกว่า 3.3 V เช่น 6.60 V ที่ค่าดิบ 2048
+    socraticCounterQuestionTh: >-
+      หมุนแถบจนสุดแล้ว `analogRead` ของบอร์ดนี้ได้เลขเท่าไร เลขนั้นต้องแปลงเป็นกี่โวลต์
+  - id: MC-S8-13
+    wrongBeliefTh: >-
+      ค่าลักซ์จากสูตรในสมุดคือความสว่างจริงของห้อง
+    detectionSignal: >-
+      นำค่าลักซ์จาก LDR ตัวอื่นไปเทียบมาตรฐานแสงสว่าง หรือเชื่อค่า 83,801,024 ลักซ์ตอนแรงดันเป็น 0
+    socraticCounterQuestionTh: >-
+      แดดจ้ากลางวันมีราว 100,000 ลักซ์ แล้วตัวเลขที่ได้สมเหตุสมผลไหม เลข 42.0 กับ -3.15 มาจากการวัด LDR ตัวไหน
+  - id: MC-S8-14
+    wrongBeliefTh: >-
+      ขาไหนที่เขียนว่า ADC ก็ใช้อ่านเซนเซอร์ได้เหมือนกันหมด
+    detectionSignal: >-
+      ต่อ LDR เข้า GPIO 25 ถึง 27 แล้วอ่านไม่ได้หลังเปิด Wi-Fi
+    socraticCounterQuestionTh: >-
+      ESP32 มี ADC สองชุด ชุดไหนที่วงจร Wi-Fi ยืมไปใช้ แล้วขาที่เราเลือกอยู่ชุดไหน
+crossLanguageLinks:
+  - languageId: python
+    idiom: "MicroPython: ADC(Pin(35)).read_u16(); 0.0 ** -3.15 raises"
+    contrastTh: >-
+      read_u16() คืน 0 ถึง 65535 เสมอ ตัวหารจึงเปลี่ยนจาก 4095 เป็น 65535 ส่วน 0.0 ** -3.15 ใน Python โยน ZeroDivisionError
+      ให้เห็นทันที ไม่ปล่อย inf ไหลไปถึงจอเหมือน pow ของภาษา C
+  - languageId: java
+    idiom: "Math.pow(0, -3.15) is Infinity"
+    contrastTh: >-
+      Java ใช้มาตรฐาน IEEE 754 เหมือนกัน Math.pow(0, -3.15) จึงได้ Infinity แต่มี Double.isInfinite() ให้ตรวจ
+      และ 810 / 1024 ได้ 0 เหมือนภาษา C เพราะเป็น int ทั้งคู่
+  - languageId: rust
+    idiom: "f32::max(0.01) and is_finite()"
+    contrastTh: >-
+      Rust เขียนการกันค่าต่ำเป็นเมธอด volts.max(0.01).powf(-3.15) และไม่ยอมให้คูณ int กับ float โดยไม่แปลงชนิดก่อน
+      บั๊ก raw / 1024 * 3.3 จึงคอมไพล์ไม่ผ่านตั้งแต่แรก
+layers:
+  history:
+    eraLabel: "1729–1873 · จากแสงเทียนของ Bouguer ถึงซีลีเนียมของ Smith"
+    mdxSectionId: history-lab07
+    sourceRefs:
+      - "Bouguer, P. (1729). Essai d'optique sur la gradation de la lumière. Paris."
+      - "Smith, W. (1873). Effect of Light on Selenium During the Passage of an Electric Current. Nature 7, 303."
+      - "Texas Instruments. LM393 Dual Differential Comparator, datasheet."
+      - "Espressif Systems. ESP32 Series Datasheet and ESP-IDF Programming Guide: ADC."
+      - "สมุดปฏิบัติการวิชา 303203 มหาวิทยาลัยนเรศวร การทดลองที่ 7 หน้า 69–76"
+  lexicon:
+    - ldr
+    - voltage-divider
+    - comparator
+    - adc
+    - hysteresis
+  mentalModel:
+    visualizerKind: bits-and-ohms
+    mdxSectionId: mental-model-divider
+  guidedLab:
+    starterCodePath: starter.ino
+    unlockCardIds:
+      - CARD-HW-LDR-DIVIDER
+      - CARD-BUS-ADC1-GPIO34
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        การแปลงค่าเหมือนไปแลกเงินสองต่อ ค่าดิบเป็นโวลต์ก่อน แล้วโวลต์ค่อยเป็นลักซ์ ถ้าใช้อัตราแลกของประเทศอื่นตั้งแต่ต่อแรก
+        ต่อที่สองจะคิดถูกแค่ไหนก็ได้เลขผิด
+      tier2PinpointTh: >-
+        ดู V ใน Serial ก่อน ถ้าเกิน 3.3 แปลว่าตัวหารผิด ค่าดิบสูงสุดของขา 35 คือ 4095 จากนั้นดูบรรทัดก่อน pow
+        ว่ากันแรงดันต่ำไว้หรือยัง สุดท้ายเทียบเครื่องหมายมากกว่ากับน้อยกว่าหรือเท่ากับในตารางที่ 7.1 ทีละแถว
+      tier3MinimalSnippetTh: |-
+        float volts = raw * 3.3 / ADC_MAX;
+        if (volt_LDR < 0.01f) volt_LDR = 0.01f;
+        bool one = (lux > 20 && lux <= 100) || lux > 200;
+        bool two = lux > 100;
+    benchTier: 2
+    diagramPath: ../../../iot/circuits/tier2-actuators-lcd.diagram.json
+    requiredPins:
+      - 35
+      - 16
+      - 26
+      - 21
+      - 22
+    deterministicChecks:
+      - id: evening-room-loops-1-adc35-1200
+        descriptionTh: >-
+          ค่าดิบ 1200 ได้ 46.68 ลักซ์ รีเลย์ 1 ดูด รีเลย์ 2 ปล่อย
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        expectedSerialLines:
+          - "raw=1200 V=0.97 lux=46.68 R1=ON R2=OFF"
+        expectedPinStates:
+          "16": LOW
+          "26": LOW
+      - id: the-manuals-example-loops-1-adc35-3242
+        descriptionTh: >-
+          ค่าดิบ 3242 คือ 2.61 V เท่าตัวอย่างในสมุด ต้องได้ 2.04 ลักซ์และปล่อยทั้งสองตัว
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        expectedSerialLines:
+          - "raw=3242 V=2.61 lux=2.04 R1=OFF R2=OFF"
+        expectedPinStates:
+          "16": HIGH
+          "26": LOW
+      - id: near-the-window-loops-1-adc35-800
+        descriptionTh: >-
+          ค่าดิบ 800 ได้ 167.42 ลักซ์ สลับกันเป็นรีเลย์ 2 ทำงานตัวเดียว
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        expectedSerialLines:
+          - "raw=800 V=0.64 lux=167.42 R1=OFF R2=ON"
+        expectedPinStates:
+          "16": HIGH
+          "26": HIGH
+      - id: bright-room-loops-1-adc35-400
+        descriptionTh: >-
+          ค่าดิบ 400 ได้ 1486.08 ลักซ์ ทำงานทั้งสองตัว
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        expectedSerialLines:
+          - "raw=400 V=0.32 lux=1486.08 R1=ON R2=ON"
+        expectedPinStates:
+          "16": LOW
+          "26": HIGH
+      - id: torch-on-the-sensor-loops-1-adc35-0
+        descriptionTh: >-
+          แรงดัน 0 V ต้องไม่ได้ inf และรีเลย์ยังทำงานตามแถวสว่างที่สุด
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        expectedSerialLines:
+          - "raw=0 V=0.00 lux=83801024.00 R1=ON R2=ON"
+        expectedPinStates:
+          "16": LOW
+          "26": HIGH
+  professorDefense:
+    challengePromptTh: >-
+      เล่าให้เจ้ากบฟังตั้งแต่มือบังแสง LDR จนรีเลย์เปลี่ยนสถานะ ความต้านทาน แรงดันตรงกลาง ค่าดิบ โวลต์ และลักซ์ เปลี่ยนไปทางไหนบ้าง
+      แล้วทำไมโค้ดจากสมุดย้ายมา ESP32 ต้องแก้ตัวหาร
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมต้องมีตัวต้านทาน 10 kΩ ต่อคู่กับ LDR ถ้าต่อ LDR จากไฟเลี้ยงเข้าขา ADC ตรง ๆ จะอ่านได้อะไร
+      edgeCaseProbeTh: >-
+        ถ้าแรงดันเป็น 0 V พอดีสูตรจะให้อะไร หลังใส่ตัวกันแล้วตัวเลขที่ได้เชื่อได้ไหม และถ้าแสงแกว่งอยู่ที่ 99 ถึง 101 ลักซ์
+        รีเลย์จะเป็นอย่างไร
+      memoryTraceProbeTh: >-
+        ค่าดิบเป็น 1200 ไล่ค่าของ raw, volts, lux, one และ two ทีละบรรทัด บอกชนิดของแต่ละตัว และจุดที่ถ้าสลับลำดับคูณหารแล้วจะกลายเป็น 0
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: lab07-1-read
+    titleTh: การทดลองที่ 7-1 อ่านค่าดิบ
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      โค้ดตามสมุดหน้า 73 บนบอร์ดจำลองขา A0 ต่ออยู่กับแถบ POT-1 เลื่อนแล้วดูค่าใน Serial วิ่งในช่วง 0 ถึง 1023
+    starterCodePath: exercises/lab07-1-read.ino
+    solutionCodePath: exercises/lab07-1-read.ino
+    requiredPins: [34]
+    deterministicChecks:
+      - id: the-manuals-reading-loops-3-adc34-3242
+        descriptionTh: แรงดัน 2.61 V อ่านแบบ 10 บิตได้ 810 เท่าตัวอย่างในสมุด
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["810", "810", "810"]
+        expectedPinStates: {}
+  - id: twelve-bits
+    titleTh: แรงดันที่สูงกว่าไฟเลี้ยง
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      GPIO 35 ของ ESP32 อ่านกลางทางแล้วได้ 6.60 V ซึ่งเป็นไปไม่ได้ แก้ตัวหารให้ถูกกับบอร์ด
+    starterCodePath: exercises/twelve-bits.starter.ino
+    solutionCodePath: exercises/twelve-bits.solved.ino
+    requiredPins: [35]
+    deterministicChecks:
+      - id: half-way-loops-1-adc35-2048
+        descriptionTh: กลางทางต้องได้ 1.65 V
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["raw=2048 V=1.65"]
+        expectedPinStates: {}
+      - id: full-scale-loops-1-adc35-4095
+        descriptionTh: สุดสเกลต้องได้ 3.30 V พอดี
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        expectedSerialLines: ["raw=4095 V=3.30"]
+        expectedPinStates: {}
+  - id: two-boards
+    titleTh: สองบอร์ด แรงดันเดียวกัน
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      ตั้งแถบ POT-1 กับ LDR ไว้ที่ค่าเดียวกัน ค่าดิบต่างกันราว 4 เท่า แต่แรงดันสองบรรทัดต้องเท่ากัน
+    starterCodePath: exercises/two-boards.starter.ino
+    solutionCodePath: exercises/two-boards.solved.ino
+    requiredPins: [34, 35]
+    deterministicChecks:
+      - id: same-voltage-loops-1-adc34-3242-adc35-3242
+        descriptionTh: ทั้งสองบรรทัดต้องได้ 2.61 V
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["A0 raw=810 V=2.61", "GPIO35 raw=3242 V=2.61"]
+        expectedPinStates: {}
+  - id: comparator
+    titleTh: LM393 ในโค้ด
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      เทียบแรงดันจากตัวปรับกับแรงดันจาก LDR แล้วให้คำตอบแค่ HIGH หรือ LOW เหมือนขา D0 ของโมดูล
+    starterCodePath: exercises/comparator.starter.ino
+    solutionCodePath: exercises/comparator.solved.ino
+    requiredPins: [34, 35, 26]
+    deterministicChecks:
+      - id: a-little-bright-loops-1-adc34-2048-adc35-1000
+        descriptionTh: VR 1.65 V สูงกว่า A0 0.81 V ต้องได้ D0 HIGH และไฟดับ
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["VR=1.65 A0=0.81 D0=HIGH"]
+        expectedPinStates: { "26": LOW }
+      - id: dark-loops-1-adc34-2048-adc35-3723
+        descriptionTh: มืดแล้ว A0 ขึ้นเป็น 3.00 V ต้องได้ D0 LOW และไฟติด
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["VR=1.65 A0=3.00 D0=LOW"]
+        expectedPinStates: { "26": HIGH }
+  - id: lux-guard
+    titleTh: ลักซ์ที่เป็นอนันต์
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เลื่อนแถบ LDR ไปที่ 0 แล้วรัน จะได้ inf เติมหนึ่งบรรทัดกันไว้ก่อนเข้าสูตร
+    starterCodePath: exercises/lux-guard.starter.ino
+    solutionCodePath: exercises/lux-guard.solved.ino
+    requiredPins: [35]
+    deterministicChecks:
+      - id: zero-volts-loops-1-adc35-0
+        descriptionTh: ที่ 0 V ต้องได้ตัวเลข ไม่ใช่ inf
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["V=0.00 lux=83801024.00"]
+        expectedPinStates: {}
+      - id: ordinary-light-loops-1-adc35-3242
+        descriptionTh: ที่ 2.61 V ต้องยังได้ 2.04 ลักซ์เหมือนเดิม
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["V=2.61 lux=2.04"]
+        expectedPinStates: {}
+  - id: lab07-2-lcd
+    titleTh: การทดลองที่ 7-2 แสดงผลบนจอ
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      แก้สามจุดในโค้ดของสมุดหน้า 74 และ 75 คือป้ายที่บอกหน่วยผิด สูตรที่ได้ inf และจอที่ว่างหลังจบรอบ
+    starterCodePath: exercises/lab07-2-lcd.starter.ino
+    solutionCodePath: exercises/lab07-2-lcd.solved.ino
+    requiredPins: [34, 21, 22]
+    deterministicChecks:
+      - id: the-manuals-example-loops-1-adc34-3242
+        descriptionTh: ค่าดิบ 810 ต้องได้ 2.61 V และ 2.04 ลักซ์ พร้อมป้าย Raw ADC
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["Raw ADC = 810 Analog Voltage = 2.61 Illuminance = 2.04"]
+        expectedPinStates: {}
+      - id: zero-volts-loops-1-adc34-0
+        descriptionTh: ที่ 0 V ตัวกันยกแรงดันเป็น 0.01 V จึงไม่ได้ inf
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        expectedSerialLines: ["Raw ADC = 0 Analog Voltage = 0.01 Illuminance = 83801024.00"]
+        expectedPinStates: {}
+  - id: lux-zones
+    titleTh: ตรงเส้นแบ่งพอดี
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      ตารางที่ 7.1 ใช้ทั้ง < และ ≤ ค่า 20, 100 และ 200 ต้องตกอยู่แถวไหน แก้เครื่องหมายในสองฟังก์ชัน
+    starterCodePath: exercises/lux-zones.starter.ino
+    solutionCodePath: exercises/lux-zones.solved.ino
+    requiredPins: [16]
+    deterministicChecks:
+      - id: six-edges-loops-1
+        descriptionTh: หกค่ารอบเส้นแบ่งต้องตรงตารางทุกแถว
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["20.0 OFF OFF", "20.5 ON OFF", "100.0 ON OFF", "100.5 OFF ON", "200.0 OFF ON", "200.5 ON ON"]
+        expectedPinStates: {}
+  - id: relay-chatter
+    titleTh: ไฟถนนตอนโพล้เพล้
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      แสงแกว่งแถว 100 ลักซ์จนรีเลย์ดูดปล่อย 6 ครั้ง ใช้เส้นแบ่งสองเส้นให้เหลือ 2 ครั้ง
+    starterCodePath: exercises/relay-chatter.starter.ino
+    solutionCodePath: exercises/relay-chatter.solved.ino
+    requiredPins: [16]
+    deterministicChecks:
+      - id: two-switches-only-loops-1
+        descriptionTh: เปิดที่ 85 ลักซ์ ปิดที่ 120 ลักซ์ รวมสองครั้ง
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["85 lux lamp ON", "120 lux lamp OFF", "switched 2"]
+        expectedPinStates: { "16": HIGH }

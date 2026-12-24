@@ -47,8 +47,23 @@ export async function setCode(page: Page, code: string) {
   await expect(editor).toContainText(code.split("\n").find((line) => line.trim()) ?? "");
 }
 
+/** How far the page scrolls sideways, in px. */
+export const overflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/** Everything in the bench, the lesson's try buttons and the home form that a thumb would miss. */
+export const smallTargets = (page: Page) =>
+  page.locator("#workbench :is(button, summary, label:has(input), input[type=text]), .prose button, form :is(label, a)").evaluateAll((nodes) =>
+    nodes.flatMap((node) => {
+      const { width, height } = node.getBoundingClientRect();
+      // Words of the running text open the lexicon popover: inline targets (WCAG 2.5.8).
+      if (width <= 1 || height <= 1 || node.closest(".cm-editor, p, li, td, th, dd, [aria-hidden=true]")) return [];
+      return width < 44 || height < 44 ? [`${node.textContent?.trim().slice(0, 40)} ${Math.round(width)}×${Math.round(height)}`] : [];
+    }),
+  );
+
 /** Waits until the debounced Dexie write has landed, then reads one store of the learner database. */
-export function readStore<T>(page: Page, store: "drafts" | "lessons" | "cards" | "logbook"): Promise<T[]> {
+export function readStore<T>(page: Page, store: "drafts" | "lessons" | "cards" | "logbook" | "sandbox" | "codex"): Promise<T[]> {
   return page.evaluate(
     (name) =>
       new Promise<T[]>((resolve, reject) => {

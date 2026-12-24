@@ -1,0 +1,360 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · สมุดปฏิบัติการ 303203 การทดลองที่ 6 หน้า 55–68
+schemaVersion: "1.0.0"
+id: nu-303203-stage-07-lab06-l298n-motor-pwm-lcd
+languageId: c-cpp
+trackId: nu-303203
+moduleId: stage-07-lab06-l298n-motor-pwm-lcd
+stageNumber: 7
+titleTh: "Stage 7: การทดลองที่ 6 มอเตอร์ เฟือง L298N, PWM และจอ LCD"
+titleEn: "Stage 7: Lab 6, DC Motors, Gears, the L298N H-Bridge, PWM & I2C LCD"
+createdAt: "2026-12-24T21:00:43+07:00"
+updatedAt: "2026-12-24T21:00:43+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      คำนวณอัตราทดของเฟืองได้ อ่านตาราง L298N เพื่อสั่งทิศมอเตอร์ได้ คุมความเร็วด้วย PWM 10 บิต
+      และเขียนสถานะลงจอ LCD ผ่านบัส I²C ได้
+    passCriteriaTh: >-
+      ผ่านชุดตรวจมอเตอร์สลับทิศครบ 2 กรณี จอบนบอร์ดจำลองขึ้นครบสี่แถว และทำการทดลองที่ 6-1 ถึง 6-3 ผ่านในระดับพื้นฐาน
+  tier2:
+    objectiveTh: >-
+      แปลง duty เป็นแรงดันเฉลี่ยได้ บอกได้ว่าทำไมต้องพักก่อนกลับทิศ และเขียนจอโดยไม่มีเลขเก่าค้าง
+    passCriteriaTh: >-
+      ผ่านกรณีขอบทุกข้อ ทั้งคำสั่งที่เกิน 100% หรือต่ำกว่า 0% และแป้นที่ไม่เกี่ยวข้อง
+  tier3:
+    objectiveTh: >-
+      อธิบายแรงดันตกคร่อมใน L298N ความสัมพันธ์ของความถี่กับความละเอียดของ LEDC การต่อกราวด์ร่วม
+      และอันตรายของตัวต้านทานดึงขึ้น 5 V บนบัส I²C ได้
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2)
+primmWarmup:
+  predict:
+    code: |-
+      void setup() {
+        Serial.begin(115200);
+        int count = 0;
+        int last = 0;
+        for (int speed = 0; speed < 1024; speed += 255) {
+          count++;
+          last = speed;
+        }
+        Serial.println(count);
+        Serial.println(last);
+        Serial.println(map(last, 0, 1023, 0, 100));
+        Serial.println(map(520, 0, 1023, 0, 100));
+      }
+
+      void loop() {}
+    questionTh: >-
+      ลูปนี้มาจากการทดลองที่ 6-3 วนกี่รอบ รอบสุดท้าย speed เป็นเท่าไร แปลงเป็นเปอร์เซ็นต์ได้ 100 ไหม
+      และตัวอย่าง map(520, ...) ในสมุดได้เท่าไร
+    expectedAnswer: |-
+      5
+      1020
+      99
+      50
+    explanationTh: >-
+      speed เดินเป็น 0, 255, 510, 765, 1020 รอบถัดไปคือ 1275 ซึ่งไม่น้อยกว่า 1024 จึงหยุดที่ห้ารอบ มอเตอร์ไม่เคยได้ความเร็วเต็ม
+      map คิดด้วยจำนวนเต็ม 1020 × 100 ÷ 1023 = 99.7 ตัดเศษเหลือ 99 และ 520 × 100 ÷ 1023 = 50.8 เหลือ 50 ตามสมุด
+  parsons:
+    promptTh: >-
+      เรียง 6 บรรทัดใน setup() ให้มอเตอร์หมุนตามเข็มที่ครึ่งกำลัง ตั้งขาและ PWM ก่อน เลือกทิศ แล้วค่อยจ่ายความเร็ว
+    solutionLines:
+      - "pinMode(17, OUTPUT);"
+      - "pinMode(19, OUTPUT);"
+      - "ledcAttach(18, 5000, 10);"
+      - "digitalWrite(17, HIGH);"
+      - "digitalWrite(19, LOW);"
+      - "ledcWrite(18, 512);"
+misconceptions:
+  - id: MC-S7-11
+    wrongBeliefTh: >-
+      `IN1` กับ `IN2` เป็น `HIGH` ทั้งคู่ มอเตอร์จะหมุนแรงขึ้นสองเท่า
+    detectionSignal: >-
+      เขียน `digitalWrite` ให้ทั้งสองขาเป็น `HIGH` แล้วถามว่าทำไมมอเตอร์ไม่หมุน
+    socraticCounterQuestionTh: >-
+      ถ้าปลายทั้งสองของมอเตอร์อยู่ที่แรงดันเท่ากัน จะมีอะไรดันกระแสให้ไหลผ่านขดลวดไหม
+  - id: MC-S7-12
+    wrongBeliefTh: >-
+      `analogWrite(ENA, 512)` ทำให้ขาจ่ายแรงดัน 1.65 V นิ่ง ๆ
+    detectionSignal: >-
+      คิดว่า PWM คือการลดระดับแรงดัน หรือถามว่าทำไมมิเตอร์กับออสซิลโลสโคปเห็นไม่เหมือนกัน
+    socraticCounterQuestionTh: >-
+      ขาดิจิทัลมีได้กี่ระดับ ถ้ามีแค่ 0 กับ 3.3 V แล้วค่ากลาง ๆ มาจากไหน
+  - id: MC-S7-13
+    wrongBeliefTh: >-
+      แหล่งจ่ายมอเตอร์แยกจากบอร์ดอยู่แล้ว จึงไม่ต้องต่อ `GND` เข้าหากัน
+    detectionSignal: >-
+      วงจรไม่มีเส้น `GND` ร่วม → `circuit-alert` `l298n-missing-common-gnd`
+    socraticCounterQuestionTh: >-
+      หยุดก่อน! คำว่า 3.3 V ต้องวัดเทียบกับกราวด์ของใคร ถ้า L298N ไม่รู้ว่ากราวด์ของบอร์ดอยู่ตรงไหน ก็แยก HIGH กับ LOW ไม่ได้
+      ต่อ `GND` ของทั้งสามอย่างเข้าด้วยกันก่อนจ่ายไฟ
+    hardwareSafetyOverride: true
+  - id: MC-S7-14
+    wrongBeliefTh: >-
+      สมุดต่อจอ LCD กับ `Vusb` แล้วใช้ได้ บน ESP32 ก็ต่อ 5 V แบบเดียวกันได้
+    detectionSignal: >-
+      โมดูลจอที่เลี้ยง 5 V ต่อเข้า GPIO 21 กับ 22 ตรง ๆ → `circuit-alert` `i2c-five-volt-pullup`
+    socraticCounterQuestionTh: >-
+      หยุดก่อน! ตัวต้านทานดึงขึ้นบนโมดูลจะพา `SDA` กับ `SCL` ขึ้นไป 5 V แต่ขาของ ESP32 รับได้แค่ 3.3 V
+      ใช้จอที่ทำงานที่ 3.3 V หรือคั่นด้วยตัวแปลงระดับแรงดัน
+    hardwareSafetyOverride: true
+crossLanguageLinks:
+  - languageId: python
+    idiom: "MicroPython: PWM(Pin(18), freq=5000, duty_u16=32768)"
+    contrastTh: >-
+      MicroPython กำหนด duty เป็น 16 บิตเสมอ 0 ถึง 65535 ไม่ว่าฮาร์ดแวร์ข้างล่างจะละเอียดกี่บิต โค้ดจึงไม่ผูกกับเลข 1023
+      ค่าครึ่งกำลังคือ 32768 ถ้าเอา 512 จากสมุดมาใส่ตรง ๆ มอเตอร์จะแทบไม่ขยับ
+  - languageId: java
+    idiom: "Pi4J: Pwm config with a duty cycle in percent"
+    contrastTh: >-
+      Pi4J รับ duty เป็นเปอร์เซ็นต์ 0 ถึง 100 จึงไม่ต้องใช้ map เอง ความผิดพลาดเรื่องจำนวนบิตเลยไม่เกิด
+      แต่เราก็ไม่เห็นว่าข้างล่างละเอียดแค่ไหน
+  - languageId: rust
+    idiom: "embedded-hal: SetDutyCycle::set_duty_cycle_percent(50)"
+    contrastTh: >-
+      trait SetDutyCycle คืน Result ถ้าสั่งเกินค่าสูงสุดจะรู้จากค่าที่คืนมา ส่วนทิศของมอเตอร์มักเขียนเป็น enum
+      ที่มีแค่ Cw, Ccw, Brake และ Coast จึงสั่งคู่ขาที่ไม่มีความหมายไม่ได้
+layers:
+  history:
+    eraLabel: "1834–1987 · จากมอเตอร์ของ Jacobi ถึงจอ HD44780"
+    mdxSectionId: history-lab06
+    sourceRefs:
+      - "Jacobi, M. H. (1835). Mémoire sur l'application de l'électromagnétisme au mouvement des machines. Potsdam."
+      - "STMicroelectronics. L298 Dual Full-Bridge Driver, datasheet."
+      - "NXP Semiconductors. UM10204 I2C-bus specification and user manual."
+      - "Hitachi. HD44780U Dot Matrix Liquid Crystal Display Controller/Driver, datasheet."
+      - "สมุดปฏิบัติการวิชา 303203 มหาวิทยาลัยนเรศวร การทดลองที่ 6 หน้า 55–68"
+  lexicon:
+    - h-bridge
+    - pwm
+    - duty-cycle
+    - i2c
+    - pull-up
+  mentalModel:
+    visualizerKind: protocol-frame
+    mdxSectionId: mental-model-i2c
+  guidedLab:
+    starterCodePath: starter.ino
+    unlockCardIds:
+      - CARD-HW-L298N-HBRIDGE
+      - CARD-BUS-PWM-LEDC
+      - CARD-BUS-I2C-LCD
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        การขับมอเตอร์สลับทิศเหมือนถอยรถเข้าซอง เร่งไปข้างหน้า ผ่อนจนหยุด เปลี่ยนเกียร์ แล้วค่อยเร่งถอย
+        ถ้ากระชากเกียร์ทั้งที่รถยังพุ่ง ทั้งรถทั้งคนก็สะเทือน
+      tier2PinpointTh: >-
+        เริ่มจาก setup ถ้ายังไม่ผูกขา ENA กับ PWM ต่อให้คำนวณ duty ถูก ledcWrite ก็ไม่มีผล จากนั้นดู rampTo
+        ขาลงต้องใช้ก้าวติดลบ และเงื่อนไขของ while ต้องใช้ได้ทั้งสองทิศ สุดท้ายดู loop ว่าหมุนครบสองทิศหรือยัง
+      tier3MinimalSnippetTh: |-
+        ledcAttach(ENA_PIN, PWM_HZ, PWM_BITS);
+        int step = target > duty ? DUTY_STEP : -DUTY_STEP;
+        while (duty != target) { /* ... */ }
+        rampTo(0); runOneWay("CCW", LOW, HIGH);
+    benchTier: 2
+    diagramPath: ../../../iot/circuits/tier2-actuators-lcd.diagram.json
+    requiredPins:
+      - 17
+      - 19
+      - 18
+      - 21
+      - 22
+    deterministicChecks:
+      - id: one-full-cycle-loops-1
+        descriptionTh: >-
+          หนึ่งรอบต้องเร่งและผ่อนครบทั้ง CW และ CCW ขา IN1 กับ IN2 ตรงตาราง และจบด้วย LOW ทั้งคู่
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        expectedSerialLines:
+          - "t=1100 CW IN1=1 IN2=0 duty=1023"
+          - "t=2200 CW IN1=1 IN2=0 duty=0"
+          - "t=3800 CCW IN1=0 IN2=1 duty=1023"
+          - "t=4900 CCW IN1=0 IN2=1 duty=0"
+        expectedPinStates:
+          "17": LOW
+          "19": LOW
+      - id: second-cycle-repeats-loops-2
+        descriptionTh: >-
+          รอบที่สองต้องเริ่มที่ CW ใหม่ด้วยจังหวะเดิม
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        expectedSerialLines:
+          - "t=1100 CW IN1=1 IN2=0 duty=1023"
+          - "t=2200 CW IN1=1 IN2=0 duty=0"
+          - "t=3800 CCW IN1=0 IN2=1 duty=1023"
+          - "t=4900 CCW IN1=0 IN2=1 duty=0"
+          - "t=6501 CW IN1=1 IN2=0 duty=1023"
+          - "t=7601 CW IN1=1 IN2=0 duty=0"
+          - "t=9201 CCW IN1=0 IN2=1 duty=1023"
+          - "t=10301 CCW IN1=0 IN2=1 duty=0"
+        expectedPinStates:
+          "17": LOW
+          "19": LOW
+  professorDefense:
+    challengePromptTh: >-
+      วาดรูป H-bridge ให้เจ้ากบดู แล้วเล่าว่าตอนหมุนตามเข็มกระแสเดินผ่านสวิตช์ตัวไหนบ้าง ตอนทวนเข็มล่ะ
+      จากนั้นอธิบายว่า duty 512 จาก 1023 ทำให้มอเตอร์ช้าลงได้อย่างไร ทั้งที่ขามีแค่ HIGH กับ LOW
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมต้องพักให้มอเตอร์หยุดก่อนกลับทิศ และทำไมความถี่ 5000 Hz ถึงดีกว่า 10 Hz
+      edgeCaseProbeTh: >-
+        ต่อสายครบแต่ลืม GND ร่วม จะเห็นอาการอะไร และถ้าโมดูลจอเลี้ยงด้วย 5 V จะมีอะไรเกิดกับขา 21 กับ 22
+      memoryTraceProbeTh: >-
+        ลูป speed += 255 ในสมุดหยุดที่ค่าอะไร ไล่ค่า speed ทุกรอบพร้อม duty ที่ map คืนมา
+        แล้วบอกว่าต้องแก้ตรงไหนถึงจะได้ 100%
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: gear-ratio
+    titleTh: อัตราทดของเฟืองหลายชั้น
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      คำนวณอัตราทดในรูปที่ 6.3 ให้ได้ 80:1 โค้ดตั้งต้นผิดสองเรื่อง คือวิธีรวมแต่ละชั้น กับตัวไหนหารตัวไหน
+    starterCodePath: exercises/gear-ratio.starter.ino
+    solutionCodePath: exercises/gear-ratio.solved.ino
+    requiredPins: [18]
+    deterministicChecks:
+      - id: one-two-three-stages-loops-1
+        descriptionTh: 1, 2 และ 3 ชั้น ต้องได้ 4:1, 16:1 และ 80:1
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["4:1 -> 1500 rpm", "16:1 -> 375 rpm", "80:1 -> 75 rpm"]
+        expectedPinStates: {}
+  - id: lab06-1-direction
+    titleTh: การทดลองที่ 6-1 เลือกทิศ
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      โค้ดตามสมุดหน้า 64 ใช้ D5 กับ D6 รันแล้วดูลำดับ HIGH และ LOW ของขา 14 กับ 12 ในแท็บหน่วยความจำและบิต
+    starterCodePath: exercises/lab06-1-direction.ino
+    solutionCodePath: exercises/lab06-1-direction.ino
+    requiredPins: [14, 12]
+    deterministicChecks:
+      - id: one-round-ends-stopped-loops-1
+        descriptionTh: จบรอบแล้วทั้งสองขาเป็น LOW มอเตอร์หยุด
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: []
+        expectedPinStates: { "14": LOW, "12": LOW }
+  - id: esp32-direction
+    titleTh: เลือกทิศบนขาของ ESP32
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      มอเตอร์บนบอร์ดจำลองเบรกแทนที่จะหมุนทวนเข็ม เปิดตารางของ L298N แล้วแก้หนึ่งบรรทัด
+    starterCodePath: exercises/esp32-direction.starter.ino
+    solutionCodePath: exercises/esp32-direction.solved.ino
+    requiredPins: [17, 19, 18]
+    deterministicChecks:
+      - id: ends-counterclockwise-loops-1
+        descriptionTh: ตามเข็ม หยุด แล้วทวนเข็ม จบที่ IN1 LOW และ IN2 HIGH
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["CW IN1=1 IN2=0", "STOP IN1=0 IN2=0", "CCW IN1=0 IN2=1"]
+        expectedPinStates: { "17": LOW, "19": HIGH, "18": HIGH }
+  - id: lab06-2-average
+    titleTh: การทดลองที่ 6-2 แรงดันเฉลี่ย
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      ไล่ความเร็วด้วย analogWrite ตามสมุดหน้า 65 แล้วแก้สูตรแรงดันเฉลี่ยที่ได้ 0.00 เกือบทุกแถว
+    starterCodePath: exercises/lab06-2-average.starter.ino
+    solutionCodePath: exercises/lab06-2-average.solved.ino
+    requiredPins: [0, 14, 12]
+    deterministicChecks:
+      - id: four-speeds-loops-1
+        descriptionTh: 0, 341, 682 และ 1023 ต้องได้ 0.00, 1.10, 2.20 และ 3.30 V
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["speed=0 avg=0.00 V", "speed=341 avg=1.10 V", "speed=682 avg=2.20 V", "speed=1023 avg=3.30 V"]
+        expectedPinStates: { "14": HIGH, "12": LOW }
+  - id: pwm-ledc
+    titleTh: PWM แบบ ESP32
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ledcAttach ตั้งไว้ 8 บิตแต่เราส่ง 1023 เข้าไป แก้ตัวเลขหนึ่งตัวให้คำเตือนหายและมอเตอร์หมุนที่ครึ่งกำลัง
+    starterCodePath: exercises/pwm-ledc.starter.ino
+    solutionCodePath: exercises/pwm-ledc.solved.ino
+    requiredPins: [17, 19, 18]
+    deterministicChecks:
+      - id: full-then-half-loops-1
+        descriptionTh: 100% ได้ duty 1023 และ 50% ได้ 511 โดยไม่มีคำเตือน
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["100% duty=1023", "50% duty=511"]
+        expectedPinStates: { "17": HIGH, "19": LOW }
+  - id: lab06-3-lcd
+    titleTh: การทดลองที่ 6-3 สถานะบนจอ
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      โค้ดในสมุดไปไม่ถึง 1023 และล้างจอทิ้งตอนจบรอบ แก้ทั้งสองจุดแล้วดูจอ 20×4 บนบอร์ดจำลอง
+    starterCodePath: exercises/lab06-3-lcd.starter.ino
+    solutionCodePath: exercises/lab06-3-lcd.solved.ino
+    requiredPins: [0, 14, 12, 21, 22]
+    deterministicChecks:
+      - id: five-levels-loops-1
+        descriptionTh: ต้องได้ห้าระดับ และระดับสุดท้ายคือ 1023 หรือ 100%
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["speed=0 duty=0", "speed=256 duty=25", "speed=512 duty=50", "speed=768 duty=75", "speed=1023 duty=100"]
+        expectedPinStates: { "14": HIGH, "12": LOW }
+  - id: end-2-keyboard
+    titleTh: แบบฝึกหัดท้ายบท ข้อ 2 เลือกทิศด้วยแป้นพิมพ์
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      แป้น 1 หมุนตามเข็ม แป้น 2 หมุนทวนเข็ม ตอนนี้กดอะไรก็ได้ CW หมด
+    starterCodePath: exercises/end-2-keyboard.starter.ino
+    solutionCodePath: exercises/end-2-keyboard.solved.ino
+    requiredPins: [17, 19, 18]
+    deterministicChecks:
+      - id: key-two-loops-20
+        descriptionTh: ส่ง 2 มอเตอร์ต้องหมุนทวนเข็ม
+        allowedEvidenceTiers: [E3]
+        serialInput: "2"
+        expectedSerialLines: ["CCW"]
+        expectedPinStates: { "17": LOW, "19": HIGH, "18": HIGH }
+      - id: key-one-loops-20
+        descriptionTh: ส่ง 1 มอเตอร์ต้องหมุนตามเข็ม
+        allowedEvidenceTiers: [E3]
+        serialInput: "1"
+        expectedSerialLines: ["CW"]
+        expectedPinStates: { "17": HIGH, "19": LOW, "18": HIGH }
+      - id: stray-keys-loops-20
+        descriptionTh: แป้น 9 กับ Enter ต้องไม่ทำให้มอเตอร์ขยับหรือหยุด
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        serialInput: "19\n"
+        expectedSerialLines: ["CW"]
+        expectedPinStates: { "17": HIGH, "19": LOW, "18": HIGH }
+  - id: speed-keys
+    titleTh: ปุ่มเร่งและผ่อน
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      แป้น + กับ - ปรับความเร็วทีละ 20% ห้ามเกินช่วง 0 ถึง 100 และจอต้องไม่มีตัวอักษรเก่าค้าง ลองส่ง ++++++- ดู
+    starterCodePath: exercises/speed-keys.starter.ino
+    solutionCodePath: exercises/speed-keys.solved.ino
+    requiredPins: [17, 19, 18, 21, 22]
+    deterministicChecks:
+      - id: stops-at-one-hundred-loops-20
+        descriptionTh: กด + หกครั้งแล้วกด - หนึ่งครั้ง ต้องค้างที่ 100% แล้วลงมา 80%
+        allowedEvidenceTiers: [E3]
+        serialInput: "++++++-"
+        expectedSerialLines: ["speed 20%", "speed 40%", "speed 60%", "speed 80%", "speed 100%", "speed 100%", "speed 80%"]
+        expectedPinStates: { "17": HIGH, "19": LOW }
+      - id: never-below-zero-loops-20
+        descriptionTh: กด + แล้ว - สองครั้ง ต้องหยุดที่ 0% ไม่ติดลบ
+        allowedEvidenceTiers: [E3]
+        serialInput: "+--"
+        expectedSerialLines: ["speed 20%", "speed 0%", "speed 0%"]
+        expectedPinStates: { "17": HIGH, "19": LOW }
+      - id: zero-stops-at-once-loops-20
+        descriptionTh: แป้น 0 ต้องหยุดทันทีจากความเร็วไหนก็ได้
+        allowedEvidenceTiers: [E3]
+        minTier: 3
+        serialInput: "++0"
+        expectedSerialLines: ["speed 20%", "speed 40%", "speed 0%"]
+        expectedPinStates: { "17": HIGH, "19": LOW }

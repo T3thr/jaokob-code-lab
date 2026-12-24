@@ -13,10 +13,12 @@ import {
   TimingDiagram,
 } from "@/components/diagrams";
 import { CardRef, PeekProvider } from "@/components/PeekPreview";
+import { ScrollTable } from "@/components/ScrollTable";
 import { MentalModelSlot } from "@/components/studio/explorables";
 import { DeepDive, TrapCard } from "@/components/studio/LessonBlocks";
 import { Term } from "@/components/studio/LexiconTerm";
 import { Studio } from "@/components/studio/Studio";
+import { TryCode } from "@/components/studio/TryCode";
 import { toClientLesson } from "@/components/studio/types";
 import { WarmupSlot } from "@/components/studio/Warmup";
 import {
@@ -91,6 +93,7 @@ export default async function LessonPage({ params }: Props) {
             ...defaultMdxComponents,
             DeepDive,
             TrapCard,
+            TryCode,
             MentalModelSlot,
             Term,
             CardRef,
@@ -107,6 +110,7 @@ export default async function LessonPage({ params }: Props) {
                 {props.id === "primm-predict" && <WarmupSlot />}
               </>
             ),
+            table: ScrollTable,
             a: contentAnchor(bundle.mdxPath),
           }}
         />

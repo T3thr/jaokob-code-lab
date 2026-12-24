@@ -1,10 +1,26 @@
+"use client";
+
 import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import type { MasteryTier } from "@/components/tiers";
+import { useDepthOpen } from "./depth";
 
-/** Proofs, standards and datasheet detail a first read can skip; closed until the learner opens it. */
-export function DeepDive({ title, children }: { title: string; children: ReactNode }) {
+/** Proofs, standards and datasheet detail a first read can skip: closed at พื้นฐาน, open from `minTier` up. */
+export function DeepDive({
+  title,
+  minTier = 2,
+  children,
+}: {
+  title: string;
+  minTier?: MasteryTier;
+  children: ReactNode;
+}) {
   return (
-    <details className="group my-4 border-l-2 border-hairline-strong bg-surface">
+    <details
+      data-slot="deep-dive"
+      {...useDepthOpen(minTier)}
+      className="group my-4 border-l-2 border-hairline-strong bg-surface"
+    >
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 py-2 text-sm leading-6 font-medium transition-colors duration-150 hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">{title}</span>
         <ChevronDownIcon

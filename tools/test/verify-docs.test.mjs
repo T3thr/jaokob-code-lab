@@ -34,6 +34,17 @@ describe("verify-docs CLI", () => {
     expect(code).toBe(0);
   });
 
+  it("skips only apps/web/AGENTS.md, which next dev generates", () => {
+    const generated = "<!-- BEGIN:nextjs-agent-rules -->\ncosts \u0024 0\n";
+    const { code, out } = verify({ "apps/web/AGENTS.md": generated });
+    expect(out).toContain("0 errors");
+    expect(code).toBe(0);
+    const others = verify({ "AGENTS.md": generated, "apps/web/NOTES.md": generated });
+    expect(others.code).toBe(1);
+    expect(others.out).toContain('AGENTS.md: frontmatter "timestamp"');
+    expect(others.out).toContain('apps/web/NOTES.md: frontmatter "timestamp"');
+  });
+
   it("fails when a timestamp field is missing", () => {
     const { code, out } = verify({
       "docs/standards/2026-12-04-rules.md": `---\ncreated_at: "2026-12-04T19:21:21+07:00"\nupdated_at: "2026-12-04T19:21:21+07:00"\n---\n# x\n`,

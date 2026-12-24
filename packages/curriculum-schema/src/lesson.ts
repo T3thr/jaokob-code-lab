@@ -8,6 +8,7 @@ import {
   SchemaVersionSchema,
   StageNumberSchema,
   Timestamp07Schema,
+  uniqueIds,
 } from "./common.ts";
 
 /** One rung of the 3 Mastery Tiers (syllabus §1.2). */
@@ -95,12 +96,16 @@ export const VisualizerKindSchema = z.enum([
 export const PinStateSchema = z.enum(["HIGH", "LOW", "PWM", "INPUT_PULLUP"]);
 export type PinState = z.infer<typeof PinStateSchema>;
 const GpioSchema = z.int().min(0).max(39);
+/** Depth mode (1 พื้นฐาน, 2 ลงลึก, 3 มืออาชีพ) from which an exercise or a check applies. */
+const DepthTierSchema = z.union([z.literal(1), z.literal(2), z.literal(3)]);
 
 // Checks live inline in lesson.yaml as the single source of truth (REPO_ARCHITECTURE §4.2); DR-W3-003 settled this, so there is no separate tests.json.
 const checkBase = {
   id: KebabSlugSchema,
   descriptionTh: NonEmptyTextSchema,
   allowedEvidenceTiers: z.array(EvidenceTierSchema).min(1),
+  /** Absent means every depth tier runs the check. */
+  minTier: DepthTierSchema.optional(),
 };
 
 /** Standard C console check: feed stdin, compare the exact stdout (so a missing "\n" fails). */
@@ -112,6 +117,8 @@ export const MemoryCheckSchema = z.strictObject({
 
 export const CircuitCheckSchema = z.strictObject({
   ...checkBase,
+  /** Bytes waiting on the Serial port at reset, for Serial.available() and Serial.read(). */
+  serialInput: z.string().optional(),
   expectedSerialLines: z.array(z.string()),
   expectedPinStates: z.record(z.string().regex(/^(?:[0-9]|[1-3][0-9])$/), PinStateSchema),
 });
@@ -136,6 +143,43 @@ export const CircuitGuidedLabSchema = z.strictObject({
   requiredPins: z.array(GpioSchema).min(1),
   deterministicChecks: z.array(CircuitCheckSchema).min(1),
 });
+
+const exerciseBase = {
+  id: KebabSlugSchema,
+  titleTh: NonEmptyTextSchema,
+  kind: z.enum(["example", "modify", "drill", "challenge", "nu-lab"]),
+  minTier: DepthTierSchema.default(1),
+  descriptionTh: NonEmptyTextSchema.optional(),
+  starterCodePath: RelativePathSchema.optional(),
+  starterCode: NonEmptyTextSchema.optional(),
+  solutionCodePath: RelativePathSchema.optional(),
+  solutionCode: NonEmptyTextSchema.optional(),
+};
+const hasStarter = (exercise: { starterCodePath?: string; starterCode?: string }) =>
+  exercise.starterCodePath !== undefined || exercise.starterCode !== undefined;
+const STARTER_REQUIRED = {
+  message: "needs starterCodePath or starterCode",
+  path: ["starterCode"],
+};
+
+export const MemoryExerciseSchema = z
+  .strictObject({
+    ...exerciseBase,
+    stdin: z.string().optional(),
+    deterministicChecks: z.array(MemoryCheckSchema).min(1).optional(),
+  })
+  .refine(hasStarter, STARTER_REQUIRED);
+
+export const CircuitExerciseSchema = z
+  .strictObject({
+    ...exerciseBase,
+    /** What the bench's Serial input starts with; absent, the first check's. */
+    serialInput: z.string().optional(),
+    /** Absent: the exercise uses the guidedLab's requiredPins. */
+    requiredPins: z.array(GpioSchema).min(1).optional(),
+    deterministicChecks: z.array(CircuitCheckSchema).min(1).optional(),
+  })
+  .refine(hasStarter, STARTER_REQUIRED);
 
 const layersBase = {
   history: z.strictObject({
@@ -170,17 +214,25 @@ const lessonBase = {
 };
 
 /** content/languages/<lang>/tracks/<track>/modules/<module>/lesson.yaml — 5 depth layers, per workbench mode. */
-export const LessonManifestSchema = z.discriminatedUnion("workbenchMode", [
-  z.strictObject({
-    ...lessonBase,
-    workbenchMode: z.literal("code-and-memory"),
-    layers: z.strictObject({ ...layersBase, guidedLab: MemoryGuidedLabSchema }),
-  }),
-  z.strictObject({
-    ...lessonBase,
-    workbenchMode: z.literal("code-and-circuit"),
-    layers: z.strictObject({ ...layersBase, guidedLab: CircuitGuidedLabSchema }),
-  }),
-]);
+export const LessonManifestSchema = z
+  .discriminatedUnion("workbenchMode", [
+    z.strictObject({
+      ...lessonBase,
+      workbenchMode: z.literal("code-and-memory"),
+      layers: z.strictObject({ ...layersBase, guidedLab: MemoryGuidedLabSchema }),
+      exercises: z.array(MemoryExerciseSchema).optional(),
+    }),
+    z.strictObject({
+      ...lessonBase,
+      workbenchMode: z.literal("code-and-circuit"),
+      layers: z.strictObject({ ...layersBase, guidedLab: CircuitGuidedLabSchema }),
+      exercises: z.array(CircuitExerciseSchema).optional(),
+    }),
+  ])
+  .superRefine((lesson, ctx) => {
+    // Mapped to plain ids: the two branches' arrays are different types.
+    uniqueIds((lesson.exercises ?? []).map(({ id }) => ({ id })), ctx, "exercises");
+  });
 
 export type LessonManifest = z.infer<typeof LessonManifestSchema>;
+export type LessonExercise = NonNullable<LessonManifest["exercises"]>[number];

@@ -9,7 +9,7 @@ stageNumber: 0
 titleTh: "Stage 0: ซิลิคอน เลขฐานสอง และ LED ดวงแรกบน GPIO 23"
 titleEn: "Stage 0: Silicon, Binary & the First LED on GPIO 23"
 createdAt: "2026-12-10T17:56:38+07:00"
-updatedAt: "2026-12-22T22:42:44+07:00"
+updatedAt: "2026-12-25T02:29:43+07:00"
 workbenchMode: code-and-circuit
 masteryTiers:
   tier1:
@@ -17,14 +17,14 @@ masteryTiers:
       อธิบายว่าบิต 1 และ 0 คือแรงดัน 3.3 V และ 0 V บนขา GPIO แปลงเลขขา 23 เป็นฐาน 2 และ 16 ได้ และอธิบายหน้าที่ของ
       setup(), loop(), pinMode, digitalWrite, delay และ Serial.println ได้ทีละบรรทัด
     passCriteriaTh: >-
-      ทาย Predict กรณีไม่มี pinMode ได้ถูกพร้อมเหตุผล เรียง Parsons 5 บรรทัดได้ และแก้โค้ดตั้งต้นจน LED1 กะพริบได้
+      ทายผลกรณีไม่มี pinMode ได้ถูกพร้อมเหตุผล เรียงโค้ดสลับ 5 บรรทัดได้ และทำแบบฝึกของทุกตอนผ่านในระดับพื้นฐาน
   tier2:
     objectiveTh: >-
       เขียนสเก็ตช์ที่รายงานเลข 23 สามฐาน คำนวณกระแส LED ด้วยกฎของโอห์มได้ 5.91 mA และกะพริบ LED1 ตามจังหวะ 500 ms
       พร้อมรายงานสถานะทาง Serial
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 3 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว และ Virtual Bench วัดกระแส LED1 ได้ 5.91 mA
-      แล้วปลดล็อก CARD-TYPE-BIT-BYTE และ CARD-HW-RESISTOR-220
+      ผ่านชุดตรวจครบ 3 กรณีโดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว บอร์ดจำลองวัดกระแส LED1 ได้ 5.91 mA
+      และบอกช่วงกระแสของ LED จริงได้ แล้วปลดล็อกการ์ดอ้างอิง 2 ใบ
   tier3:
     objectiveTh: >-
       อธิบายว่าทำไม LED ต้องมีตัวต้านทานอนุกรม (แรงดันตกคร่อมไปข้างหน้า Vꜰ, งบออกแบบ 20 mA ต่อขา เทียบกับ 40 mA ซึ่งเป็นค่า typical ของ I_OH ในดาต้าชีต ไม่ใช่พิกัดสูงสุดที่รับประกัน) ทำไมขาไม่จ่ายไฟก่อน pinMode
@@ -37,7 +37,7 @@ primmWarmup:
       const int LED_PIN = 23;
 
       void setup() {
-        // pinMode(LED_PIN, OUTPUT);   <- บรรทัดนี้ถูกปิดไว้
+        // pinMode(LED_PIN, OUTPUT);   <- ปิดบรรทัดนี้ไว้
       }
 
       void loop() {
@@ -45,11 +45,11 @@ primmWarmup:
         delay(1000);
       }
     questionTh: >-
-      วงจรต่อ GPIO 23 ผ่าน 220 Ω ไปยัง LED1 ถูกต้องทุกเส้น แต่บรรทัด pinMode ถูกปิดไว้ ทายว่า LED1 จะติดหรือไม่ เพราะอะไร
+      วงจรต่อ GPIO 23 ผ่าน 220 Ω ไปยัง LED1 ถูกต้องทุกเส้น แต่มีคนปิดบรรทัด pinMode ไว้ ทายว่า LED1 จะติดหรือไม่ เพราะอะไร
     expectedAnswer: "ไม่ติด LED1 ดับตลอด"
     explanationTh: >-
       หลังรีเซ็ต ขา GPIO ของ ESP32 ยังไม่ได้เปิดวงจรขับเอาต์พุต (Output Driver) และ Arduino-ESP32 Core 3.x ตรวจผ่าน
-      ตัวจัดการขา (Peripheral Manager) ว่าขานี้ถูกตั้งเป็น GPIO แล้วหรือยัง ถ้ายัง digitalWrite จะไม่เขียนค่าลงขาเลย
+      ตัวจัดการขา (Peripheral Manager) ว่าขานี้ตั้งเป็น GPIO แล้วหรือยัง ถ้ายัง digitalWrite จะไม่เขียนค่าลงขาเลย
       จึงไม่มีแรงดัน 3.3 V ส่งไปที่ LED ตัวจำลองจะเตือน pin-not-output ที่บรรทัด digitalWrite ให้เห็นทันที
   parsons:
     promptTh: >-
@@ -69,6 +69,22 @@ misconceptions:
     socraticCounterQuestionTh: >-
       หยุดก่อน! ขา GPIO ควรจ่ายกระแสใช้งานไม่เกิน `20 mA` ถ้าไม่มีตัวต้านทาน `220 Ω` กระแสจะพุ่งจนขาพัง
       ลองคำนวณ `I = (3.3 - 2.0) ÷ 220` ดูว่าปลอดภัยขึ้นแค่ไหน
+    hardwareSafetyOverride: true
+  - id: MC-S0-05
+    wrongBeliefTh: >-
+      สั่ง `digitalWrite(23, HIGH)` แล้วไฟต้องออกที่ขาเสมอ
+    detectionSignal: >-
+      ไม่มี `pinMode(23, OUTPUT)` และตัวจำลองเตือน `pin-not-output`
+    socraticCounterQuestionTh: >-
+      ตอนเพิ่งเปิดเครื่อง ขา 23 อยู่ในโหมดรับเข้าหรือจ่ายออก? แล้วมีบรรทัดไหนเปลี่ยนโหมดให้หรือยัง?
+  - id: MC-S0-06
+    wrongBeliefTh: >-
+      บอร์ดรับไฟ `5 V` จาก USB ได้ จึงต่อ `5 V` เข้าขา `GPIO` ได้เหมือนกัน
+    detectionSignal: >-
+      มีสายจากขา `5V` หรืออุปกรณ์ 5 V เข้าขา GPIO → Hardware Safety Override (`circuit-alert` `five-volt-on-gpio`)
+    socraticCounterQuestionTh: >-
+      หยุดก่อน! ไฟ `5 V` จาก USB ต้องผ่านตัวแปลงไฟบนบอร์ดให้เหลือ `3.3 V` ก่อนถึงชิป ส่วนขา GPIO ต่อตรงเข้าชิป
+      และรับได้แค่ระดับ `3.3 V` ถอดสายเส้นนั้นออกก่อนจ่ายไฟ
     hardwareSafetyOverride: true
 crossLanguageLinks:
   - languageId: python
@@ -198,3 +214,135 @@ layers:
       edgeCaseAwarenessMax: 4
       terminologyClarityMax: 2
       passingScore: 8
+exercises:
+  - id: steady-light
+    titleTh: ไฟดวงแรกที่ติดค้าง
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      รันแล้วดู LED1 กับกระแส 5.91 mA บนบอร์ดจำลอง จากนั้นเปลี่ยน HIGH เป็น LOW แล้วรันใหม่
+    starterCodePath: exercises/steady-light.ino
+    solutionCodePath: exercises/steady-light.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: stays-on-loops-1
+        descriptionTh: พิมพ์ LED1 ON และขา 23 ค้างที่ HIGH
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["LED1 ON"]
+        expectedPinStates: { "23": HIGH }
+  - id: wake-the-pin
+    titleTh: ปลุกขา 23
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      สั่ง HIGH แล้วแต่ LED1 ยังดับ เติมหนึ่งบรรทัดให้ขาพร้อมจ่ายไฟ
+    starterCodePath: exercises/wake-the-pin.starter.ino
+    solutionCodePath: exercises/wake-the-pin.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: pin-drives-loops-1
+        descriptionTh: ขา 23 เป็น HIGH และไม่มีข้อความจากตัวแปลภาษา
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["ready"]
+        expectedPinStates: { "23": HIGH }
+  - id: zero-milliamp
+    titleTh: กระแสที่คำนวณได้ศูนย์
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      สูตรดูถูกแต่ Serial บอก 0.00 mA แก้ให้ได้กระแสจริงของ LED2 ที่ต่อผ่าน 330 Ω
+    starterCodePath: exercises/zero-milliamp.starter.ino
+    solutionCodePath: exercises/zero-milliamp.solved.ino
+    requiredPins: [26]
+    deterministicChecks:
+      - id: led2-current-loops-1
+        descriptionTh: ต้องได้ 3.94 mA
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["I = 3.94 mA"]
+        expectedPinStates: {}
+  - id: smallest-resistor
+    titleTh: ตัวต้านทานต่ำสุดที่ยังปลอดภัย
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      กลับสูตรเป็น R = V ÷ I แล้วหาค่าต่ำสุดที่กระแสไม่เกิน 20 mA และ 10 mA ระวังเรื่องหน่วย
+    starterCodePath: exercises/smallest-resistor.starter.ino
+    solutionCodePath: exercises/smallest-resistor.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: two-limits-loops-1
+        descriptionTh: 20 mA ต้องได้ 65 Ω และ 10 mA ต้องได้ 130 Ω
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["20 mA -> 65 ohm", "10 mA -> 130 ohm"]
+        expectedPinStates: {}
+  - id: pin-26-three-bases
+    titleTh: เลขขา 26 สามหน้าตา
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      แปลง 26 เป็นฐานสองและฐานสิบหกบนกระดาษก่อน แล้วให้ Serial.print ตรวจให้
+    starterCodePath: exercises/pin-26-three-bases.starter.ino
+    solutionCodePath: exercises/pin-26-three-bases.solved.ino
+    requiredPins: [26]
+    deterministicChecks:
+      - id: three-faces-loops-1
+        descriptionTh: ต้องได้ 0b11010 และ 0x1A
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["GPIO 26 = 0b11010 = 0x1A"]
+        expectedPinStates: {}
+  - id: missing-dark
+    titleTh: ไฟที่ดับไม่ทันเห็น
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      LED1 ดูเหมือนติดค้างทั้งที่มีคำสั่ง LOW อ่านเวลาใน Serial แล้วเติมบรรทัดที่ขาด
+    starterCodePath: exercises/missing-dark.starter.ino
+    solutionCodePath: exercises/missing-dark.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: first-blink-loops-1
+        descriptionTh: ติดที่ 0 ms และดับที่ 500 ms
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["ON  t=0", "OFF t=500"]
+        expectedPinStates: { "23": LOW }
+      - id: dark-half-second-loops-2
+        descriptionTh: รอบที่สองต้องเริ่มที่ 1001 ms ไม่ใช่ 501
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["ON  t=0", "OFF t=500", "ON  t=1001", "OFF t=1501"]
+        expectedPinStates: { "23": LOW }
+      - id: still-steady-loops-3
+        descriptionTh: รอบที่สามยังตรงจังหวะเดิมที่ 2002 ms
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        expectedSerialLines: ["ON  t=0", "OFF t=500", "ON  t=1001", "OFF t=1501", "ON  t=2002", "OFF t=2502"]
+        expectedPinStates: { "23": LOW }
+  - id: heartbeat
+    titleTh: จังหวะหัวใจ
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      ติดสั้นสองครั้งแล้วพักยาว หนึ่งรอบต้องยาว 1000 ms เท่าเดิม
+    starterCodePath: exercises/heartbeat.starter.ino
+    solutionCodePath: exercises/heartbeat.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: two-beats-loops-1
+        descriptionTh: ตุบ ตับ แล้วพัก จบรอบที่ 1000 ms
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["tup", "tap", "next at 1000"]
+        expectedPinStates: { "23": LOW }
+  - id: real-led-range
+    titleTh: LED จริงไม่ได้มีค่าเดียว
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      คำนวณช่วงกระแสเมื่อ LED กับตัวต้านทานคลาดเคลื่อนตามดาต้าชีต แล้วบอกว่ากรณีแย่สุดยังไม่เกิน 20 mA ไหม
+    starterCodePath: exercises/real-led-range.starter.ino
+    solutionCodePath: exercises/real-led-range.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: three-currents-loops-1
+        descriptionTh: ต้องได้ 6.82, 5.00 และกรณีแย่สุด 7.18 mA
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["1.8 V -> 6.82 mA", "2.2 V -> 5.00 mA", "worst -> 7.18 mA"]
+        expectedPinStates: {}

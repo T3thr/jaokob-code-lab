@@ -322,6 +322,32 @@ describe("Golden Scenario Eval: 20 cases × 5 buckets (offline engine)", () => {
     expect(earned / max).toBeGreaterThanOrEqual(0.85);
   });
 
+  it.each([2, 3] as const)("depth %i keeps every state, hint tier and gate, and only deepens the question", (depthTier) => {
+    let deeper = 0;
+    for (const c of CASES) {
+      const base = LocalDeterministicHintEngine.respond(turnOf(c));
+      const deep = LocalDeterministicHintEngine.respond({ ...turnOf(c), depthTier });
+      expect([deep.mascot_state, deep.hint_tier_used, deep.referenced_pins], c.name).toEqual([
+        base.mascot_state,
+        base.hint_tier_used,
+        base.referenced_pins,
+      ]);
+      expect(deep.reply_th.startsWith(base.reply_th), c.name).toBe(true);
+      expect(deep.reply_th.length, c.name).toBeLessThanOrEqual(400);
+      for (const value of Object.values(score(c, deep))) if (value) expect(value[0], c.name).toBe(value[1]);
+      if (deep.follow_up_question_th !== base.follow_up_question_th) deeper += 1;
+      // Someone giving up, asking for the answer or wiring 5 V needs the same words at any depth.
+      if (c.bucket !== "right-output") expect(deep, c.name).toEqual(base);
+    }
+    expect(deeper).toBe(4);
+    const stuck = turnOf({ ...(CASES[0] as GoldenCase), turn: { message: "ช่วยดูหน่อย", hintTier: 2 } });
+    const [base, deep] = [stuck, { ...stuck, depthTier }].map((turn) => LocalDeterministicHintEngine.respond(turn));
+    expect(deep?.hint_tier_used).toBe(2);
+    expect(deep?.reply_th).toBe(base?.reply_th);
+    expect(deep?.follow_up_question_th).not.toBe(base?.follow_up_question_th);
+    expect(deep?.follow_up_question_th.match(/\?/g)).toHaveLength(1);
+  });
+
   it("is deterministic: the same turn gives byte-identical responses", () => {
     for (const c of CASES)
       expect(JSON.stringify(LocalDeterministicHintEngine.respond(turnOf(c)))).toBe(

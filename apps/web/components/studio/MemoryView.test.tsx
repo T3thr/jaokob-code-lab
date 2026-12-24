@@ -362,3 +362,13 @@ int main(void) {
     expect(document.querySelector('[aria-current="step"]')?.textContent).toContain("บรรทัด 4");
   });
 });
+
+describe("<MemoryView /> reading order (DR-W14-001)", () => {
+  it("shows the variables before the drawing of the run, and names its slider", () => {
+    mount({ result: atm() });
+    const stack = document.querySelector('section[aria-label="Call stack"]');
+    const flow = document.querySelector('[data-slot="execution-flow"]');
+    expect(stack && flow && stack.compareDocumentPosition(flow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelector('input[type="range"]')?.getAttribute("name")).toBe("trace-step");
+  });
+});

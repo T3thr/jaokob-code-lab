@@ -164,6 +164,7 @@ export function Slider({
   step?: number;
   onChange: (value: number) => void;
 }) {
+  const id = useId();
   return (
     <label className="grid text-sm">
       <span className="flex flex-wrap items-baseline justify-between gap-2">
@@ -172,6 +173,7 @@ export function Slider({
       </span>
       <input
         type="range"
+        id={id}
         min={0}
         max={max}
         step={step}

@@ -8,7 +8,7 @@ stageNumber: 5
 titleTh: "Stage 5: Interrupt, รีเลย์ และมอเตอร์"
 titleEn: "Stage 5: Interrupts, Relay & DC Motor"
 createdAt: "2026-12-22T23:50:17+07:00"
-updatedAt: "2026-12-23T06:52:15+07:00"
+updatedAt: "2026-12-25T02:29:43+07:00"
 workbenchMode: code-and-circuit
 masteryTiers:
   tier1:
@@ -16,13 +16,13 @@ masteryTiers:
       บอกได้ว่าอินเทอร์รัปต์ต่างจากการวนอ่านปุ่มอย่างไร รู้ว่ารีเลย์ Active-Low ทำงานเมื่อขาเป็น LOW และอ่านตาราง IN1, IN2,
       ENA ของ L298N ได้
     passCriteriaTh: >-
-      ทาย Predict สถานะรีเลย์กับมอเตอร์ได้ถูก เรียง Parsons ธง volatile ได้ และแก้โค้ดตั้งต้นจนกด BTN1 ค้างแล้วรีเลย์ปล่อย
+      ทายสถานะรีเลย์กับมอเตอร์ก่อนรันได้ถูก เรียงโค้ดสลับของธง volatile ได้ และทำแบบฝึกของทุกตอนผ่านในระดับพื้นฐาน
   tier2:
     objectiveTh: >-
       เขียนปุ่มหยุดด้วย ISR ที่กรองการกระเด้ง สั่งรีเลย์และมอเตอร์ตามตารางขั้นโดยไม่มี delay() ใน loop()
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 6 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว
-      และไม่มี circuit-alert แล้วปลดล็อกการ์ด 5 ใบของด่านนี้
+      ผ่านชุดตรวจครบ 6 กรณีโดยไม่มีข้อความจากตัวแปลภาษาและไม่มีคำเตือนความปลอดภัยของวงจร และเร่งผ่อนมอเตอร์ได้ทั้งสองทิศ
+      แล้วปลดล็อกการ์ดอ้างอิง 5 ใบ
   tier3:
     objectiveTh: >-
       อธิบายแรงดันย้อนกลับของคอยล์ด้วย V = -L × (dI ÷ dt) อธิบายว่า volatile ไม่เท่ากับ atomic ทำไมต้องมี IRAM_ATTR
@@ -257,3 +257,142 @@ layers:
       edgeCaseAwarenessMax: 4
       terminologyClarityMax: 2
       passingScore: 8
+exercises:
+  - id: note-on-the-door
+    titleTh: โน้ตหนึ่งใบจาก ISR
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      กดปุ่มระหว่างที่ loop() ติดงาน 500 ms การกดก็ไม่หาย ลองปิดบรรทัด attachInterrupt แล้วตรวจใหม่
+    starterCodePath: exercises/note-on-the-door.ino
+    solutionCodePath: exercises/note-on-the-door.ino
+    requiredPins: [4]
+    deterministicChecks:
+      - id: note-waits-loops-3-btn1-tap-100-150
+        descriptionTh: กดที่ 100 ms ปล่อยที่ 150 ms loop() เห็นโน้ตที่ 500 ms
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["saw the note at 500"]
+        expectedPinStates: { "4": INPUT_PULLUP }
+  - id: quiet-isr
+    titleTh: ISR ที่ทำงานเกินหน้าที่
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ย้ายงานพิมพ์ออกจาก ISR ให้เหลือแค่ตั้งธง แล้วให้ loop() เป็นคนพิมพ์
+    starterCodePath: exercises/quiet-isr.starter.ino
+    solutionCodePath: exercises/quiet-isr.solved.ino
+    requiredPins: [4]
+    deterministicChecks:
+      - id: loop-does-the-talking-tick-10-loops-30-btn1-tap-100-200
+        descriptionTh: กดหนึ่งครั้ง loop() พิมพ์หนึ่งบรรทัด
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["loop prints"]
+        expectedPinStates: { "4": INPUT_PULLUP }
+      - id: nobody-presses-loops-10
+        descriptionTh: ไม่กดก็ต้องเงียบ
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: []
+        expectedPinStates: { "4": INPUT_PULLUP }
+  - id: bounce-filter
+    titleTh: กรองขอบที่กระเด้ง
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      การกดสองครั้งให้ขอบมาหกขอบ เติมบรรทัดที่ทิ้งขอบซึ่งมาภายใน 50 ms
+    starterCodePath: exercises/bounce-filter.starter.ino
+    solutionCodePath: exercises/bounce-filter.solved.ino
+    requiredPins: [4]
+    deterministicChecks:
+      - id: two-presses-loops-1
+        descriptionTh: เหลือแค่ขอบที่ 1000 กับ 1500
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["press at 1000", "press at 1500"]
+        expectedPinStates: {}
+  - id: two-switch-lamp
+    titleTh: หลอดไฟสองสวิตช์
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      แป้น 1 หรือ 2 สลับไฟได้ทั้งคู่ แก้ให้ไฟดับได้ และปล่อยรีเลย์ตั้งแต่เปิดเครื่อง
+    starterCodePath: exercises/two-switch-lamp.starter.ino
+    solutionCodePath: exercises/two-switch-lamp.solved.ino
+    requiredPins: [16]
+    deterministicChecks:
+      - id: quiet-at-boot-loops-10
+        descriptionTh: ไม่มีใครกด รีเลย์ต้องปล่อย
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: []
+        expectedPinStates: { "16": HIGH }
+      - id: on-then-off-loops-10
+        descriptionTh: แป้น 1 เปิด แป้น 2 ปิด
+        allowedEvidenceTiers: [E3]
+        serialInput: "12"
+        expectedSerialLines: ["Lamp ON", "Lamp OFF"]
+        expectedPinStates: { "16": HIGH }
+      - id: enter-is-ignored-loops-10
+        descriptionTh: Enter ที่ตามมาไม่นับเป็นการกด
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        serialInput: "1\n"
+        expectedSerialLines: ["Lamp ON"]
+        expectedPinStates: { "16": LOW }
+  - id: turn-left
+    titleTh: สั่งให้หมุนทวนเข็ม
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ENA ทำงานแล้วแต่มอเตอร์เบรกอยู่กับที่ แก้ IN1 กับ IN2 ตามตารางทิศ
+    starterCodePath: exercises/turn-left.starter.ino
+    solutionCodePath: exercises/turn-left.solved.ino
+    requiredPins: [17, 19, 18]
+    deterministicChecks:
+      - id: counterclockwise-loops-1
+        descriptionTh: IN1 เป็น LOW และ IN2 เป็น HIGH
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["CCW 75%"]
+        expectedPinStates: { "17": LOW, "19": HIGH }
+  - id: rest-before-reverse
+    titleTh: พักก่อนกลับทิศ
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เพิ่มช่วงพัก 500 ms ระหว่างตามเข็มกับทวนเข็ม เพื่อไม่ให้กระแสกระชาก
+    starterCodePath: exercises/rest-before-reverse.starter.ino
+    solutionCodePath: exercises/rest-before-reverse.solved.ino
+    requiredPins: [17, 19, 18]
+    deterministicChecks:
+      - id: stops-in-between-loops-1
+        descriptionTh: ตามเข็ม พักที่ 1000 ms แล้วทวนเข็มที่ 1500 ms
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["t=0 CW", "t=1000 STOP", "t=1500 CCW"]
+        expectedPinStates: { "17": LOW, "19": HIGH }
+  - id: ramp-up
+    titleTh: เร่งให้ถึงค่าสูงสุดจริง
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      บวกทีละ 255 แล้วจบที่ 1020 เปลี่ยนขนาดก้าวให้ลงที่ 1023 พอดี
+    starterCodePath: exercises/ramp-up.starter.ino
+    solutionCodePath: exercises/ramp-up.solved.ino
+    requiredPins: [17, 19, 18]
+    deterministicChecks:
+      - id: reaches-the-top-loops-1
+        descriptionTh: ก้าวสุดท้ายต้องเป็น 1023
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["top=1023"]
+        expectedPinStates: { "17": HIGH, "19": LOW }
+  - id: ramp-both-ways
+    titleTh: เร่งแล้วผ่อนทั้งสองทิศ
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      เขียน ramp() ให้เร่งขึ้นและผ่อนลงจนหยุดสนิท แล้วใช้ซ้ำกับทั้งสองทิศ
+    starterCodePath: exercises/ramp-both-ways.starter.ino
+    solutionCodePath: exercises/ramp-both-ways.solved.ino
+    requiredPins: [17, 19, 18]
+    deterministicChecks:
+      - id: both-ramps-loops-1
+        descriptionTh: แต่ละทิศขึ้นถึง 1023 แล้วลงถึง 0
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["CW top=1023 end=0", "CCW top=1023 end=0"]
+        expectedPinStates: { "17": LOW, "19": HIGH }

@@ -1,0 +1,415 @@
+# Lesson manifest · LessonManifestSchema (code-and-memory) · สมุดปฏิบัติการ 303203 การทดลองที่ 4 หน้า 31–38
+schemaVersion: "1.0.0"
+id: nu-303203-stage-04-lab04-functions-modules
+languageId: c-cpp
+trackId: nu-303203
+moduleId: stage-04-lab04-functions-modules
+stageNumber: 4
+titleTh: "Stage 4: การทดลองที่ 4 ฟังก์ชัน โมดูล และการส่งที่อยู่"
+titleEn: "Stage 4: Lab 4, Functions, Modules & Passing Addresses"
+createdAt: "2026-12-24T18:49:49+07:00"
+updatedAt: "2026-12-24T18:52:07+07:00"
+workbenchMode: code-and-memory
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      เขียนฟังก์ชันที่รับพารามิเตอร์และคืนค่าได้ วางต้นแบบถูกที่ และส่งที่อยู่ด้วย & ให้ฟังก์ชันเขียนกลับมาถึงกล่องของ main
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเครื่องคิดเลขแยกโมดูลครบ 8 กรณี และทำการทดลองที่ 4-1 ถึง 4-4 กับแบบฝึกหัดท้ายบทผ่านในระดับพื้นฐาน
+  tier2:
+    objectiveTh: >-
+      ตอบคำถามท้ายบทได้ว่า a กับ b ในแต่ละฟังก์ชันเป็นคนละกล่องหรือไม่ และใช้ตัวชี้ส่งผลลัพธ์กลับมากกว่าหนึ่งค่า
+    passCriteriaTh: >-
+      ผ่านกรณีขอบทุกข้อ ทั้งค่าสูงสุดที่อยู่คนละตำแหน่ง เลขติดลบล้วน ความยาว 0 และฟังก์ชัน minMax ที่คืนสองค่า
+  tier3:
+    objectiveTh: >-
+      อธิบายอายุของ Stack Frame ความต่างของ void f() กับ void f(void) ก่อนและหลัง C23 เหตุผลที่คืนรหัสสถานะแทน exit()
+      และเทียบการส่งค่ากับ Python, Java และ Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2)
+primmWarmup:
+  predict:
+    code: |-
+      #include <stdio.h>
+
+      void addTen(int n) {
+          n = n + 10;
+      }
+
+      int addTenBack(int n) {
+          return n + 10;
+      }
+
+      void addTenAt(int *p) {
+          *p = *p + 10;
+      }
+
+      int main(void) {
+          int n = 1;
+          addTen(n);
+          printf("%d\n", n);
+          addTenBack(n);
+          printf("%d\n", n);
+          n = addTenBack(n);
+          printf("%d\n", n);
+          addTenAt(&n);
+          printf("%d\n", n);
+          return 0;
+      }
+    questionTh: >-
+      ฟังก์ชันสามตัวตั้งใจบวก 10 เหมือนกัน แต่กล่อง n ใน main เปลี่ยนเมื่อไรบ้าง ทายเลขทั้งสี่บรรทัด
+    expectedAnswer: |-
+      1
+      1
+      11
+      21
+    explanationTh: >-
+      addTen ได้สำเนาของ 1 ไป บวกแล้วสำเนาก็หายไปพร้อมฟังก์ชัน main จึงยังเป็น 1 ครั้งที่สอง addTenBack คืน 11 กลับมา
+      แต่ไม่มีใครรับ ค่านั้นถูกทิ้ง ครั้งที่สามมี n = มารับ จึงเป็น 11 ครั้งสุดท้ายส่งที่อยู่ของ n ไป *p คือกล่อง n
+      ตัวจริง ฟังก์ชันจึงแก้ได้โดยไม่ต้องคืนค่า ได้ 21
+  parsons:
+    promptTh: >-
+      เรียง 6 บรรทัดนี้เป็นฟังก์ชันหาค่าสูงสุดของการทดลองที่ 4-3 เริ่มจากสมมติว่า x มากที่สุด แล้วเทียบ y ก่อน z
+    solutionLines:
+      - "int maximum(int x, int y, int z) {"
+      - "int max = x;"
+      - "if (y > max) max = y;"
+      - "if (z > max) max = z;"
+      - "return max;"
+      - "}"
+misconceptions:
+  - id: MC-S4-11
+    wrongBeliefTh: >-
+      ตัวแปร `a` ใน `main` กับ `a` ใน `add` เป็นตัวเดียวกันเพราะชื่อเหมือนกัน
+    detectionSignal: >-
+      แก้พารามิเตอร์ในฟังก์ชันแล้วคาดว่าตัวแปรใน `main` จะเปลี่ยนตาม
+    socraticCounterQuestionTh: >-
+      เปิดแท็บหน่วยความจำตอนอยู่ใน `add` ดูสิ มีกล่องชื่อ `a` กี่ใบ อยู่ในเฟรมเดียวกันหรือคนละเฟรม
+  - id: MC-S4-12
+    wrongBeliefTh: >-
+      คำนวณผลเก็บไว้ในฟังก์ชันแล้ว ผู้เรียกจะได้ค่านั้นเอง ไม่ต้อง `return`
+    detectionSignal: >-
+      ฟังก์ชันชนิด `int` ไม่มี `return` หรือเรียก `add(x, y);` โดยไม่เก็บผล
+    socraticCounterQuestionTh: >-
+      กล่อง `c` อยู่ในเฟรมของ `add` พอ `add` จบ กล่องนั้นไปไหน แล้ว `main` จะไปหยิบผลจากที่ไหน
+  - id: MC-S4-13
+    wrongBeliefTh: >-
+      ใน `getData(int* a, int* b)` ต้องเขียน `scanf("%d %d", &a, &b)` เพราะ `scanf` ต้องมี `&` เสมอ
+    detectionSignal: >-
+      ใส่ `&` หน้าตัวแปรที่เป็นตัวชี้อยู่แล้ว
+    socraticCounterQuestionTh: >-
+      `scanf` อยากได้ที่อยู่ของกล่องใน `main` ตอนนี้ `a` เก็บอะไรอยู่ ถ้าเอา `&` ไปใส่ข้างหน้าอีก จะได้ที่อยู่ของอะไร
+  - id: MC-S4-14
+    wrongBeliefTh: >-
+      `float dvd(int a, int b) { return a / b; }` ได้ทศนิยมเพราะฟังก์ชันคืน `float`
+    detectionSignal: >-
+      7 หาร 2 ได้ 3.00
+    socraticCounterQuestionTh: >-
+      ตอนคำนวณ `a / b` ทั้งสองตัวเป็นชนิดอะไร เศษหายไปก่อนหรือหลังแปลงเป็น `float`
+crossLanguageLinks:
+  - languageId: python
+    idiom: "def, call by sharing, return a, b"
+    contrastTh: >-
+      Python ไม่ต้องมีต้นแบบ แต่ต้อง def ก่อนถึงบรรทัดที่เรียก ฟังก์ชันคืนหลายค่าได้เลยด้วย return low, high จึงไม่ต้องใช้
+      ตัวชี้แบบ minMax ตัวเลขที่ส่งเข้าไปแก้ในฟังก์ชันแล้วไม่กระทบผู้เรียก แต่ list ที่ส่งเข้าไป append ในฟังก์ชันจะเห็นผลข้างนอก
+  - languageId: java
+    idiom: "Methods in a class, always pass by value"
+    contrastTh: >-
+      Java เรียกว่าเมธอดและต้องอยู่ในคลาส เขียนไว้ตรงไหนของคลาสก็เรียกได้ ไม่ต้องมีต้นแบบ ส่งค่าแบบสำเนาเสมอ และไม่มี &
+      ให้ขอที่อยู่ของ int จึงเขียน swap สำหรับ int สองตัวไม่ได้ ต้องคืนค่าหรือห่อไว้ในวัตถุ
+  - languageId: rust
+    idiom: "&mut borrows, tuples, Result"
+    contrastTh: >-
+      Rust เขียน fn get_data(a: &mut i32) และผู้เรียกต้องเขียน get_data(&mut a) เห็นชัดทั้งสองฝั่งว่าค่าจะเปลี่ยน
+      คอมไพเลอร์รับประกันว่าที่อยู่นั้นยังใช้ได้ ส่วนการหารที่อาจล้มเหลวคืน Result แทนการคืน 0 หรือ 1 แล้วหวังว่าผู้เรียกจะตรวจ
+layers:
+  history:
+    eraLabel: "1951–1989 · จาก subroutine บน EDSAC ถึงต้นแบบฟังก์ชัน"
+    mdxSectionId: history-lab04
+    sourceRefs:
+      - "Wilkes, M. V., Wheeler, D. J. & Gill, S. (1951). The Preparation of Programs for an Electronic Digital Computer. Addison-Wesley."
+      - "Parnas, D. L. (1972). On the Criteria To Be Used in Decomposing Systems into Modules. Communications of the ACM 15(12)."
+      - "ISO/IEC 9899:2018 §6.5.2.2 Function calls, §6.7.6.3 Function declarators, §6.9.1 Function definitions."
+      - "สมุดปฏิบัติการวิชา 303203 มหาวิทยาลัยนเรศวร การทดลองที่ 4 หน้า 31–38"
+  lexicon:
+    - hexadecimal
+    - stack
+    - pointer
+    - address-of
+    - dereference
+    - compiler
+  mentalModel:
+    visualizerKind: call-stack
+    mdxSectionId: mental-model-two-boxes
+  guidedLab:
+    starterCodePath: starter.c
+    unlockCardIds:
+      - CARD-C-MODULAR-FUNC
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        โปรแกรมนี้เหมือนครัวร้านอาหาร calc คือหัวหน้าครัวที่รับออร์เดอร์แล้วส่งต่อให้คนทำแต่ละอย่าง ตอนนี้ครัวยังไม่มีคนคูณ
+        กับคนหาร และหัวหน้าครัวตอบออร์เดอร์ที่ไม่มีในเมนูว่า "ได้ค่ะ" ทั้งที่ไม่มีใครทำ
+      tier2PinpointTh: >-
+        เริ่มจากต้นแบบสองบรรทัดด้านบนให้หน้าตาเหมือน add กับ sub แล้วเขียนตัวจริงใต้ sub ใน dvd ต้องแปลง a เป็น float
+        ก่อนถึงเครื่องหมายหาร ส่วนใน calc กรณี 4 ต้องตรวจ num2 ก่อนเรียก dvd และ return 0 ทั้งในกรณีหารด้วยศูนย์และใน default
+        เพื่อบอก main ว่าไม่มีผลลัพธ์ให้พิมพ์
+      tier3MinimalSnippetTh: |-
+        float dvd(int a, int b) { return (float)a / b; }
+        /* ใน calc */
+        case 3: *result = mul(num1, num2); break;
+        default: printf("Option not available\n"); return 0;
+    deterministicChecks:
+      - id: adds
+        descriptionTh: >-
+          เมนู 1 กับ 7 และ 5 ต้องได้ 12.00
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "1\n7 5\n"
+        expectedStdout: "1. ADD  2. SUBTRACT  3. MULTIPLY  4. DIVIDE\nPlease type your choice: Please enter two integer numbers: ** In main result is:  12.00\n"
+      - id: subtracts-below-zero
+        descriptionTh: >-
+          เมนู 2 กับ 5 และ 7 ต้องได้ -2.00
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "2\n5 7\n"
+        expectedStdout: "1. ADD  2. SUBTRACT  3. MULTIPLY  4. DIVIDE\nPlease type your choice: Please enter two integer numbers: ** In main result is:  -2.00\n"
+      - id: multiplies
+        descriptionTh: >-
+          เมนู 3 กับ 6 และ 7 ต้องได้ 42.00 ไม่ใช่ 3.00 ที่สมุดใส่ไว้ชั่วคราว
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "3\n6 7\n"
+        expectedStdout: "1. ADD  2. SUBTRACT  3. MULTIPLY  4. DIVIDE\nPlease type your choice: Please enter two integer numbers: ** In main result is:  42.00\n"
+      - id: divides-with-a-fraction
+        descriptionTh: >-
+          เมนู 4 กับ 7 และ 2 ต้องได้ 3.50 เศษต้องไม่หาย
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "4\n7 2\n"
+        expectedStdout: "1. ADD  2. SUBTRACT  3. MULTIPLY  4. DIVIDE\nPlease type your choice: Please enter two integer numbers: ** In main result is:   3.50\n"
+      - id: divides-by-zero
+        descriptionTh: >-
+          เมนู 4 กับ 9 และ 0 ต้องแจ้ง Error และ main ต้องไม่พิมพ์ผลลัพธ์
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "4\n9 0\n"
+        expectedStdout: "1. ADD  2. SUBTRACT  3. MULTIPLY  4. DIVIDE\nPlease type your choice: Please enter two integer numbers: Error: divide by zero\n"
+      - id: zero-divided-by-something
+        descriptionTh: >-
+          เมนู 4 กับ 0 และ 5 หารได้ตามปกติ ต้องได้ 0.00
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "4\n0 5\n"
+        expectedStdout: "1. ADD  2. SUBTRACT  3. MULTIPLY  4. DIVIDE\nPlease type your choice: Please enter two integer numbers: ** In main result is:   0.00\n"
+      - id: option-nine
+        descriptionTh: >-
+          เมนู 9 ไม่มีอยู่ ต้องแจ้งและไม่พิมพ์ผลลัพธ์ 0.00 ที่ไม่มีใครคำนวณ
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "9\n1 2\n"
+        expectedStdout: "1. ADD  2. SUBTRACT  3. MULTIPLY  4. DIVIDE\nPlease type your choice: Please enter two integer numbers: Option not available\n"
+      - id: only-one-number
+        descriptionTh: >-
+          ป้อนเลขตัวเดียวแล้วตามด้วย x getData คืน 1 จึงต้องแจ้ง Input error
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "1\n7 x\n"
+        expectedStdout: "1. ADD  2. SUBTRACT  3. MULTIPLY  4. DIVIDE\nPlease type your choice: Please enter two integer numbers: \nInput error: please type two whole numbers\n"
+  professorDefense:
+    challengePromptTh: >-
+      ตอบคำถามท้ายการทดลองที่ 4 ให้เจ้ากบฟัง ตัวแปร a และ b ใน main, getData, add และ printRes เป็นตัวเดียวกันทั้งหมดหรือไม่
+      บอกให้ครบว่าแต่ละตัวอยู่ที่ไหน เก็บอะไร และตัวไหนพาไปถึงกล่องของ main ได้
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไม getData ต้องรับที่อยู่ แต่ add รับค่าธรรมดาก็พอ ถ้าสลับกันจะเกิดอะไรขึ้นกับแต่ละตัว
+      edgeCaseProbeTh: >-
+        สมุดเรียก exit(100) ใน calc เมื่อหารด้วยศูนย์ ส่วนของเราคืน 0 กลับไปให้ main ถ้าวันหน้าอยากให้โปรแกรมวนถามใหม่
+        แบบไหนแก้ง่ายกว่า เพราะอะไร
+      memoryTraceProbeTh: >-
+        ตอนโปรแกรมอยู่ในบรรทัด return ของ dvd มีเฟรมอะไรซ้อนกันอยู่บ้างตั้งแต่ล่างขึ้นบน แต่ละเฟรมมีกล่องชื่ออะไร
+        แล้วหลัง return เฟรมไหนหายไป
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: lab04-1-line
+    titleTh: การทดลองที่ 4-1 ฟังก์ชันตีเส้น
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      โค้ดตามสมุดหน้า 31 เปิดแท็บแผนผังการทำงานแล้วเลือก line() จะเห็นว่าผังเดียวรองรับการเรียกสองครั้ง
+    starterCodePath: exercises/lab04-1-line.c
+    solutionCodePath: exercises/lab04-1-line.c
+    deterministicChecks:
+      - id: framed-message
+        descriptionTh: เส้นบนกับเส้นล่างต้องเหมือนกันทุกตัว เพราะมาจากฟังก์ชันเดียวกัน
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "\n - - - - - - - - - - - - -\n|  I  LOVE  COMPUTER ...  |\n - - - - - - - - - - - - -\n"
+  - id: line-with-width
+    titleTh: เส้นที่ยาวตามสั่ง
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เพิ่มพารามิเตอร์ให้ line เพื่อให้ผู้เรียกเป็นคนบอกความยาว
+    starterCodePath: exercises/line-with-width.starter.c
+    solutionCodePath: exercises/line-with-width.solved.c
+    deterministicChecks:
+      - id: five-wide
+        descriptionTh: ป้อน 5 ต้องได้เส้นยาว 5 ทั้งบนและล่าง
+        allowedEvidenceTiers: [E3]
+        stdin: "5\n"
+        expectedStdout: "-----\nLab 4\n-----\n"
+      - id: twelve-wide
+        descriptionTh: ป้อน 12 ต้องได้เส้นยาว 12
+        allowedEvidenceTiers: [E3]
+        stdin: "12\n"
+        expectedStdout: "------------\nLab 4\n------------\n"
+      - id: zero-wide
+        descriptionTh: ป้อน 0 ต้องได้บรรทัดว่าง
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "0\n"
+        expectedStdout: "\nLab 4\n\n"
+  - id: lab04-2-add
+    titleTh: การทดลองที่ 4-2 ผลที่ไม่กลับบ้าน
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      add บวกเลขถูกแล้วแต่ main ได้ค่าแปลก ๆ อ่านข้อความจากตัวแปลภาษาแล้วเติมบรรทัดที่หายไป
+    starterCodePath: exercises/lab04-2-add.starter.c
+    solutionCodePath: exercises/lab04-2-add.solved.c
+    deterministicChecks:
+      - id: two-plus-three
+        descriptionTh: 2 + 3 ต้องได้ 5
+        allowedEvidenceTiers: [E3]
+        stdin: "2\n3\n"
+        expectedStdout: "Input Number 1  : Input Number 2  :  2 + 3  =  5\n"
+      - id: with-a-negative
+        descriptionTh: -4 + 10 ต้องได้ 6
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "-4\n10\n"
+        expectedStdout: "Input Number 1  : Input Number 2  :  -4 + 10  =  6\n"
+  - id: lab04-3-maximum
+    titleTh: การทดลองที่ 4-3 ค่าสูงสุดที่ผิดบางครั้ง
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      ป้อน 1 5 9 ได้ถูก แต่ป้อน 9 1 5 ได้ผิด บั๊กแบบนี้หลุดง่ายถ้าทดสอบแค่ชุดเดียว
+    starterCodePath: exercises/lab04-3-maximum.starter.c
+    solutionCodePath: exercises/lab04-3-maximum.solved.c
+    deterministicChecks:
+      - id: largest-comes-first
+        descriptionTh: 9 1 5 ค่าสูงสุดอยู่ตัวแรก ต้องได้ 9
+        allowedEvidenceTiers: [E3]
+        stdin: "9 1 5\n"
+        expectedStdout: "Enter three integers: Maximum is: 9\n"
+      - id: largest-in-the-middle
+        descriptionTh: 1 9 5 ค่าสูงสุดอยู่ตรงกลาง ต้องได้ 9
+        allowedEvidenceTiers: [E3]
+        stdin: "1 9 5\n"
+        expectedStdout: "Enter three integers: Maximum is: 9\n"
+      - id: largest-comes-last
+        descriptionTh: 1 5 9 ค่าสูงสุดอยู่ตัวท้าย ต้องได้ 9
+        allowedEvidenceTiers: [E3]
+        stdin: "1 5 9\n"
+        expectedStdout: "Enter three integers: Maximum is: 9\n"
+      - id: all-negative
+        descriptionTh: -3 -8 -5 ติดลบทั้งหมด ต้องได้ -3
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "-3 -8 -5\n"
+        expectedStdout: "Enter three integers: Maximum is: -3\n"
+  - id: lab04-4-get-data
+    titleTh: การทดลองที่ 4-4 รับค่าแล้วส่งกลับถึง main
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      แก้สามจุดให้สอดคล้องกัน ต้นแบบ ตัวจริงของ getData และบรรทัดที่เรียก
+    starterCodePath: exercises/lab04-4-get-data.starter.c
+    solutionCodePath: exercises/lab04-4-get-data.solved.c
+    deterministicChecks:
+      - id: twelve-and-thirty
+        descriptionTh: 12 กับ 30 ต้องได้ 42 จัดคอลัมน์กว้าง 4 ช่อง
+        allowedEvidenceTiers: [E3]
+        stdin: "12 30\n"
+        expectedStdout: "Please enter two integer numbers:   12 +   30 =   42\n"
+      - id: on-separate-lines
+        descriptionTh: ป้อนคนละบรรทัดก็ต้องได้เหมือนกัน
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "-5\n5\n"
+        expectedStdout: "Please enter two integer numbers:   -5 +    5 =    0\n"
+  - id: swap
+    titleTh: สลับของสองกล่อง
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      เหมือนสลับน้ำในแก้วสองใบ ต้องมีแก้วใบที่สามไว้พัก
+    starterCodePath: exercises/swap.starter.c
+    solutionCodePath: exercises/swap.solved.c
+    deterministicChecks:
+      - id: three-and-eight
+        descriptionTh: ป้อน 3 8 ต้องได้ a = 8, b = 3
+        allowedEvidenceTiers: [E3]
+        stdin: "3 8\n"
+        expectedStdout: "a = 8, b = 3\n"
+      - id: same-values
+        descriptionTh: ป้อน 5 5 สลับแล้วต้องเหมือนเดิม
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "5 5\n"
+        expectedStdout: "a = 5, b = 5\n"
+  - id: end-1-add-again
+    titleTh: แบบฝึกหัดท้ายบท ข้อ 1 บวกจนกว่าจะสั่งหยุด
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      รวมฟังก์ชันของบทนี้เข้ากับลูปของการทดลองที่ 3 ระวัง Enter ที่ค้างในคิว
+    starterCodePath: exercises/end-1-add-again.starter.c
+    solutionCodePath: exercises/end-1-add-again.solved.c
+    deterministicChecks:
+      - id: two-rounds
+        descriptionTh: บวก 2 + 3 ตอบ y แล้วบวก 10 + 5 จากนั้นตอบ n
+        allowedEvidenceTiers: [E3]
+        stdin: "2\n3\ny\n10\n5\nn\n"
+        expectedStdout: "Input Number 1  : Input Number 2  :  2 + 3  =  5\nAgain? (Y/N) : Input Number 1  : Input Number 2  :  10 + 5  =  15\nAgain? (Y/N) : "
+      - id: one-round
+        descriptionTh: ตอบ N ตั้งแต่รอบแรก ต้องหยุดทันที
+        allowedEvidenceTiers: [E3]
+        stdin: "1\n1\nN\n"
+        expectedStdout: "Input Number 1  : Input Number 2  :  1 + 1  =  2\nAgain? (Y/N) : "
+      - id: capital-y-continues
+        descriptionTh: ตอบ Y ตัวใหญ่ต้องทำต่อ
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "1\n2\nY\n3\n4\nn\n"
+        expectedStdout: "Input Number 1  : Input Number 2  :  1 + 2  =  3\nAgain? (Y/N) : Input Number 1  : Input Number 2  :  3 + 4  =  7\nAgain? (Y/N) : "
+  - id: min-and-max
+    titleTh: คืนสองค่าผ่านตัวชี้
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      return ส่งได้ค่าเดียว ใช้ที่อยู่ที่ผู้เรียกส่งมาเพื่อคืนทั้งค่าต่ำสุดและค่าสูงสุด
+    starterCodePath: exercises/min-and-max.starter.c
+    solutionCodePath: exercises/min-and-max.solved.c
+    deterministicChecks:
+      - id: four-nine-two
+        descriptionTh: 4 9 2 ต้องได้ min 2 และ max 9
+        allowedEvidenceTiers: [E3]
+        stdin: "4 9 2\n"
+        expectedStdout: "min = 2, max = 9\n"
+      - id: descending
+        descriptionTh: 9 5 1 เรียงจากมากไปน้อย
+        allowedEvidenceTiers: [E3]
+        stdin: "9 5 1\n"
+        expectedStdout: "min = 1, max = 9\n"
+      - id: all-the-same
+        descriptionTh: 6 6 6 ทั้งสองค่าต้องเป็น 6
+        allowedEvidenceTiers: [E3]
+        minTier: 3
+        stdin: "6 6 6\n"
+        expectedStdout: "min = 6, max = 6\n"

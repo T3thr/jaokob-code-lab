@@ -8,7 +8,7 @@ stageNumber: 4
 titleTh: "Stage 4: ตาราง struct, memcpy แบบตรวจขอบ และ Callback"
 titleEn: "Stage 4: Struct Tables, Safe memcpy & Callbacks"
 createdAt: "2026-12-22T23:50:16+07:00"
-updatedAt: "2026-12-23T06:52:15+07:00"
+updatedAt: "2026-12-25T02:29:43+07:00"
 workbenchMode: code-and-circuit
 masteryTiers:
   tier1:
@@ -16,13 +16,13 @@ masteryTiers:
       อ่านและเพิ่มแถวในตาราง struct Output OUTPUTS[] ได้ หาจำนวนแถวด้วย sizeof ได้ และบอกได้ว่าเพิ่ม LED หนึ่งดวงต้องแก้โค้ด
       ตรงไหน
     passCriteriaTh: >-
-      ทาย Predict เรื่อง sizeof ในฟังก์ชันได้ถูก เรียง Parsons 6 บรรทัดได้ และเติมตารางจน LED ทั้ง 4 ดวงติดทดสอบตอนเปิดเครื่อง
+      ทายผลของ sizeof ในฟังก์ชันได้ถูก เรียงโค้ดสลับ 6 บรรทัดได้ และทำแบบฝึกของทุกตอนผ่านในระดับพื้นฐาน
   tier2:
     objectiveTh: >-
       เขียนตัวรับแพ็กเก็ตที่ตรวจความยาวและเลขแถวก่อนใช้ แล้วแจ้งผลผ่าน Callback โดยตัวสั่งไฟไม่ต้องรู้ว่าใครเป็นคนรายงาน
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 4 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว
-      แล้วปลดล็อกการ์ด CARD-STRUCT-TABLE, CARD-MEM-SAFE-COPY และ CARD-PTR-CALLBACK
+      ผ่านชุดตรวจครบ 4 กรณีโดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว และเขียนตารางที่เก็บฟังก์ชันได้
+      แล้วปลดล็อกการ์ดอ้างอิง 3 ใบ
   tier3:
     objectiveTh: >-
       อธิบายได้ว่าทำไมแถวของตารางใช้ 12 ไบต์ ทำไมต้องตรวจทั้งความยาวและค่าข้างใน และชนิดของพอยน์เตอร์ฟังก์ชันที่ไม่ตรงกัน
@@ -83,6 +83,13 @@ misconceptions:
       มีวงเล็บเรียกฟังก์ชันตอนกำหนดค่าให้พอยน์เตอร์ฟังก์ชัน คอมไพเลอร์แจ้งชนิดไม่ตรงหรืออาร์กิวเมนต์ไม่ครบ
     socraticCounterQuestionTh: >-
       เธออยากฝากเบอร์โทรไว้ให้เขาโทรกลับ หรืออยากโทรออกเดี๋ยวนี้เลย? วงเล็บท้ายชื่อฟังก์ชันแปลว่าอย่างไหน?
+  - id: MC-S4-06
+    wrongBeliefTh: >-
+      สูตร `sizeof(table) / sizeof(table[0])` ใช้นับแถวได้ทุกที่ รวมถึงในฟังก์ชันที่รับตารางเข้ามา
+    detectionSignal: >-
+      ลูปในฟังก์ชันไม่ทำงานเลยหรือทำแค่รอบเดียว เพราะ `sizeof` วัดได้แค่พอยน์เตอร์ 4 ไบต์
+    socraticCounterQuestionTh: >-
+      ตอนส่งตารางเข้าฟังก์ชัน เราส่งทั้งสมุดไปหรือส่งแค่ที่อยู่ของแถวแรก? แล้ว `sizeof` ของที่อยู่ได้กี่ไบต์?
 crossLanguageLinks:
   - languageId: python
     idiom: "list of dataclass + function as value"
@@ -229,3 +236,131 @@ layers:
       edgeCaseAwarenessMax: 4
       terminologyClarityMax: 2
       passingScore: 8
+exercises:
+  - id: roll-call
+    titleTh: ขานชื่อทีละแถว
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      ลูปเดียวอ่านทั้งตาราง ลองเพิ่มแถวของ LED1 ที่ขา 23 แล้วรันใหม่โดยไม่แตะลูป
+    starterCodePath: exercises/roll-call.ino
+    solutionCodePath: exercises/roll-call.ino
+    requiredPins: [26, 27, 25, 33]
+    deterministicChecks:
+      - id: four-rows-loops-1
+        descriptionTh: ขานครบสี่แถวตามลำดับในตาราง
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["0 GPIO 26 LED2", "1 GPIO 27 LED3", "2 GPIO 25 LED4", "3 GPIO 33 LED5"]
+        expectedPinStates: {}
+  - id: fifth-lamp
+    titleTh: ไฟดวงที่ห้า
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เพิ่ม LED1 เข้าตาราง แล้วให้คอมไพเลอร์นับแถวเองแทนเลข 4
+    starterCodePath: exercises/fifth-lamp.starter.ino
+    solutionCodePath: exercises/fifth-lamp.solved.ino
+    requiredPins: [23, 26, 27, 25, 33]
+    deterministicChecks:
+      - id: five-lights-loops-1
+        descriptionTh: ติดครบห้าดวงและแถวสุดท้ายคือ LED1
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["last=LED1"]
+        expectedPinStates: { "23": HIGH, "26": HIGH, "27": HIGH, "25": HIGH, "33": HIGH }
+  - id: lost-count
+    titleTh: จำนวนแถวที่หายไปในฟังก์ชัน
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ผลรวมต้องได้ 60 แต่ฟังก์ชันบวกแค่ตัวแรก ย้ายที่นับแถวแล้วส่งจำนวนเข้าไป
+    starterCodePath: exercises/lost-count.starter.ino
+    solutionCodePath: exercises/lost-count.solved.ino
+    requiredPins: [26]
+    deterministicChecks:
+      - id: sum-of-three-loops-1
+        descriptionTh: 10 + 20 + 30 ต้องได้ 60
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["total=60"]
+        expectedPinStates: {}
+  - id: unpack-reading
+    titleTh: แกะค่าวัดจากไบต์ดิบ
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      id ถูกแล้วแต่ celsius เป็น 0.00 หาว่าคัดลอกมากี่ไบต์ แล้วต้องคัดลอกเท่าไร
+    starterCodePath: exercises/unpack-reading.starter.ino
+    solutionCodePath: exercises/unpack-reading.solved.ino
+    requiredPins: [26]
+    deterministicChecks:
+      - id: both-fields-loops-1
+        descriptionTh: ต้องได้ทั้ง id=7 และ 27.50
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["id=7 celsius=27.50"]
+        expectedPinStates: {}
+  - id: weigh-the-parcel
+    titleTh: ชั่งพัสดุก่อนแกะ
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      แพ็กเก็ตที่สองมาแค่ 1 ไบต์แต่โค้ดคัดลอก 2 เติมด่านตรวจความยาวก่อน memcpy
+    starterCodePath: exercises/weigh-the-parcel.starter.ino
+    solutionCodePath: exercises/weigh-the-parcel.solved.ino
+    requiredPins: [26]
+    deterministicChecks:
+      - id: second-is-dropped-loops-1
+        descriptionTh: ชิ้นแรกผ่าน ชิ้นที่สองทิ้ง และไม่มีข้อความจากตัวแปลภาษา
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["index=2 on=1", "Drop len=1"]
+        expectedPinStates: {}
+  - id: leave-your-number
+    titleTh: ฝากเบอร์ ไม่ใช่โทรออก
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      คอมไพล์ไม่ผ่านเพราะเรียกฟังก์ชันแทนที่จะฝากไว้ แก้หนึ่งบรรทัด
+    starterCodePath: exercises/leave-your-number.starter.ino
+    solutionCodePath: exercises/leave-your-number.solved.ino
+    requiredPins: [26]
+    deterministicChecks:
+      - id: called-back-twice-loops-1
+        descriptionTh: ฟังก์ชันที่ฝากไว้ต้องทำงานสองครั้ง
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["done 1", "done 2"]
+        expectedPinStates: {}
+  - id: nobody-home
+    titleTh: ยังไม่มีใครฝากเบอร์
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เรียกผ่านพอยน์เตอร์ที่เป็น NULL แล้วโปรแกรมหยุด เติมคำถามก่อนโทร
+    starterCodePath: exercises/nobody-home.starter.ino
+    solutionCodePath: exercises/nobody-home.solved.ino
+    requiredPins: [26]
+    deterministicChecks:
+      - id: asks-first-loops-1
+        descriptionTh: ครั้งแรก nobody ครั้งที่สองโทรติด
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["nobody", "done 2"]
+        expectedPinStates: {}
+  - id: key-table
+    titleTh: ตารางที่เก็บฟังก์ชัน
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      แต่ละแถวจับคู่แป้นกับงานของตัวเอง ค้นแถวที่ตรงแล้วเรียกงานนั้น เพิ่มแป้นใหม่ได้โดยไม่แตะ press()
+    starterCodePath: exercises/key-table.starter.ino
+    solutionCodePath: exercises/key-table.solved.ino
+    requiredPins: [26]
+    deterministicChecks:
+      - id: on-then-off-loops-10
+        descriptionTh: แป้น 1 เปิด แป้น x ไม่รู้จัก แป้น 0 ปิด
+        allowedEvidenceTiers: [E3]
+        serialInput: "1x0"
+        expectedSerialLines: ["lamp ON", "unknown", "lamp OFF"]
+        expectedPinStates: { "26": LOW }
+      - id: stays-on-loops-10
+        descriptionTh: แป้น 1 ตัวเดียว ไฟต้องติดค้าง
+        allowedEvidenceTiers: [E3]
+        serialInput: "1"
+        expectedSerialLines: ["lamp ON"]
+        expectedPinStates: { "26": HIGH }

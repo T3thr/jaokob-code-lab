@@ -1,6 +1,5 @@
 /*
  * Stage 0 · Silicon & Binary: LED1 ผ่าน 220 Ω บน GPIO 23 · เฉลย
- * Track iot · executionProfile arduino-esp32 · Bench Tier 1 (circuits/tier1-led-btn.diagram.json)
  *
  * setup() รันครั้งเดียวหลังรีเซ็ต: เปิด Serial, ตั้งขาเป็นเอาต์พุต, รายงานเลขฐานและกระแส LED
  * loop() รันซ้ำไม่รู้จบ: บิต 1 (3.3 V) ครึ่งวินาที สลับบิต 0 (0 V) ครึ่งวินาที

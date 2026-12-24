@@ -8,20 +8,20 @@ stageNumber: 6
 titleTh: "Stage 6: ADC, PWM, จอ LCD และบอร์ดจริง"
 titleEn: "Stage 6: ADC1, PWM, I2C LCD & Web Serial"
 createdAt: "2026-12-22T23:50:17+07:00"
-updatedAt: "2026-12-23T06:52:15+07:00"
+updatedAt: "2026-12-25T02:29:43+07:00"
 workbenchMode: code-and-circuit
 masteryTiers:
   tier1:
     objectiveTh: >-
       แปลงค่าดิบ 0 ถึง 4095 เป็นโวลต์และเปอร์เซ็นต์ได้ อธิบายวงจรแบ่งแรงดันของ POT-1 กับ LDR ได้ และรู้ว่าทำไมต้องใช้ขา ADC1
     passCriteriaTh: >-
-      ทาย Predict เรื่องการตัดเศษได้ถูกทั้งสามบรรทัด เรียง Parsons การเปิดจอได้ และเติมสูตรจนค่า V ใน Serial ตรงกับแถบเลื่อน
+      ทายเรื่องการตัดเศษก่อนรันได้ถูกทั้งสามบรรทัด เรียงโค้ดสลับของการเปิดจอได้ และทำแบบฝึกของทุกตอนผ่านในระดับพื้นฐาน
   tier2:
     objectiveTh: >-
       เขียนพัดลมที่ปรับความเร็วด้วย POT-1 พร้อมมิเตอร์แสงบนจอ LCD โดยอัปเดตทุก 500 ms แบบไม่บล็อก และตัวเลขเก่าไม่ค้างบนจอ
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 4 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว
-      แล้วปลดล็อกการ์ด 4 ใบของด่านนี้
+      ผ่านชุดตรวจครบ 4 กรณีโดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว และคุมไฟด้วยเส้นแบ่งสองเส้นได้
+      แล้วปลดล็อกการ์ดอ้างอิง 4 ใบ
   tier3:
     objectiveTh: >-
       อธิบายได้ว่าทำไม ADC2 ชนกับ Wi-Fi ทำไมจอที่ดึงบัสขึ้น 5 V จึงเป็นอันตราย และแยกได้ว่าผลไหนเป็น E3 ผลไหนเป็น E1
@@ -216,3 +216,161 @@ layers:
       edgeCaseAwarenessMax: 4
       terminologyClarityMax: 2
       passingScore: 8
+exercises:
+  - id: turn-the-knob
+    titleTh: หมุนแล้วดูตัวเลข
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      เลื่อนแถบ POT-1 ไปที่หนึ่งในสี่ ครึ่งทาง และสุดทาง ทายค่าดิบก่อนดู Serial
+    starterCodePath: exercises/turn-the-knob.ino
+    solutionCodePath: exercises/turn-the-knob.ino
+    requiredPins: [34]
+    deterministicChecks:
+      - id: quarter-turn-loops-1-adc34-1024
+        descriptionTh: หนึ่งในสี่ของทางได้ราว 1024
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["raw=1024"]
+        expectedPinStates: {}
+  - id: lost-decimals
+    titleTh: แรงดันที่เป็นศูนย์เกือบตลอด
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      หมุนไปครึ่งทางแล้วยังได้ 0.00 V สลับลำดับคูณกับหารให้เศษไม่หาย
+    starterCodePath: exercises/lost-decimals.starter.ino
+    solutionCodePath: exercises/lost-decimals.solved.ino
+    requiredPins: [34]
+    deterministicChecks:
+      - id: half-way-loops-1-adc34-2048
+        descriptionTh: ครึ่งทางต้องได้ 1.65 V
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["V=1.65"]
+        expectedPinStates: {}
+      - id: quarter-loops-1-adc34-1024
+        descriptionTh: หนึ่งในสี่ต้องได้ 0.83 V
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["V=0.83"]
+        expectedPinStates: {}
+  - id: upside-down-light
+    titleTh: มิเตอร์แสงที่กลับหัว
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ห้องสว่างแต่ได้ 9% แก้ map ให้ค่าดิบน้อยแปลว่าแสงมาก
+    starterCodePath: exercises/upside-down-light.starter.ino
+    solutionCodePath: exercises/upside-down-light.solved.ino
+    requiredPins: [35]
+    deterministicChecks:
+      - id: bright-room-loops-1-adc35-372
+        descriptionTh: ห้องสว่างต้องได้ 91%
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["light=91%"]
+        expectedPinStates: {}
+      - id: dark-room-loops-1-adc35-3723
+        descriptionTh: ห้องมืดต้องได้ 10%
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["light=10%"]
+        expectedPinStates: {}
+  - id: lux-relay
+    titleTh: แสงสั่งรีเลย์
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      รีเลย์ 1 ต้องพักในช่วง 100 ถึง 200 ลักซ์ เขียนเงื่อนไขที่มีสองช่วงไม่ติดกัน
+    starterCodePath: exercises/lux-relay.starter.ino
+    solutionCodePath: exercises/lux-relay.solved.ino
+    requiredPins: [35, 16, 26]
+    deterministicChecks:
+      - id: manual-example-loops-1-adc35-3240
+        descriptionTh: มืด 2.04 ลักซ์ ปิดทั้งคู่
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["lux=2.04 R1=OFF R2=OFF"]
+        expectedPinStates: { "16": HIGH, "26": LOW }
+      - id: evening-loops-1-adc35-1200
+        descriptionTh: 46.68 ลักซ์ รีเลย์ 1 ทำงานตัวเดียว
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["lux=46.68 R1=ON R2=OFF"]
+        expectedPinStates: { "16": LOW, "26": LOW }
+      - id: near-window-loops-1-adc35-800
+        descriptionTh: 167.42 ลักซ์ รีเลย์ 1 ต้องพัก
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["lux=167.42 R1=OFF R2=ON"]
+        expectedPinStates: { "16": HIGH, "26": HIGH }
+      - id: sunlight-loops-1-adc35-400
+        descriptionTh: 1486.08 ลักซ์ ทำงานทั้งคู่
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        expectedSerialLines: ["lux=1486.08 R1=ON R2=ON"]
+        expectedPinStates: { "16": LOW, "26": HIGH }
+  - id: humming-fan
+    titleTh: พัดลมที่ครางแต่ไม่หมุน
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      duty ต่ำกว่า 60 แรงไม่พอหมุน ให้ปิดไปเลย ส่วนค่า 60 พอดียังต้องหมุน
+    starterCodePath: exercises/humming-fan.starter.ino
+    solutionCodePath: exercises/humming-fan.solved.ino
+    requiredPins: [34, 17, 19, 18]
+    deterministicChecks:
+      - id: too-weak-loops-1-adc34-500
+        descriptionTh: duty 31 ต้องกลายเป็น 0
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["duty=0"]
+        expectedPinStates: { "17": HIGH, "19": LOW }
+      - id: just-enough-loops-1-adc34-964
+        descriptionTh: duty 60 พอดีต้องผ่าน
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["duty=60"]
+        expectedPinStates: { "17": HIGH, "19": LOW }
+      - id: full-loops-1-adc34-4095
+        descriptionTh: หมุนสุดต้องได้ 255
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        expectedSerialLines: ["duty=255"]
+        expectedPinStates: { "17": HIGH, "19": LOW }
+  - id: knock-on-doors
+    titleTh: เคาะหาเลขที่ของจอ
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ไล่เคาะทุกเลขที่บนบัส แล้วพิมพ์เฉพาะที่มีคนตอบ ตอนนี้โค้ดเข้าใจคำตอบกลับด้าน
+    starterCodePath: exercises/knock-on-doors.starter.ino
+    solutionCodePath: exercises/knock-on-doors.solved.ino
+    requiredPins: [21, 22]
+    deterministicChecks:
+      - id: one-screen-loops-1
+        descriptionTh: ต้องเจอ 0x27 ตัวเดียว
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["0x27", "found 1"]
+        expectedPinStates: {}
+  - id: ghost-digits
+    titleTh: ตัวเลขผีบนจอ
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      พิมพ์ 9% ทับ 100% แล้วเลขเก่าค้าง เติมช่องว่างหน้าเลขให้กว้างสามตัวเสมอ
+    starterCodePath: exercises/ghost-digits.starter.ino
+    solutionCodePath: exercises/ghost-digits.solved.ino
+    requiredPins: [21, 22]
+    deterministicChecks:
+      - id: three-wide-loops-1
+        descriptionTh: ทั้งสามค่าต้องกว้างเท่ากัน
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["[100%]", "[ 45%]", "[  9%]"]
+        expectedPinStates: {}
+  - id: calm-night-lamp
+    titleTh: ไฟกลางคืนที่ไม่กะพริบ
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      แสงแกว่งแถวเส้นแบ่งแล้วรีเลย์ดูดปล่อยรัว ใช้เส้นแบ่งสองเส้นและจำสถานะเดิมไว้
+    starterCodePath: exercises/calm-night-lamp.starter.ino
+    solutionCodePath: exercises/calm-night-lamp.solved.ino
+    requiredPins: [16]
+    deterministicChecks:
+      - id: two-switches-loops-1
+        descriptionTh: จากสลับ 4 ครั้งต้องเหลือ 2
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["35% lamp ON", "65% lamp OFF", "switches=2"]
+        expectedPinStates: { "16": HIGH }

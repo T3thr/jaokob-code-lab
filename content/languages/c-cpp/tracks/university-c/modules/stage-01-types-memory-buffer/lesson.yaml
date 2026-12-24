@@ -8,7 +8,7 @@ stageNumber: 1
 titleTh: "Stage 1: ชนิดข้อมูล หน่วยความจำ ค่าคงที่ และกับดักบัฟเฟอร์ stdin"
 titleEn: "Stage 1: Variables, Data Types, Memory & the stdin Buffer"
 createdAt: "2026-12-10T17:44:34+07:00"
-updatedAt: "2026-12-22T23:38:25+07:00"
+updatedAt: "2026-12-24T23:08:49+07:00"
 workbenchMode: code-and-memory
 masteryTiers:
   tier1:
@@ -16,15 +16,15 @@ masteryTiers:
       เลือกชนิดข้อมูล int, float, double, char และ bool ให้เหมาะกับช่วงค่า ใช้ #define และ const ได้ แปลงชนิดด้วย
       (float) และแก้กับดัก scanf(" %c", &ch) ที่ '\n' ค้างอยู่ในบัฟเฟอร์ได้
     passCriteriaTh: >-
-      ทายผลก่อนรันได้ "2 2.50" พร้อมเหตุผล เรียงโค้ดสลับ 6 บรรทัดได้ครบ และแก้บรรทัดอ่านเลขโต๊ะในโค้ดตั้งต้นให้ได้ตัวอักษร
-      ที่ผู้ใช้พิมพ์จริง
+      ทายผลก่อนรันได้ "2 2.50" พร้อมเหตุผล เรียงโค้ดสลับ 6 บรรทัดได้ครบ แก้บรรทัดอ่านเลขโต๊ะในโค้ดตั้งต้นให้ได้ตัวอักษร
+      ที่ผู้ใช้พิมพ์จริง และทำแบบฝึกของทุกตอนผ่านในระดับพื้นฐาน
   tier2:
     objectiveTh: >-
       เขียนโปรแกรมแผนที่หน่วยความจำที่พิสูจน์ sizeof(struct_message) == 44 ด้วยตัวเลขจาก sizeof ทั้งหมด และใบเสร็จ VAT 7%
       ที่อ่าน stdin หลายบรรทัดได้ไม่เพี้ยน พร้อมแปลงยอดรวมเป็นสตางค์ด้วย Type Casting
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 5 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว แล้วปลดล็อก CARD-OP-SIZEOF, CARD-C-SCANF-BUFFER
-      และ CARD-MEM-ALIGNMENT-44B
+      ผ่านชุดตรวจใบเสร็จครบ 5 กรณีโดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว และเรียงฟิลด์ใหม่จนก้อน 12 ไบต์เหลือ 8 ได้
+      แล้วได้การ์ด sizeof, scanf กับบัฟเฟอร์ และการจัดแนวของ struct
   tier3:
     objectiveTh: >-
       อธิบายความต่างระหว่าง unsigned wrap-around (นิยามชัดในสเปก) กับ signed overflow (Undefined Behavior), อธิบาย padding
@@ -204,3 +204,187 @@ layers:
       edgeCaseAwarenessMax: 4
       terminologyClarityMax: 2
       passingScore: 8
+exercises:
+  - id: box-sizes
+    titleTh: ถามขนาดกล่องจากเครื่อง
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      กดรันแล้วเทียบกับตาราง จากนั้นเปลี่ยน double เป็น float หรือ uint8_t แล้วทายก่อนรันอีกครั้ง
+    starterCodePath: exercises/box-sizes.c
+    solutionCodePath: exercises/box-sizes.c
+    deterministicChecks:
+      - id: four-sizes
+        descriptionTh: ต้องได้ 1, 4, 8 และ 4 ไบต์
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "char     : 1\nn        : 4\ndouble   : 8\nuint32_t : 4\n"
+  - id: people-counter
+    titleTh: เครื่องนับคนที่นับไม่ถึง 300
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      คนเข้างาน 250 คนแล้วมาอีก 50 คน แต่จอขึ้นว่า 44 แก้ชนิดของกล่องให้เก็บค่าได้พอ
+    starterCodePath: exercises/people-counter.starter.c
+    solutionCodePath: exercises/people-counter.solved.c
+    deterministicChecks:
+      - id: three-hundred
+        descriptionTh: 250 บวก 50 ต้องได้ 300 ไม่ใช่ 44
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "People: 300\n"
+  - id: average-of-three
+    titleTh: ค่าเฉลี่ยที่ทศนิยมหาย
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เฉลี่ย 7, 8, 8 ต้องได้ 7.67 แต่ได้ 7.00 แก้บรรทัดคำนวณบรรทัดเดียวโดยไม่เปลี่ยนชนิดของ a, b, c
+    starterCodePath: exercises/average-of-three.starter.c
+    solutionCodePath: exercises/average-of-three.solved.c
+    deterministicChecks:
+      - id: seven-eight-eight
+        descriptionTh: 7, 8, 8 ต้องได้ 7.67
+        allowedEvidenceTiers: [E3]
+        stdin: "7 8 8\n"
+        expectedStdout: "Average: 7.67\n"
+      - id: even-split
+        descriptionTh: 10, 20, 30 หารลงตัวได้ 20.00 โค้ดเดิมก็ถูก จึงหลอกตาได้
+        allowedEvidenceTiers: [E3]
+        stdin: "10 20 30\n"
+        expectedStdout: "Average: 20.00\n"
+      - id: below-zero
+        descriptionTh: '-1, 0, 0 ต้องได้ -0.33'
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "-1 0 0\n"
+        expectedStdout: "Average: -0.33\n"
+  - id: atm-notes
+    titleTh: แตกธนบัตร
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      แตกยอดเงินเป็นใบ 1000, 500 และ 100 ด้วยการหารและการเอาเศษ แล้วบอกเงินที่จ่ายไม่ได้
+    starterCodePath: exercises/atm-notes.starter.c
+    solutionCodePath: exercises/atm-notes.solved.c
+    deterministicChecks:
+      - id: two-eight-seven-zero
+        descriptionTh: 2870 ต้องได้ 2, 1, 3 ใบ เหลือ 70
+        allowedEvidenceTiers: [E3]
+        stdin: "2870\n"
+        expectedStdout: "1000 x 2\n500 x 1\n100 x 3\nLeft 70\n"
+      - id: one-baht-short
+        descriptionTh: 999 ขาดบาทเดียวถึงใบพัน ต้องได้ 0, 1, 4 ใบ เหลือ 99
+        allowedEvidenceTiers: [E3]
+        stdin: "999\n"
+        expectedStdout: "1000 x 0\n500 x 1\n100 x 4\nLeft 99\n"
+      - id: too-small
+        descriptionTh: 40 จ่ายไม่ได้เลยสักใบ ต้องเหลือทั้ง 40
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "40\n"
+        expectedStdout: "1000 x 0\n500 x 0\n100 x 0\nLeft 40\n"
+  - id: room-letter
+    titleTh: ห้องที่พิมพ์ออกมาเป็นบรรทัดว่าง
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      รับชั้นเป็นตัวเลขแล้วรับห้องเป็นตัวอักษร ห้องหายไปเพราะ %c หยิบ Enter แก้อักขระเดียว
+    starterCodePath: exercises/room-letter.starter.c
+    solutionCodePath: exercises/room-letter.solved.c
+    deterministicChecks:
+      - id: enter-between
+        descriptionTh: กด Enter คั่นระหว่าง 6 กับ B ต้องได้ห้อง B
+        allowedEvidenceTiers: [E3]
+        stdin: "6\nB\n"
+        expectedStdout: "Floor 6, room B\n"
+      - id: typed-together
+        descriptionTh: พิมพ์ติดกันเป็น 6B ก็ต้องได้เหมือนกัน
+        allowedEvidenceTiers: [E3]
+        stdin: "6B\n"
+        expectedStdout: "Floor 6, room B\n"
+      - id: blank-lines-between
+        descriptionTh: มีบรรทัดว่างคั่นสองบรรทัด ช่องว่างหน้า %c ต้องข้ามให้หมด
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "3\n\n\n  A\n"
+        expectedStdout: "Floor 3, room A\n"
+  - id: count-what-came
+    titleTh: ให้ scanf นับให้
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      รับทศนิยมได้ถึง 4 ค่า จบด้วย # แล้วหาค่าเฉลี่ยจากจำนวนที่อ่านได้จริง ถ้าไม่มีเลยห้ามหาร
+    starterCodePath: exercises/count-what-came.starter.c
+    solutionCodePath: exercises/count-what-came.solved.c
+    deterministicChecks:
+      - id: three-numbers
+        descriptionTh: 10 20 25 แล้วจบ ต้องหารด้วย 3 ได้ 18.33
+        allowedEvidenceTiers: [E3]
+        stdin: "10 20 25 #\n"
+        expectedStdout: "Average of 3 = 18.33\n"
+      - id: stop-at-once
+        descriptionTh: 'พิมพ์ # ทันที ต้องแจ้ง No numbers และไม่หารด้วยศูนย์'
+        allowedEvidenceTiers: [E3]
+        stdin: "#\n"
+        expectedStdout: "No numbers\n"
+      - id: all-four
+        descriptionTh: 'ครบ 4 ค่า scanf หยุดเองโดยไม่ต้องมี #'
+        allowedEvidenceTiers: [E3]
+        stdin: "1 2 3 4\n"
+        expectedStdout: "Average of 4 = 2.50\n"
+      - id: no-input-at-all
+        descriptionTh: ข้อมูลหมดตั้งแต่ต้น scanf คืนค่าติดลบ ต้องแจ้งเหมือนกัน
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: ""
+        expectedStdout: "No numbers\n"
+  - id: padding-order
+    titleTh: สลับฟิลด์แล้วก้อนเล็กลง
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      ก้อนนี้มีข้อมูลจริง 6 ไบต์แต่กว้าง 12 เรียงฟิลด์ใหม่ให้เหลือ 8 โดยไม่ลบฟิลด์ไหน
+    starterCodePath: exercises/padding-order.starter.c
+    solutionCodePath: exercises/padding-order.solved.c
+    deterministicChecks:
+      - id: eight-bytes
+        descriptionTh: ฟิลด์รวม 6 ไบต์เท่าเดิม แต่ทั้งก้อนต้องเหลือ 8
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "fields 6, struct 8\n"
+  - id: ticket-guard
+    titleTh: สามก้าวก่อนขายตั๋ว
+    kind: challenge
+    minTier: 1
+    descriptionTh: >-
+      ขายตั๋วใบละ 80 บาท ครั้งละ 1 ถึง 6 ใบ ต้องอ่าน ตรวจว่าอ่านได้ แล้วตรวจช่วง ก่อนคิดเงิน
+    starterCodePath: exercises/ticket-guard.starter.c
+    solutionCodePath: exercises/ticket-guard.solved.c
+    deterministicChecks:
+      - id: three-tickets
+        descriptionTh: 3 ใบ ต้องจ่าย 240 บาท
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n"
+        expectedStdout: "Pay 240 baht\n"
+      - id: zero-tickets
+        descriptionTh: 0 ใบ อยู่นอกช่วง ต้องไม่คิดเงิน
+        allowedEvidenceTiers: [E3]
+        stdin: "0\n"
+        expectedStdout: "Choose 1-6 tickets\n"
+      - id: a-word
+        descriptionTh: พิมพ์ two ต้องแจ้ง Input error
+        allowedEvidenceTiers: [E3]
+        stdin: "two\n"
+        expectedStdout: "Input error\n"
+      - id: both-edges
+        descriptionTh: 6 ใบคือขอบบนพอดี ต้องขายได้
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "6\n"
+        expectedStdout: "Pay 480 baht\n"
+      - id: one-too-many
+        descriptionTh: 7 ใบเกินขอบไปหนึ่ง ต้องปฏิเสธ
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "7\n"
+        expectedStdout: "Choose 1-6 tickets\n"

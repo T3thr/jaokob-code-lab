@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { COLUMN, columnsOf, paint, wrap } from "@/lib/svg";
 import { Frame, LINE, Lines, WIDTH } from "./Frame";
 
@@ -15,6 +14,31 @@ export interface TimingDiagramProps {
 const LEFT = 20;
 const RIGHT = WIDTH - 4;
 const WAVE = 28;
+
+/** The room text takes, from the top of its first line to the bottom of its last. */
+type Band = { x1: number; x2: number; y1: number; y2: number };
+const bandOf = (lines: readonly string[], x: number, y: number, end = false): Band => {
+  const width = Math.max(0, ...lines.map(columnsOf)) * COLUMN;
+  return { x1: end ? x - width : x, x2: end ? x : x + width, y1: y, y2: y + lines.length * LINE };
+};
+
+/** One path down the drawing at `x`, lifted wherever a band of text stands in its way. */
+function markerPath(x: number, from: number, to: number, bands: readonly Band[]): string {
+  const parts: string[] = [];
+  let y = from;
+  const draw = (until: number) => {
+    // A stub shorter than one dash reads as dirt beside the text.
+    if (until - y >= 4) parts.push(`M${x} ${y} V${until}`);
+  };
+  for (const band of bands
+    .filter(({ x1, x2 }) => x > x1 - 4 && x < x2 + 4)
+    .sort((a, b) => a.y1 - b.y1)) {
+    draw(Math.min(band.y1, to));
+    y = Math.max(y, band.y2);
+  }
+  draw(to);
+  return parts.join(" ");
+}
 
 /** A 1, 2 or 5 step that cuts `span` into five parts or fewer. */
 function tickStep(span: number): number {
@@ -70,6 +94,18 @@ export function TimingDiagram({ title, caption, unit = "ms", total, signals, mar
   });
 
   const axis = bottom + 6;
+  const bands = [
+    ...events.map(({ lines, x, flip, y }) => bandOf(lines, flip ? x - 6 : x + 6, y, flip)),
+    ...channels.flatMap(({ names, listed, top, high, spans, fits }) => [
+      bandOf(names, 0, top),
+      bandOf(listed, LEFT, high + WAVE + 6),
+      ...spans.flatMap((span) => {
+        if (!span.label || !fits(span)) return [];
+        const half = (columnsOf(span.label) * COLUMN) / 2;
+        return [bandOf([span.label], (span.x1 + span.x2) / 2 - half, high + 4)];
+      }),
+    ]),
+  ];
   const ticks = Array.from({ length: Math.floor(end / step + 1e-9) + 1 }, (_, i) => tidy(i * step));
   // Long figures (a 32-bit millis() count) leave room for the first and last only.
   const widest = Math.max(...ticks.map((tick) => columnsOf(tick.toLocaleString("en-US")))) * COLUMN + 8;
@@ -105,13 +141,11 @@ export function TimingDiagram({ title, caption, unit = "ms", total, signals, mar
         </g>
       ))}
       {events.map(({ x, y }) => (
-        <line
+        <path
           key={y}
           data-slot="marker"
-          x1={x}
-          x2={x}
-          y1={y + 2}
-          y2={axis}
+          d={markerPath(x, y + 2, axis, bands)}
+          fill="none"
           stroke={paint.accent}
           strokeWidth={1.5}
           strokeDasharray="4 4"
@@ -119,9 +153,7 @@ export function TimingDiagram({ title, caption, unit = "ms", total, signals, mar
       ))}
       {channels.map(({ top, names, high, spans, fits, listed }) => (
         <g key={top}>
-          <Halo color={paint.surface}>
-            <Lines lines={names} x={0} y={top} />
-          </Halo>
+          <Lines lines={names} x={0} y={top} />
           <path
             data-slot="wave"
             d={spans.map((span, i) => `${i ? "V" : `M${span.x1} `}${span.y} H${span.x2}`).join(" ")}
@@ -134,20 +166,17 @@ export function TimingDiagram({ title, caption, unit = "ms", total, signals, mar
             (span) =>
               span.label &&
               fits(span) && (
-                <Halo key={span.x1} color={span.high ? paint.raised : paint.surface}>
-                  <Lines
-                    lines={[span.label]}
-                    x={(span.x1 + span.x2) / 2}
-                    y={high + 4}
-                    anchor="middle"
-                    fill={paint.soft}
-                  />
-                </Halo>
+                <Lines
+                  key={span.x1}
+                  lines={[span.label]}
+                  x={(span.x1 + span.x2) / 2}
+                  y={high + 4}
+                  anchor="middle"
+                  fill={paint.soft}
+                />
               ),
           )}
-          <Halo color={paint.surface}>
-            <Lines lines={listed} x={LEFT} y={high + WAVE + 6} fill={paint.soft} />
-          </Halo>
+          <Lines lines={listed} x={LEFT} y={high + WAVE + 6} fill={paint.soft} />
         </g>
       ))}
       <path
@@ -172,17 +201,15 @@ export function TimingDiagram({ title, caption, unit = "ms", total, signals, mar
       })}
       <Lines lines={[`เวลา (${unitText})`]} x={WIDTH} y={axis + 7 + LINE} anchor="end" fill={paint.muted} />
       {events.map(({ x, y, flip, lines }) => (
-        <Halo key={y} color={paint.surface}>
-          <Lines lines={lines} x={flip ? x - 6 : x + 6} y={y} anchor={flip ? "end" : "start"} fill={paint.accent} />
-        </Halo>
+        <Lines
+          key={y}
+          lines={lines}
+          x={flip ? x - 6 : x + 6}
+          y={y}
+          anchor={flip ? "end" : "start"}
+          fill={paint.accent}
+        />
       ))}
     </Frame>
   );
 }
-
-/** Outlines text in the colour behind it, so an event line that runs past does not cross the words. */
-const Halo = ({ color, children }: { color: string; children: ReactNode }) => (
-  <g stroke={color} strokeWidth={5} strokeLinejoin="round" paintOrder="stroke">
-    {children}
-  </g>
-);

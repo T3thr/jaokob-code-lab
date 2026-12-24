@@ -1,0 +1,408 @@
+# Lesson manifest · LessonManifestSchema (code-and-memory) · สมุดปฏิบัติการ 303203 การทดลองที่ 1 หน้า 13–20
+schemaVersion: "1.0.0"
+id: nu-303203-stage-01-lab01-stdio-atm
+languageId: c-cpp
+trackId: nu-303203
+moduleId: stage-01-lab01-stdio-atm
+stageNumber: 1
+titleTh: "Stage 1: การทดลองที่ 1 พิมพ์ รับค่า และตู้ ATM แตกธนบัตร"
+titleEn: "Stage 1: Lab 1, printf, scanf, #define & the ATM Note Breakdown"
+createdAt: "2026-12-24T17:40:24+07:00"
+updatedAt: "2026-12-24T18:52:07+07:00"
+workbenchMode: code-and-memory
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      เลือกรหัสรูปแบบของ printf ให้ได้ความกว้างและทศนิยมตามโจทย์ รับค่าด้วย scanf โดยใส่ & ถูกที่ และใช้ / กับ %
+      ต่อกันเป็นทอดเพื่อแตกเงินเป็นธนบัตรได้
+    passCriteriaTh: >-
+      ผ่านชุดตรวจตู้ ATM ครบ 6 กรณี และทำการทดลองที่ 1-1 ถึง 1-6 กับแบบฝึกหัดท้ายบททั้งสองข้อผ่านในระดับพื้นฐาน
+  tier2:
+    objectiveTh: >-
+      ใช้ค่าที่ scanf คืนมาตัดสินว่าอ่านได้กี่ตัว อธิบายบทบาทของเครื่องหมายปิดท้ายในการทดลองที่ 1-5 และกันการหารด้วยศูนย์ได้
+    passCriteriaTh: >-
+      ผ่านกรณีขอบทุกข้อ ทั้งป้อนครบหกตัว ป้อนเครื่องหมายปิดท้ายทันที เลขเท่ากัน และเลขติดลบ
+  tier3:
+    objectiveTh: >-
+      อธิบายได้ว่าทำไม printf ใช้ %f กับ float ได้แต่ scanf ต้องแยก %f กับ %lf ทำไม #define ต้องครอบวงเล็บ
+      และเทียบการรับอินพุตที่ผิดกับ Python, Java และ Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2)
+primmWarmup:
+  predict:
+    code: |-
+      #include <stdio.h>
+      #define DOUBLE_IT 3 + 3
+
+      int main(void) {
+          printf("[%6.2f]\n", 12.5);
+          printf("[%6.3f]\n", 12.5);
+          printf("%d\n", (1 + 2 + 2) / 3);
+          printf("%.2f\n", (1 + 2 + 2) / 3.0);
+          printf("%d %d\n", 2765 / 1000, 2765 % 1000);
+          printf("%d\n", DOUBLE_IT * 10);
+          return 0;
+      }
+    questionTh: >-
+      ทายทุกบรรทัด ระวังสามจุด ในวงเล็บเหลี่ยมมีช่องว่างกี่ช่อง การหารด้วย 3 กับ 3.0 ต่างกันอย่างไร
+      และ DOUBLE_IT * 10 ได้ 60 หรือเปล่า
+    expectedAnswer: |-
+      [ 12.50]
+      [12.500]
+      1
+      1.67
+      2 765
+      33
+    explanationTh: >-
+      %6.2f จองที่ทั้งหมด 6 ช่องรวมจุด 12.50 ใช้ไป 5 ช่องจึงเติมช่องว่างข้างหน้า 1 ช่อง ส่วน 12.500 ใช้ครบ 6 ช่องพอดี
+      5 / 3 เป็นการหารจำนวนเต็มเหลือ 1 แต่ 5 / 3.0 มีทศนิยมอยู่ข้างหนึ่งจึงได้ 1.67 เงิน 2765 แตกใบพันได้ 2 ใบ เหลือ 765
+      บรรทัดสุดท้ายคือกับดัก #define แทนข้อความตรง ๆ จึงกลายเป็น 3 + 3 * 10 ซึ่งคูณก่อนบวก ได้ 33
+  parsons:
+    promptTh: >-
+      เรียง 8 บรรทัดนี้ให้เป็นโปรแกรมแปลงนิ้วเป็นเซนติเมตร คิดก่อนว่าต้องมีกล่องก่อนรับค่า และต้องรับค่าก่อนคำนวณ
+    solutionLines:
+      - "#include <stdio.h>"
+      - "int main(void) {"
+      - "float inch = 0;"
+      - 'scanf("%f", &inch);'
+      - "float cm = 2.54 * inch;"
+      - 'printf("%.2f\n", cm);'
+      - "return 0;"
+      - "}"
+misconceptions:
+  - id: MC-S1-11
+    wrongBeliefTh: >-
+      เขียน `scanf("%d", x)` ก็ได้ เพราะบอกชื่อตัวแปรไปแล้วว่าจะเก็บที่ไหน
+    detectionSignal: >-
+      ลืม `&` หน้าตัวแปรใน `scanf`
+    socraticCounterQuestionTh: >-
+      ถ้าส่งแค่ค่าในกล่อง `x` ซึ่งตอนนี้เป็น 0 ให้ `scanf` เขาจะรู้ไหมว่ากล่องนั้นอยู่ตรงไหนในหน่วยความจำ
+      เธอต้องบอกอะไรเพิ่มให้เขาเดินไปวางของถูกที่
+  - id: MC-S1-12
+    wrongBeliefTh: >-
+      `scanf` คืนค่าที่ผู้ใช้พิมพ์เข้ามา
+    detectionSignal: >-
+      เขียน `x = scanf("%d", &x);` หรือสงสัยว่าทำไม `number` ในการทดลองที่ 1-5 ถึงรู้จำนวน
+    socraticCounterQuestionTh: >-
+      ป้อน 50 60 70 แล้วพิมพ์ค่าที่ `scanf` คืนออกมาดูสิ ได้ 50 หรือได้ 3? เลขนั้นนับอะไรอยู่
+  - id: MC-S1-13
+    wrongBeliefTh: >-
+      เก็บผลลง `float` แล้ว `(a+b+c)/3` จะได้ทศนิยมเอง
+    detectionSignal: >-
+      ค่าเฉลี่ยออกมาเป็นจำนวนเต็มแล้วตามด้วย `.000000`
+    socraticCounterQuestionTh: >-
+      ตอนเครื่องหาร `5 / 3` เครื่องเห็นกล่อง `float` ที่รอรับอยู่หรือยัง หรือหารเสร็จไปก่อนแล้ว
+  - id: MC-S1-14
+    wrongBeliefTh: >-
+      `#define TWOPI 3.14 + 3.14` คำนวณเป็น 6.28 เก็บไว้ให้แล้ว
+    detectionSignal: >-
+      เส้นรอบวงผิดเมื่อรัศมีไม่เท่ากับ 1
+    socraticCounterQuestionTh: >-
+      ลองเอาข้อความหลัง `TWOPI` ไปวางแทนในบรรทัด `TWOPI * radius` ด้วยมือดูสิ แล้วเครื่องจะคูณหรือบวกก่อน
+crossLanguageLinks:
+  - languageId: python
+    idiom: "input() returns text, f-strings format"
+    contrastTh: >-
+      Python รับค่าด้วย input() ซึ่งคืนข้อความเสมอ ต้องแปลงเองด้วย int() หรือ float() ถ้าพิมพ์ไม่ใช่ตัวเลขจะเกิด ValueError
+      ให้เห็นทันที ต่างจาก scanf ที่คืน 0 เงียบ ๆ การจัดรูปแบบใช้ f"{x:6.2f}" ซึ่งยืมรหัส 6.2f มาจาก printf นี่เอง
+      ส่วนการแตกธนบัตรใช้ divmod(2765, 1000) ได้ผลหารกับเศษพร้อมกัน
+  - languageId: java
+    idiom: "Scanner.nextInt(), String.format, static final constants"
+    contrastTh: >-
+      Java ใช้ Scanner อ่านทีละค่าและคืนค่าที่อ่านได้โดยตรง ไม่ต้องส่งที่อยู่ ถ้าชนิดไม่ตรงจะโยน InputMismatchException
+      ค่าคงที่เขียนเป็น static final double TWO_PI = 2 * Math.PI; ซึ่งมีชนิดและคำนวณเสร็จก่อนใช้ จึงไม่มีกับดักวงเล็บแบบ
+      #define
+  - languageId: rust
+    idiom: "read_line + parse::<i32>() returns Result"
+    contrastTh: >-
+      Rust อ่านทั้งบรรทัดแล้วเรียก parse::<i32>() ได้ผลเป็น Result ซึ่งคอมไพเลอร์เตือนถ้าไม่จัดการกรณีผิด การลืมตรวจแบบ
+      scanf จึงเกิดยาก ค่าคงที่เขียน const TWO_PI: f32 = 2.0 * std::f32::consts::PI; มีชนิดกำกับเสมอ
+layers:
+  history:
+    eraLabel: "1967–1979 · ตู้ ATM เครื่องแรกและไลบรารี stdio"
+    mdxSectionId: history-lab01
+    sourceRefs:
+      - "Bátiz-Lazo, B. (2018). Cash and Dash: How ATMs and Computers Changed Banking. Oxford University Press."
+      - "Kernighan, B. W. & Ritchie, D. M. (1978). The C Programming Language, บทที่ 1 และบทที่ 7."
+      - "ISO/IEC 9899:2018 §7.21.6.1 fprintf, §7.21.6.2 fscanf, §6.10.3 Macro replacement."
+      - "สมุดปฏิบัติการวิชา 303203 มหาวิทยาลัยนเรศวร การทดลองที่ 1 หน้า 13–20"
+  lexicon:
+    - stdout
+    - format-specifier
+    - ascii
+    - stdin
+    - buffer
+    - address-of
+    - integer
+    - preprocessor
+  mentalModel:
+    visualizerKind: stdin-buffer
+    mdxSectionId: mental-model-stdin
+  guidedLab:
+    starterCodePath: starter.c
+    unlockCardIds:
+      - CARD-C-SCANF-BUFFER
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        นึกถึงพนักงานธนาคารนับเงินให้เรา หยิบใบพันออกมาให้มากที่สุดก่อน เงินที่เหลือในมือค่อยไปแลกเป็นใบห้าร้อย
+        เหลืออีกก็ไปใบร้อย จุดสำคัญคือแต่ละขั้นใช้เงินที่เหลือจากขั้นก่อน ไม่ได้ใช้ยอดเดิม
+      tier2PinpointTh: >-
+        ดูกล่อง m ตอนนี้เก็บ x ทั้งก้อน หลังนับใบพันแล้ว m ควรเหลือแค่เศษจากการหารด้วย 1000 จากนั้นใบห้าร้อยต้องคิดจาก m
+        ไม่ใช่จาก x และหลังนับใบห้าร้อยต้องเก็บเศษลง m อีกรอบก่อนไปใบร้อย เศษตัวสุดท้ายคือเงินที่ตู้จ่ายไม่ได้
+      tier3MinimalSnippetTh: |-
+        int B1000 = x / 1000;
+        int m = x % 1000;
+        int B500 = m / 500;
+        m = m % 500;
+    deterministicChecks:
+      - id: every-note-and-a-rest
+        descriptionTh: >-
+          2765 บาท ได้ใบพัน 2 ใบ ใบห้าร้อย 1 ใบ ใบร้อย 2 ใบ เหลือ 65 บาท
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "2765\n"
+        expectedStdout: "Input : B1000 = 2\nB500 = 1\nB100 = 2\nLeft = 65\n"
+      - id: nothing-left
+        descriptionTh: >-
+          3700 บาท แตกได้ลงตัว เงินเหลือต้องเป็น 0
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "3700\n"
+        expectedStdout: "Input : B1000 = 3\nB500 = 1\nB100 = 2\nLeft = 0\n"
+      - id: exactly-five-hundred
+        descriptionTh: >-
+          500 บาท ต้องได้ใบห้าร้อย 1 ใบ ไม่ใช่ใบร้อย 5 ใบ
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "500\n"
+        expectedStdout: "Input : B1000 = 0\nB500 = 1\nB100 = 0\nLeft = 0\n"
+      - id: too-small-for-any-note
+        descriptionTh: >-
+          99 บาท น้อยกว่าธนบัตรทุกใบในตู้ ต้องเหลือทั้ง 99 บาท
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "99\n"
+        expectedStdout: "Input : B1000 = 0\nB500 = 0\nB100 = 0\nLeft = 99\n"
+      - id: one-baht-below-a-thousand
+        descriptionTh: >-
+          999 บาท ขาดอีกบาทเดียวถึงใบพัน ต้องได้ใบห้าร้อย 1 ใบ ใบร้อย 4 ใบ เหลือ 99
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "999\n"
+        expectedStdout: "Input : B1000 = 0\nB500 = 1\nB100 = 4\nLeft = 99\n"
+      - id: not-a-number
+        descriptionTh: >-
+          ป้อน abc ซึ่งไม่ใช่ตัวเลข ต้องแจ้งแล้วจบ โดยไม่พิมพ์จำนวนธนบัตร
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "abc\n"
+        expectedStdout: "Input : \nInput error: please type a whole number\n"
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่าเงิน 2765 บาทกลายเป็นใบพัน 2 ใบ ใบห้าร้อย 1 ใบ ใบร้อย 2 ใบ และเหลือ 65 ได้อย่างไร
+      โดยบอกค่าในกล่อง m หลังแต่ละบรรทัด และบอกว่าถ้าลืมบรรทัด m = m % 500 ผลจะผิดตรงไหน
+    probeQuestions:
+      whyQuestionTh: >-
+        คำถามท้ายการทดลองที่ 1 ถามว่าทำไมตัวแปร number รู้ว่ามีข้อมูลเข้ามากี่ค่า และเครื่องหมายปิดท้ายสำคัญอย่างไร
+        ตอบด้วยสิ่งที่ scanf ทำเมื่อเจออักขระที่แปลงเป็นตัวเลขไม่ได้
+      edgeCaseProbeTh: >-
+        ถ้าผู้ใช้ป้อน -300 ตู้ของเราพิมพ์อะไร ผลนั้นใช้จ่ายเงินจริงได้ไหม แล้วควรกันไว้ตรงบรรทัดไหน
+        อีกกรณีหนึ่ง ถ้าป้อน 12abc จะเกิดอะไรขึ้นกับ abc
+      memoryTraceProbeTh: >-
+        ผู้ใช้พิมพ์ 2765 แล้วกด Enter ในคิว stdin มีอักขระอะไรบ้าง หลัง scanf("%d", &x) ทำงานเสร็จ คิวเหลืออะไร
+        และกล่อง x เปลี่ยนจากอะไรเป็นอะไร
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: lab01-1-printf
+    titleTh: การทดลองที่ 1-1 พิมพ์ข้อความแรก
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      โค้ดตามสมุดหน้า 13 กดรันแล้วอ่านคำเตือนสีเหลืองทีละข้อ คำเตือนบอกว่ามาตรฐานปัจจุบันเขียนอย่างไร แต่ผลยังถูกต้อง
+    starterCodePath: exercises/lab01-1-printf.c
+    solutionCodePath: exercises/lab01-1-printf.c
+    deterministicChecks:
+      - id: prints-the-title
+        descriptionTh: พิมพ์ชื่อวิชาโดยไม่มีการขึ้นบรรทัดใหม่ท้ายข้อความ ตามสมุด
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "Computer Programming and IoT"
+  - id: lab01-2-format
+    titleTh: การทดลองที่ 1-2 จัดหน้าตาตัวเลข
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      เปลี่ยน %f สองจุดให้เป็นรหัสที่จองความกว้าง 6 ช่อง บรรทัดแรกทศนิยม 2 ตำแหน่ง บรรทัดหลัง 3 ตำแหน่ง
+    starterCodePath: exercises/lab01-2-format.starter.c
+    solutionCodePath: exercises/lab01-2-format.solved.c
+    deterministicChecks:
+      - id: matches-the-manual
+        descriptionTh: ผลครบ 7 บรรทัดตามสมุดหน้า 14 รวมช่องว่างหน้า 12.50
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "5\n\x05\n5  6\n125\n}\nThe total is \x24  12.50\nThe total is \x24 12.500\n"
+  - id: lab01-3-inch-to-cm
+    titleTh: การทดลองที่ 1-3 นิ้วเป็นเซนติเมตร
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      รับระยะเป็นนิ้วแล้วคูณ 2.54 เติมสูตรที่หายไปหนึ่งบรรทัด
+    starterCodePath: exercises/lab01-3-inch-to-cm.starter.c
+    solutionCodePath: exercises/lab01-3-inch-to-cm.solved.c
+    deterministicChecks:
+      - id: ten-inches
+        descriptionTh: 10 นิ้ว ต้องได้ 25.40 เซนติเมตร
+        allowedEvidenceTiers: [E3]
+        stdin: "10\n"
+        expectedStdout: "Enter the distance in inches: The distance = 25.40 centimeters"
+      - id: one-foot
+        descriptionTh: 12 นิ้ว คือ 1 ฟุต ต้องได้ 30.48 เซนติเมตร
+        allowedEvidenceTiers: [E3]
+        stdin: "12\n"
+        expectedStdout: "Enter the distance in inches: The distance = 30.48 centimeters"
+      - id: half-an-inch
+        descriptionTh: 0.5 นิ้ว ต้องได้ 1.27 เซนติเมตร รับทศนิยมได้เพราะใช้ %f
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "0.5\n"
+        expectedStdout: "Enter the distance in inches: The distance = 1.27 centimeters"
+  - id: lab01-4-average-three
+    titleTh: การทดลองที่ 1-4 ค่าเฉลี่ยที่เศษหาย
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      โค้ดนี้คอมไพล์ผ่านและไม่มีคำเตือนเรื่องตัวเลขเลย แต่คำตอบผิด แก้ที่เดียวให้ได้ทศนิยมกลับมา
+    starterCodePath: exercises/lab01-4-average-three.starter.c
+    solutionCodePath: exercises/lab01-4-average-three.solved.c
+    deterministicChecks:
+      - id: one-two-two
+        descriptionTh: เฉลี่ย 1, 2, 2 ต้องได้ 1.666667
+        allowedEvidenceTiers: [E3]
+        stdin: "1\n2\n2\n"
+        expectedStdout: "number 1 = number 2 = number 3 = Average of 1, 2, 2  =  1.666667\n"
+      - id: whole-average
+        descriptionTh: เฉลี่ย 10, 20, 30 ต้องได้ 20.000000 (กรณีนี้โค้ดเดิมก็ถูก จึงหลอกตาได้)
+        allowedEvidenceTiers: [E3]
+        stdin: "10\n20\n30\n"
+        expectedStdout: "number 1 = number 2 = number 3 = Average of 10, 20, 30  =  20.000000\n"
+      - id: negative-numbers
+        descriptionTh: เฉลี่ย -1, 0, 0 ต้องได้ -0.333333
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "-1\n0\n0\n"
+        expectedStdout: "number 1 = number 2 = number 3 = Average of -1, 0, 0  =  -0.333333\n"
+  - id: lab01-5-sentinel
+    titleTh: การทดลองที่ 1-5 รับจนเจอเครื่องหมายปิดท้าย
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      number คือค่าที่ scanf คืน ใช้ if ตรวจก่อนหาร ถ้าไม่มีตัวเลขเลยให้แจ้งแทนการพิมพ์ nan
+    starterCodePath: exercises/lab01-5-sentinel.starter.c
+    solutionCodePath: exercises/lab01-5-sentinel.solved.c
+    deterministicChecks:
+      - id: three-then-stop
+        descriptionTh: ป้อน 1 2 3 แล้วปิดท้าย ต้องนับได้ 3 ตัวและเฉลี่ยได้ 2.000000
+        allowedEvidenceTiers: [E3]
+        stdin: "1 2 3 \x24\n"
+        expectedStdout: "\n Enter up to six numbers terminated with a \x24\n Average of 3 numbers = 2.000000 "
+      - id: stop-at-once
+        descriptionTh: ปิดท้ายทันทีโดยไม่มีตัวเลข ต้องพิมพ์ No numbers entered และห้ามหารด้วยศูนย์
+        allowedEvidenceTiers: [E3]
+        stdin: "\x24\n"
+        expectedStdout: "\n Enter up to six numbers terminated with a \x24\n No numbers entered "
+      - id: all-six-numbers
+        descriptionTh: ป้อนครบ 6 ตัว scanf หยุดเองโดยไม่ต้องใช้เครื่องหมายปิดท้าย
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "10 20 30 40 50 60\n"
+        expectedStdout: "\n Enter up to six numbers terminated with a \x24\n Average of 6 numbers = 35.000000 "
+      - id: any-letter-stops-it
+        descriptionTh: ปิดท้ายด้วย x แทนก็หยุดเหมือนกัน เพราะ scanf หยุดเมื่อเจออะไรที่ไม่ใช่ตัวเลข
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "4 8 x\n"
+        expectedStdout: "\n Enter up to six numbers terminated with a \x24\n Average of 2 numbers = 6.000000 "
+  - id: lab01-6-circumference
+    titleTh: การทดลองที่ 1-6 วงเล็บที่หายไปใน TWOPI
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      #define แทนข้อความ ไม่ได้คำนวณค่า แก้บรรทัด #define บรรทัดเดียวให้เส้นรอบวงถูกทุกรัศมี
+    starterCodePath: exercises/lab01-6-circumference.starter.c
+    solutionCodePath: exercises/lab01-6-circumference.solved.c
+    deterministicChecks:
+      - id: radius-five
+        descriptionTh: รัศมี 5 ต้องได้ 31.42
+        allowedEvidenceTiers: [E3]
+        stdin: "5\n"
+        expectedStdout: "Enter radius: Circumference: 31.42\n"
+      - id: radius-one-hides-the-bug
+        descriptionTh: รัศมี 1 ต้องได้ 6.28 (โค้ดเดิมก็ได้ค่านี้ จึงทดสอบแค่ค่าเดียวไม่พอ)
+        allowedEvidenceTiers: [E3]
+        stdin: "1\n"
+        expectedStdout: "Enter radius: Circumference: 6.28\n"
+      - id: radius-zero
+        descriptionTh: รัศมี 0 ต้องได้ 0.00
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "0\n"
+        expectedStdout: "Enter radius: Circumference: 0.00\n"
+  - id: end-1-volume
+    titleTh: แบบฝึกหัดท้ายบท ข้อ 1 ปริมาตร
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      รับกว้าง ยาว สูง แล้วพิมพ์ปริมาตรทศนิยม 2 ตำแหน่ง ให้ตรงกับรูปที่ 1.1 ทุกช่องว่าง
+    starterCodePath: exercises/end-1-volume.starter.c
+    solutionCodePath: exercises/end-1-volume.solved.c
+    deterministicChecks:
+      - id: figure-1-1
+        descriptionTh: 5 × 8 × 2 ต้องได้ 80.00 ตามรูปที่ 1.1
+        allowedEvidenceTiers: [E3]
+        stdin: "5\n8\n2\n"
+        expectedStdout: "Enter width: Enter length: Enter height: The volume is  80.00\n"
+      - id: fractional-sides
+        descriptionTh: 1.5 × 2 × 3 ต้องได้ 9.00 รับทศนิยมได้
+        allowedEvidenceTiers: [E3]
+        stdin: "1.5\n2\n3\n"
+        expectedStdout: "Enter width: Enter length: Enter height: The volume is   9.00\n"
+      - id: wider-than-the-field
+        descriptionTh: 10 × 20 × 30 ได้ 6000.00 ยาวเกิน 6 ช่อง printf ต้องไม่ตัดตัวเลขทิ้ง
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "10\n20\n30\n"
+        expectedStdout: "Enter width: Enter length: Enter height: The volume is 6000.00\n"
+  - id: end-2-larger
+    titleTh: แบบฝึกหัดท้ายบท ข้อ 2 ตัวไหนมากกว่า
+    kind: challenge
+    minTier: 1
+    descriptionTh: >-
+      เปรียบเทียบสองจำนวนด้วย if แล้วพิมพ์ให้ตรงกับรูปที่ 1.2 พร้อมกรณีที่สมุดไม่ได้พูดถึงคือเท่ากัน
+    starterCodePath: exercises/end-2-larger.starter.c
+    solutionCodePath: exercises/end-2-larger.solved.c
+    deterministicChecks:
+      - id: figure-1-2
+        descriptionTh: 500 กับ 1200 ต้องตอบว่า 1200.00 มากกว่า ตามรูปที่ 1.2
+        allowedEvidenceTiers: [E3]
+        stdin: "500\n1200\n"
+        expectedStdout: "Enter the first number: Enter the second number: 1200.00 is larger than 500.00\n"
+      - id: first-is-larger
+        descriptionTh: 9 กับ 4 ตัวแรกมากกว่า
+        allowedEvidenceTiers: [E3]
+        stdin: "9\n4\n"
+        expectedStdout: "Enter the first number: Enter the second number: 9.00 is larger than 4.00\n"
+      - id: equal-numbers
+        descriptionTh: 7 กับ 7 ต้องตอบว่าเท่ากัน
+        allowedEvidenceTiers: [E3]
+        stdin: "7\n7\n"
+        expectedStdout: "Enter the first number: Enter the second number: Both numbers are equal\n"
+      - id: both-negative
+        descriptionTh: -5 กับ -2 ตัวที่มากกว่าคือ -2
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "-5\n-2\n"
+        expectedStdout: "Enter the first number: Enter the second number: -2.00 is larger than -5.00\n"

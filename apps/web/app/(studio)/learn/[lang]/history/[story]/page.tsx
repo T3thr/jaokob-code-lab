@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { contentAnchor } from "@/components/ContentAnchor";
 import { PeekProvider } from "@/components/PeekPreview";
+import { ScrollTable } from "@/components/ScrollTable";
 import { TopBar } from "@/components/TopBar";
 import { CurriculumError, historyParams, historyPath, LANGUAGES_ROOT } from "@/lib/curriculum";
 import { buildPreviewRegistry, pickPagePreviewRegistry } from "@/lib/preview-registry";
@@ -40,7 +41,7 @@ export default async function HistoryPage({ params }: Props) {
         <main className="mx-auto max-w-[760px] px-4 py-8 md:px-6">
           <p className="mb-4 font-mono text-xs text-ink-muted">ชั้นที่ 1 · ที่มา</p>
           <article className="prose max-w-none min-w-0">
-            <Body components={{ ...defaultMdxComponents, a: contentAnchor(path) }} />
+            <Body components={{ ...defaultMdxComponents, table: ScrollTable, a: contentAnchor(path) }} />
           </article>
         </main>
       </div>

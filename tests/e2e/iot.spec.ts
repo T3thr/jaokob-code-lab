@@ -112,7 +112,8 @@ test("the whole board, the E1 tab and LED1 fit above the 900 px fold", { tag: "@
   await expect(page.getByText("floating-input")).toBeVisible();
   const fit = await page.locator("#workbench").evaluate((bench) => {
     const board = bench.querySelector('svg[width="360"]')?.parentElement;
-    const tabs = bench.querySelector('[role="tablist"]');
+    // The result tabs: the task tabs above them scroll by design once a lesson has exercises.
+    const tabs = bench.querySelector('[role="tablist"][aria-label="แผงโต๊ะทดลอง"]');
     return { boardCut: board && board.scrollWidth - board.clientWidth, tabsCut: tabs && tabs.scrollWidth - tabs.clientWidth };
   });
   expect(fit).toEqual({ boardCut: 0, tabsCut: 0 });

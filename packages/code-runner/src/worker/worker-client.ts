@@ -135,7 +135,7 @@ function runInWorker<Out>(
     let timer: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
     const abort = () =>
-      run.fail("cancelled", `the ${name} worker was stopped: the lesson changed or closed`, null);
+      run.fail("cancelled", `the ${name} worker was stopped before the program ended`, null);
     const run: Run = {
       finish(result) {
         if (settled) return;

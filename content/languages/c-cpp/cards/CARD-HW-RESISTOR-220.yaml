@@ -6,6 +6,7 @@ titleTh: ตัวต้านทาน 220 Ω จำกัดกระแส LE
 stageNumber: 0
 trackIds:
   - iot
+  - nu-303203
 evidenceTier: E3
 visualKind: resistor-band
 summaryTh: >-

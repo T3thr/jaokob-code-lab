@@ -1,6 +1,5 @@
 /*
  * Stage 1 · Types & Memory: พิสูจน์ sizeof(struct_message) == 44 จาก LAB 5 · เฉลย
- * Track iot · executionProfile arduino-esp32 · Bench Tier 1 (circuits/tier1-led-btn.diagram.json)
  *
  * setup(): รายงานขนาดชนิดข้อมูลบน Xtensa LX6 (ILP32) และ padding ของ struct_message
  * loop(): อัปเดตแพ็กเก็ตจำลองทีละ 1 วินาที ให้เห็น uint8_t วนรอบ 255 → 0 และ bool คุม LED1

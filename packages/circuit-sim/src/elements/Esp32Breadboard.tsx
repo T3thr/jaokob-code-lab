@@ -15,7 +15,7 @@ import {
   type PinSnapshot,
 } from "../hal/esp32-hal.ts";
 import { mono, styles } from "./styles.ts";
-import { Tier2Devices } from "./Tier2Devices.tsx";
+import { TIER2_DEVICE_PINS, Tier2Devices } from "./Tier2Devices.tsx";
 import "./wokwi-jsx.ts";
 
 export interface Esp32BreadboardProps {
@@ -36,6 +36,11 @@ export interface Esp32BreadboardProps {
   analogLevels?: Readonly<Record<number, number>>;
   /** Fires while a Tier 2 slider moves so the caller can re-run with the new analogLevels. */
   onAnalogChange?: (gpio: number, raw: number) => void;
+  /**
+   * The GPIOs a lesson works with. On Tier 2 and up its devices come first and the rest fold away;
+   * left out, every device shows.
+   */
+  requiredPins?: readonly number[];
 }
 
 // The board draws at 1:1 (360 user units = 360 px, scrolling on narrow screens) so 11-unit labels render at 11 px.
@@ -185,8 +190,11 @@ export function Esp32Breadboard({
   hardwareEvents,
   analogLevels,
   onAnalogChange,
+  requiredPins,
 }: Esp32BreadboardProps) {
   const tier2 = benchTier > 1;
+  const inLesson = (...gpios: number[]) =>
+    !tier2 || !requiredPins || gpios.some((gpio) => requiredPins.includes(gpio));
   const exportTier = tier2 ? 2 : 1;
   const [pressed, setPressed] = useState(false);
   const [sliders, setSliders] = useState<Record<number, number>>(BENCH_TIER2_ANALOG);
@@ -246,10 +254,79 @@ export function Esp32Breadboard({
     setTimeout(() => URL.revokeObjectURL(url), 0);
   };
 
+  const ledPart = (led: (typeof BENCH_TIER1.leds)[number]) => {
+    const branch = bench.branches.find((b) => b.ledId === led.id);
+    return (
+      <li key={led.id} style={styles.part}>
+        <span style={styles.pinTag}>GPIO {led.gpio}</span>
+        <span key={partsKey} aria-hidden="true" style={styles.row}>
+          <wokwi-resistor value={String(led.ohms)} />
+          <wokwi-led color={led.color} value={branch?.lit ?? false} />
+        </span>
+        {/* Its own line: beside the parts it would sit under the floating tutor pill. */}
+        <span style={{ ...styles.meta, flexBasis: "100%" }}>
+          {led.label} · {led.ohms} Ω · {branch?.lit ? "ติด" : "ดับ"} ·{" "}
+          {formatMa(branch?.currentMa)}
+        </span>
+      </li>
+    );
+  };
+  const buttonPart = (
+    <li style={styles.row}>
+      <span style={styles.pinTag}>GPIO {BENCH_TIER1.button.gpio}</span>
+      <button
+        type="button"
+        aria-pressed={pressed}
+        style={{
+          ...styles.control,
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          touchAction: "none",
+        }}
+        onPointerDown={() => press(true)}
+        onPointerUp={() => press(false)}
+        onPointerCancel={() => press(false)}
+        onPointerLeave={() => press(false)}
+        onKeyDown={(event) => {
+          if (!isPressKey(event) || event.repeat) return;
+          event.preventDefault();
+          press(true);
+        }}
+        onKeyUp={(event) => {
+          if (isPressKey(event)) press(false);
+        }}
+        onBlur={() => press(false)}
+      >
+        {/* A picture of the button: its own shadow <button> must not take the pointer from this one. */}
+        <span key={partsKey} aria-hidden="true" style={{ pointerEvents: "none" }}>
+          <wokwi-pushbutton color="green" pressed={pressed} />
+        </span>
+        {BENCH_TIER1.button.label} {pressed ? "กดค้าง" : "ปล่อย"} · อ่านได้{" "}
+        {button?.volts ? "HIGH 3.3 V" : "LOW 0 V"}
+      </button>
+    </li>
+  );
+  const lessonLeds = BENCH_TIER1.leds.filter((led) => inLesson(led.gpio));
+  const otherLeds = BENCH_TIER1.leds.filter((led) => !inLesson(led.gpio));
+  const lessonButton = inLesson(BENCH_TIER1.button.gpio);
+  const tier2Devices = bench.tier2 && {
+    state: bench.tier2,
+    pins,
+    partsKey,
+    onAnalogChange: (gpio: number, raw: number) => {
+      setSliders((levels) => ({ ...levels, [gpio]: raw }));
+      onAnalogChange?.(gpio, raw);
+    },
+  };
+  const tier2Pins = Object.values(TIER2_DEVICE_PINS);
+  const foldsTier2 = tier2Pins.some((gpios) => !inLesson(...gpios));
+  const folds = foldsTier2 || otherLeds.length > 0 || !lessonButton;
+
   return (
     <section aria-label={`Virtual ESP32 Bench Tier ${benchTier}`} style={styles.panel}>
       <header style={styles.header}>
-        <h3 style={styles.title}>{`Virtual ESP32 Bench Tier ${benchTier}`}</h3>
+        <h3 style={styles.title}>บอร์ด ESP32 จำลอง</h3>
         <span style={styles.chip}>E3 · ผลจากการจำลอง</span>
         <span style={styles.meta}>millis() = {bench.snapshot.millis}</span>
         <button
@@ -293,76 +370,43 @@ export function Esp32Breadboard({
           pins={pins}
           tagged={tier2 ? [...BENCH_TIER1_PINS, ...BENCH_TIER2_PINS] : BENCH_TIER1_PINS}
         />
-        <ul style={styles.parts} aria-label="อุปกรณ์บนเบรดบอร์ด">
-          {BENCH_TIER1.leds.map((led) => {
-            const branch = bench.branches.find((b) => b.ledId === led.id);
-            return (
-              <li key={led.id} style={styles.part}>
-                <span style={styles.pinTag}>GPIO {led.gpio}</span>
-                <span key={partsKey} aria-hidden="true" style={styles.row}>
-                  <wokwi-resistor value={String(led.ohms)} />
-                  <wokwi-led color={led.color} value={branch?.lit ?? false} />
-                </span>
-                {/* Its own line: beside the parts it would sit under the floating tutor pill. */}
-                <span style={{ ...styles.meta, flexBasis: "100%" }}>
-                  {led.label} · {led.ohms} Ω · {branch?.lit ? "ติด" : "ดับ"} ·{" "}
-                  {formatMa(branch?.currentMa)}
-                </span>
-              </li>
-            );
-          })}
-          <li style={styles.row}>
-            <span style={styles.pinTag}>GPIO {BENCH_TIER1.button.gpio}</span>
-            <button
-              type="button"
-              aria-pressed={pressed}
-              style={{
-                ...styles.control,
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                touchAction: "none",
-              }}
-              onPointerDown={() => press(true)}
-              onPointerUp={() => press(false)}
-              onPointerCancel={() => press(false)}
-              onPointerLeave={() => press(false)}
-              onKeyDown={(event) => {
-                if (!isPressKey(event) || event.repeat) return;
-                event.preventDefault();
-                press(true);
-              }}
-              onKeyUp={(event) => {
-                if (isPressKey(event)) press(false);
-              }}
-              onBlur={() => press(false)}
-            >
-              <span key={partsKey} aria-hidden="true">
-                <wokwi-pushbutton color="green" pressed={pressed} />
-              </span>
-              {BENCH_TIER1.button.label} {pressed ? "กดค้าง" : "ปล่อย"} · อ่านได้{" "}
-              {button?.volts ? "HIGH 3.3 V" : "LOW 0 V"}
-            </button>
-          </li>
-        </ul>
+        {(lessonLeds.length > 0 || lessonButton) && (
+          <ul style={styles.parts} aria-label="อุปกรณ์บนเบรดบอร์ด">
+            {lessonLeds.map(ledPart)}
+            {lessonButton && buttonPart}
+          </ul>
+        )}
       </div>
 
-      {tier2 && bench.tier2 && (
-        <Tier2Devices
-          state={bench.tier2}
-          pins={pins}
-          partsKey={partsKey}
-          onAnalogChange={(gpio, raw) => {
-            setSliders((levels) => ({ ...levels, [gpio]: raw }));
-            onAnalogChange?.(gpio, raw);
-          }}
-        />
+      {tier2Devices && tier2Pins.some((gpios) => inLesson(...gpios)) && (
+        <Tier2Devices {...tier2Devices} label="อุปกรณ์ Bench Tier 2" shows={inLesson} />
+      )}
+
+      {folds && (
+        <details>
+          <summary style={styles.summary}>อุปกรณ์อื่นบนบอร์ด</summary>
+          <div style={styles.others}>
+            {(otherLeds.length > 0 || !lessonButton) && (
+              <ul style={styles.parts} aria-label="อุปกรณ์อื่นบนเบรดบอร์ด">
+                {otherLeds.map(ledPart)}
+                {!lessonButton && buttonPart}
+              </ul>
+            )}
+            {tier2Devices && foldsTier2 && (
+              <Tier2Devices
+                {...tier2Devices}
+                label="อุปกรณ์อื่นของ Bench Tier 2"
+                shows={(...gpios) => !inLesson(...gpios)}
+              />
+            )}
+          </div>
+        </details>
       )}
 
       <div style={{ overflowX: "auto" }}>
         <table style={styles.table}>
           <caption style={{ ...styles.meta, textAlign: "left", paddingBottom: 8 }}>
-            สถานะพินและกระแส (E3 จำลอง, Vꜰ ≈ 2.0 V)
+            สถานะพินและกระแสจากการจำลอง (Vꜰ ≈ 2.0 V)
           </caption>
           <thead>
             <tr>

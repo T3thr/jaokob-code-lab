@@ -1,9 +1,8 @@
 /*
  * Stage 6 · ADC1 + PWM + จอ I2C LCD: พัดลมที่ปรับด้วย POT-1 และมิเตอร์แสงจาก LDR · เฉลย
- * Track iot · executionProfile arduino-esp32 · Bench Tier 2 (circuits/tier2-actuators-lcd.diagram.json)
  *
  * ทุก 500 ms: อ่าน GPIO 34 กับ 35 → แปลงหน่วย → ขับมอเตอร์ → เขียนจอ → รายงาน Serial
- * ใช้เฉพาะขา ADC1 จึงยังอ่านได้ตามปกติเมื่อเปิด Wi-Fi ใน Stage 7
+ * ใช้เฉพาะขา ADC1 จึงยังอ่านได้ตามปกติเมื่อเปิด Wi-Fi
  */
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>

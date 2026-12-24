@@ -1,10 +1,10 @@
 ---
 title: "ระบบการออกแบบและมาตรฐาน UI/UX มาตรฐาน /unslop (Design System)"
-timestamp: "2026-12-10T01:42:58+07:00"
+timestamp: "2026-12-24T12:41:52+07:00"
 created_at: "2026-12-04T03:31:58+07:00"
-updated_at: "2026-12-10T01:42:58+07:00"
-version: "0.2.0"
-status: "draft"
+updated_at: "2026-12-24T12:41:52+07:00"
+version: "2.0.0"
+status: "active"
 owner: "design-architect"
 sources:
   - "skill:unslop/SKILL.md"
@@ -341,3 +341,39 @@ sources:
 - [ ] **Lucide & Layout Integrity:** ไอคอนทั้งหมดนำเข้าจาก `lucide-react` ขนาด `16` หรือ `18 px`, `strokeWidth={1.5}` เท่านั้น; ทดสอบ Playwright ที่ `1440 px`, `768 px`, `390 px` แล้วไม่มี Horizontal Scrollbar (`scrollWidth <= clientWidth`)
 - [ ] **WCAG AA Contrast Gate:** สคริปต์ `tokens:verify` ยืนยันค่า Contrast ของคู่สี `text-primary`, `text-secondary`, `text-muted`, `accent-primary`, และสี Semantic ทุกตัว ≥ `4.5:1` ทั้ง Light Mode และ Dark Mode
 - [ ] **Template Check (ตัวตนเฉพาะตัว):** หากนำชื่อแพลตฟอร์มออก หน้าจอยังคงสื่อสารโลกของ *โต๊ะทดลองอิเล็กทรอนิกส์และสมุดบันทึกภาคสนามวิศวกรรม* ผ่าน Moment 1 (ESP32 + Memory Trace), Moment 2 (JaoKob Stage) และ Signature (Logic Trace & Pin Tag) ได้อย่างชัดเจน ไม่ซ้ำซากกับเทมเพลตทั่วไป
+
+---
+
+## 6. ส่วนขยาย Design System v2 (Evolution, Not Demolition · `PHASE-02.6`)
+
+ส่วนนี้ขยายมาตรฐาน §§1–5 เพื่อปิดปัญหา UX/UI ที่พบจากการตรวจหน้าจริง (`1440×900` และ `390×844`) โดยคงโทเคนสี WCAG `62` คู่, โหมด Paper/Oscilloscope และกติกา `/unslop` เดิมไว้ครบทั้งหมด
+
+### 6.1 Global Interactive Affordance (Tailwind v4 Base Layer)
+- เนื่องจาก Tailwind v4 Preflight ตั้งค่า `button { cursor: default }` จึงต้องประกาศกฎระดับ `@layer base` ใน `apps/web/app/globals.css`:
+  - `button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary, select, input[type="range"]` → `cursor: pointer;`
+  - `button:disabled, [aria-disabled="true"]` → `cursor: not-allowed;`
+- เป้าหมายตรวจรับ: `0` ปุ่มที่เปิดใช้งานอยู่แสดง `cursor: default` พร้อม Hover/Focus ring ภายในพาเลตเดิมทุกปุ่ม
+
+### 6.2 Fluid Engineering Tables & Scroll-Cue Standard
+- ยกเลิกกฎตายตัว `.prose :is(th, td) { min-width: 80px }` ที่ตัดคอลัมน์ตาราง 9 ช่อง (Desktop) และ 5 ช่อง (Mobile)
+- ใช้คอลัมน์ยืดหยุ่น (`min-width: 0; padding: 8px 10px; font-variant-numeric: tabular-nums;`), เส้นแบ่ง `--color-border-strong` ที่อ่านชัดกว่า 8%, แถบสลับพื้นผิวบางเบา และแสดงตัวบอกทิศเลื่อนแนวนอน (quiet fade/scroll cue) เฉพาะเมื่อตารางกว้างเกินกล่องโดยไม่ผิดกฎ `/unslop`
+
+### 6.3 Responsive Diagrams & Collision-Free SVG Spec
+- คงฐาน `viewBox` กว้าง `360` หน่วยและ `fontSize={14}` เพื่อให้ตัวอักษรที่เรนเดอร์จริงไม่ต่ำกว่า `11 px` บนจอมือถือ
+- ขยายเพดานแสดงผลของ `Frame.tsx` จาก `max-w-[400px]` เป็น `max-w-[560px]` เพื่อให้แผนภาพหายใจสมดุลในคอลัมน์อ่าน `624 px`
+- **`TimingDiagram` Non-Collision:** วาดเส้น event marker แต่ละเหตุการณ์เป็น `<path data-slot="marker" ... />` เดียวที่เว้นช่วงตรงแถบชื่อสัญญาณ เพื่อไม่ให้เส้นประผ่าตัวหนังสือ (เช่น `"GPIO 4"`)
+- **`PinoutWiringDiagram` Compact Rhythm:** จัดระยะ `GAP`/`PAD` และรวม `detail · caution` ในบรรทัดเดียวกันเมื่อพอดี เพื่อย่อความสูงผัง 8 ขาจาก `845 px` ลงมาให้สแกนจบในหน้าจอเดียว (`≤ 520 px`)
+
+### 6.4 Studio Ergonomics, Focus Mode & Lesson-Scoped Bench
+- **Focus Mode:** เพิ่มปุ่มสลับสัดส่วน (`ปกติ` / `ขยายโต๊ะทดลอง` / `โหมดอ่านเต็มจอ`, ขนาด `≥ 44×44 px` บนมือถือ) โดยค่าเริ่มต้นบน `1440×900` ยังคงให้ `stdout` และ `LED1` อยู่เหนือเส้นพับ `900 px`
+- **Scrollspy:** แถบนำทางชั้นเรียนแบบ sticky (`1 ที่มา .. 5 อธิบายกลับ`) ใช้ `IntersectionObserver` ไฮไลต์ชั้นที่กำลังอ่านจริง
+- **Call Stack First:** ใน `MemoryView` แสดงกล่องตัวแปร `Call stack` ก่อน `ExecutionFlowView` และซ่อนกล่อง Stack↔Heap อัตโนมัติเมื่อโค้ดยังไม่ใช้ Pointer/Heap (Wave 16)
+- **Lesson-Scoped ESP32 Bench:** `Esp32Breadboard` รองรับ optional prop `requiredPins` เพื่อยกอุปกรณ์ที่ใช้ในบทนั้นขึ้นด้านบนและพับอุปกรณ์ที่ยังไม่ใช้ไว้ใต้ `<details>` `"อุปกรณ์อื่นบนบอร์ด"`
+
+### 6.5 Mobile Safe Clearance & CodeBlock Copy Polish
+- บนหน้าจอที่ปุ่ม Copy ลอยมุมขวาของ CodeBlock ให้เว้น `padding-right: 56px` บน `.prose figure pre` ทุกขนาดหน้าจอที่มีโอกาสทับบรรทัดเดียว (เช่น `int isLeap = ...`)
+- จัดระยะขอบล่างและด้านขวาบนมือถือไม่ให้ปุ่ม `.jk-pill` บังเนื้อความบทเรียนหรือคอลัมน์ขวาของตาราง
+
+### 6.6 Learner-Friendly Copy, Quiet Evidence Honesty & Calm Codex Toast
+- ล้างคำศัพท์ระบบภายใน (`executionProfile`, `Track ...`, `CARD-*`, `"ชิ้นส่วน cp-"`) ออกจากคอมเมนต์โค้ดตั้งต้นและป้ายหลักของผู้เรียน คงความซื่อสัตย์ของหลักฐาน `E1`–`E3` ไว้ใน tooltip, ผลตรวจ, สมุดบันทึกแล็บ และโหมด `ลงลึก`/`มืออาชีพ`
+- **Calm Codex Toast (Wave 16):** การแจ้งเตือนปลดล็อกความรู้ใหม่ใน `/codex` ใช้แถบนิ่งมุมล่างชั่วคราว ไม่มีเสียง ไม่มี confetti และเคารพ `prefers-reduced-motion`

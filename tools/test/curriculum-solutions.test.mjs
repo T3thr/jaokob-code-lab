@@ -1,5 +1,5 @@
 // Executable curriculum (DR-W3-003): every lesson.yaml deterministicChecks case runs against the real
-// @cp/code-runner tracer, and every IoT pin trace plus circuits/*.diagram.json runs on the real @cp/circuit-sim bench.
+// @cp/code-runner tracer, and every circuit lesson's pin trace plus circuits/*.diagram.json runs on the real @cp/circuit-sim bench.
 // Relative source imports keep tools/package.json and pnpm-lock.yaml untouched.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -48,18 +48,41 @@ const lessons = readYaml("language.yaml").trackIds.flatMap((trackId) => {
     const dir = `tracks/${trackId}/modules/${moduleId}`;
     const lesson = readYaml(`${dir}/lesson.yaml`);
     const lab = lesson.layers.guidedLab;
+    // The lesson picks the runner, so a hybrid track can mix both.
+    const profile = lesson.workbenchMode === "code-and-circuit" ? "arduino-esp32" : "standard-c";
+    const compatMode = trackId === "nu-303203" ? "nu-303203" : undefined;
+    const codeOf = (exercise, kind) =>
+      exercise[`${kind}Code`] ?? read(`${dir}/${exercise[`${kind}CodePath`]}`);
     return {
       name: `${trackId}/${moduleId}`,
-      profile: track.executionProfile,
+      trackId,
+      profile,
+      compatMode,
+      exercises: (lesson.exercises ?? [])
+        .filter((exercise) => exercise.deterministicChecks)
+        .map((exercise) => ({
+          name: `${trackId}/${moduleId}#${exercise.id}`,
+          kind: exercise.kind,
+          profile,
+          // As the Workbench does it: a nu-lab exercise speaks the manual's dialect on every track.
+          compatMode: exercise.kind === "nu-lab" ? "nu-303203" : compatMode,
+          checks: exercise.deterministicChecks,
+          lab,
+          starter: codeOf(exercise, "starter"),
+          solution: codeOf(exercise, "solution"),
+        })),
       warmup: lesson.primmWarmup,
       lab,
-      solution: read(`${dir}/solution.${CODE_EXT[track.executionProfile]}`),
+      solution: read(`${dir}/solution.${CODE_EXT[profile]}`),
       starter: read(`${dir}/${lab.starterCodePath}`),
     };
   });
 });
-const iotLessons = lessons.filter((lesson) => lesson.profile === "arduino-esp32");
+const circuitLessons = lessons.filter((lesson) => lesson.profile === "arduino-esp32");
+const iotTrackLessons = circuitLessons.filter((lesson) => lesson.trackId === "iot");
+const nuCircuitLessons = circuitLessons.filter((lesson) => lesson.trackId === "nu-303203");
 const cLessons = lessons.filter((lesson) => lesson.profile === "standard-c");
+const exercises = lessons.flatMap((lesson) => lesson.exercises);
 
 const serialLines = (stdout) => {
   const lines = stdout.split("\r\n");
@@ -67,16 +90,24 @@ const serialLines = (stdout) => {
   return lines;
 };
 
-/** Runs one check the way the Studio will: stdin for standard-c, the id's bench scenario for arduino-esp32. */
-function execute(sourceCode, profile, check) {
+/** The run a circuit check describes: its id's bench scenario plus the bytes waiting on the Serial port. */
+const hardwareInputs = (check) => ({ ...benchScenario(check.id), serialInput: check.serialInput });
+
+/** Runs one check the way the Studio will: stdin for standard-c, hardwareInputs() for arduino-esp32. */
+function execute(sourceCode, profile, check, compatMode) {
+  const request = { executionProfile: profile, sourceCode, compatMode };
   return profile === "standard-c"
-    ? runCpp({ executionProfile: profile, sourceCode, stdin: check.stdin })
-    : runCpp({ executionProfile: profile, sourceCode, hardwareInputs: benchScenario(check.id) });
+    ? runCpp({ ...request, stdin: check.stdin })
+    : runCpp({ ...request, hardwareInputs: hardwareInputs(check) });
 }
 
 /** What a check compares, as one object: a pass is a deep-equal with expectedOf(). */
-function observe(result, profile, check) {
-  if (profile === "standard-c") return { diagnostics: result.diagnostics, stdout: result.stdout };
+function observe(result, profile, check, compatMode) {
+  // Compat forgives its own teaching warnings and nothing else, as judge() does in apps/web/lib/checks.ts.
+  const diagnostics = result.diagnostics.filter(
+    (d) => !(compatMode && d.severity === "warning" && d.code.startsWith("nu-compat-")),
+  );
+  if (profile === "standard-c") return { diagnostics, stdout: result.stdout };
   const pinStates = Object.fromEntries(
     Object.keys(check.expectedPinStates).map((pin) => [
       pin,
@@ -84,7 +115,7 @@ function observe(result, profile, check) {
     ]),
   );
   return {
-    diagnostics: result.diagnostics,
+    diagnostics,
     serialLines: serialLines(result.stdout),
     pinStates,
   };
@@ -99,6 +130,27 @@ function expectedOf(profile, check) {
         pinStates: check.expectedPinStates,
       };
 }
+
+/** Every check must pass, inside the step and loop guards. */
+function expectSolved({ solution, profile, compatMode }, checks) {
+  for (const check of checks) {
+    expect(check.allowedEvidenceTiers).toEqual(["E3"]);
+    const result = execute(solution, profile, check, compatMode);
+    expect(result.terminatedByGuard, check.id).toBeNull();
+    expect(observe(result, profile, check, compatMode), check.id).toEqual(
+      expectedOf(profile, check),
+    );
+  }
+}
+
+/** One verdict per check of the untouched starter. */
+const starterVerdicts = ({ starter, profile, compatMode }, checks) =>
+  checks.map((check) =>
+    isDeepStrictEqual(
+      observe(execute(starter, profile, check, compatMode), profile, check, compatMode),
+      expectedOf(profile, check),
+    ),
+  );
 
 /** The bench a lesson runs on, as the Studio builds it: its tier plus the run's hardware events and ADC levels. */
 const benchOptions = (lesson, check, result) => ({
@@ -128,7 +180,7 @@ function benchTrace(pinCommands, { hardwareEvents, ...options }) {
 }
 
 describe("curriculum solutions on @cp/code-runner (E3)", () => {
-  it("discovers 14 dual-track lessons: 7 university-c (standard-c) and 7 iot (arduino-esp32)", () => {
+  it("discovers 23 lessons on 3 tracks: 7 university-c, 7 iot and 9 nu-303203", () => {
     expect(lessons.map((lesson) => lesson.name)).toEqual([
       "university-c/stage-00-binary-ascii-stdio",
       "university-c/stage-01-types-memory-buffer",
@@ -144,6 +196,15 @@ describe("curriculum solutions on @cp/code-runner (E3)", () => {
       "iot/stage-04-struct-tables-callbacks",
       "iot/stage-05-isr-relay-motor",
       "iot/stage-06-adc1-pwm-lcd-serial",
+      "nu-303203/stage-00-c-foundations-ascii",
+      "nu-303203/stage-01-lab01-stdio-atm",
+      "nu-303203/stage-02-lab02-conditions-grade",
+      "nu-303203/stage-03-lab03-loops-ascii-break",
+      "nu-303203/stage-04-lab04-functions-modules",
+      "nu-303203/stage-05-iot-mcu-ohm-pinmap",
+      "nu-303203/stage-06-lab05-relay-serial",
+      "nu-303203/stage-07-lab06-l298n-motor-pwm-lcd",
+      "nu-303203/stage-08-lab07-ldr-adc-lux-lcd",
     ]);
   });
 
@@ -151,28 +212,35 @@ describe("curriculum solutions on @cp/code-runner (E3)", () => {
     "%s: solution passes every deterministic check with 0 diagnostics",
     (_, lesson) => {
       expect(lesson.lab.deterministicChecks.length).toBeGreaterThan(0);
-      for (const check of lesson.lab.deterministicChecks) {
-        expect(check.allowedEvidenceTiers).toEqual(["E3"]);
-        const result = execute(lesson.solution, lesson.profile, check);
-        expect(result.terminatedByGuard, check.id).toBeNull();
-        expect(observe(result, lesson.profile, check), check.id).toEqual(
-          expectedOf(lesson.profile, check),
-        );
-      }
+      expectSolved(lesson, lesson.lab.deterministicChecks);
     },
   );
 
   it.each(lessons.map((lesson) => [lesson.name, lesson]))(
     "%s: starter fails at least one solution check",
     (_, lesson) => {
-      const verdicts = lesson.lab.deterministicChecks.map((check) =>
-        isDeepStrictEqual(
-          observe(execute(lesson.starter, lesson.profile, check), lesson.profile, check),
-          expectedOf(lesson.profile, check),
-        ),
-      );
-      expect(verdicts).toContain(false);
+      expect(starterVerdicts(lesson, lesson.lab.deterministicChecks)).toContain(false);
     },
+  );
+});
+
+describe("exercises[] on @cp/code-runner (E3)", () => {
+  it("gives every lesson 4 to 8 runnable exercises (Contract v2, rule 2)", () => {
+    expect(lessons).toHaveLength(9 + 7 + 7);
+    for (const { name, exercises: own } of lessons) {
+      expect(own.length, name).toBeGreaterThanOrEqual(4);
+      expect(own.length, name).toBeLessThanOrEqual(8);
+    }
+  });
+
+  it.each(exercises.map((exercise) => [exercise.name, exercise]))(
+    "%s: solution passes every check",
+    (_, exercise) => expectSolved(exercise, exercise.checks),
+  );
+
+  it.each(exercises.filter((e) => e.kind !== "example").map((exercise) => [exercise.name, exercise]))(
+    "%s: starter fails at least one check",
+    (_, exercise) => expect(starterVerdicts(exercise, exercise.checks)).toContain(false),
   );
 });
 
@@ -189,8 +257,21 @@ describe("PRIMM warm-ups run on @cp/code-runner (E3)", () => {
     },
   );
 
+  // The lab-manual sketches predict through Serial, in the manual's dialect.
+  it.each(nuCircuitLessons.map((lesson) => [lesson.name, lesson]))(
+    "%s: the Predict sketch prints exactly its expectedAnswer",
+    (_, lesson) => {
+      const { code, expectedAnswer } = lesson.warmup.predict;
+      const check = { id: "predict-loops-1", expectedPinStates: {} };
+      const result = execute(code, lesson.profile, check, lesson.compatMode);
+      const { diagnostics, serialLines: lines } = observe(result, lesson.profile, check, lesson.compatMode);
+      expect(diagnostics).toEqual([]);
+      expect(lines.join("\n")).toBe(expectedAnswer);
+    },
+  );
+
   // A Parsons answer that declares setup() is a whole sketch, so it must also bring its loop() (W3-15).
-  const sketchParsons = iotLessons.filter((lesson) =>
+  const sketchParsons = iotTrackLessons.filter((lesson) =>
     lesson.warmup.parsons?.solutionLines.some((line) => line.startsWith("void setup()")),
   );
 
@@ -216,7 +297,7 @@ describe("PRIMM warm-ups run on @cp/code-runner (E3)", () => {
 });
 
 describe("IoT solution pin traces on the @cp/circuit-sim Virtual Bench", () => {
-  it.each(iotLessons.map((lesson) => [lesson.name, lesson]))(
+  it.each(iotTrackLessons.map((lesson) => [lesson.name, lesson]))(
     "%s: every driven LED draws its syllabus current, with no danger alert",
     (_, lesson) => {
       const benchLeds = BENCH_TIER1.leds.filter((led) =>
@@ -240,7 +321,7 @@ describe("IoT solution pin traces on the @cp/circuit-sim Virtual Bench", () => {
 });
 
 describe("Bench Tier 2 actuators, sensors and LCD as the solutions leave them", () => {
-  const lessonAt = (name) => iotLessons.find((lesson) => lesson.name === name);
+  const lessonAt = (name) => iotTrackLessons.find((lesson) => lesson.name === name);
   const tier2After = (lesson, check) => {
     const result = execute(lesson.solution, lesson.profile, check);
     return simulateBench(result.pinCommands, benchOptions(lesson, check, result)).tier2;
@@ -249,7 +330,7 @@ describe("Bench Tier 2 actuators, sensors and LCD as the solutions leave them", 
     lesson.lab.deterministicChecks.find((check) => check.id.startsWith(prefix));
 
   it("only iot Stage 5 and Stage 6 run on Bench Tier 2", () => {
-    expect(iotLessons.filter((l) => l.lab.benchTier === 2).map((l) => l.name)).toEqual([
+    expect(iotTrackLessons.filter((l) => l.lab.benchTier === 2).map((l) => l.name)).toEqual([
       "iot/stage-05-isr-relay-motor",
       "iot/stage-06-adc1-pwm-lcd-serial",
     ]);
@@ -318,6 +399,182 @@ describe("Bench Tier 2 actuators, sensors and LCD as the solutions leave them", 
   });
 });
 
+describe("NU 303203 dual-board sketches on Bench Tier 2 (FR-P26-SCH-001)", () => {
+  it("A0 follows POT-1 at 10 bits, analogWrite spins the L298N and the LCD answers", () => {
+    const { in1, in2, ena } = BENCH_TIER2.motor;
+    const result = runCpp({
+      executionProfile: "arduino-esp32",
+      compatMode: "nu-303203",
+      hardwareInputs: { maxLoopIterations: 1, analogLevels: BENCH_TIER2_ANALOG },
+      sourceCode: `#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+LiquidCrystal_I2C lcd(0x27, 20, 4);
+void setup() {
+  pinMode(${in1}, OUTPUT);
+  pinMode(${in2}, OUTPUT);
+  pinMode(${ena}, OUTPUT);
+  lcd.begin();
+  lcd.backlight();
+  digitalWrite(${in1}, HIGH);
+  digitalWrite(${in2}, LOW);
+}
+void loop() {
+  int raw = analogRead(A0);
+  analogWrite(${ena}, raw);
+  lcd.setCursor(0, 3);
+  lcd.print(raw);
+}
+`,
+    });
+    expect(result.diagnostics.map((d) => d.code)).toEqual([
+      "nu-compat-pin-alias",
+      "nu-compat-adc10",
+      "nu-compat-analog-write",
+    ]);
+    const { motor, lcds } = simulateBench(result.pinCommands, {
+      tier: 2,
+      hardwareEvents: result.hardwareEvents,
+      analogLevels: BENCH_TIER2_ANALOG,
+    }).tier2;
+    expect(motor).toEqual({ direction: "cw", speedPercent: 50 });
+    expect(lcds[0]).toMatchObject({ columns: 20, rows: 4, backlight: true });
+    expect(lcds[0].lines[3]).toBe("512".padEnd(20));
+  });
+});
+
+describe("nu-303203 Stage 5 to 8 on the Virtual Bench (FR-P26-NU-002)", () => {
+  const TIERS = [1, 2, 2, 2];
+  const STRAPPING = [0, 2, 12, 15];
+  const benchAfter = ({ lab, solution, profile, compatMode }, check) => {
+    const result = execute(solution, profile, check, compatMode);
+    return simulateBench(result.pinCommands, benchOptions({ lab }, check, result)).tier2;
+  };
+  const lessonAt = (stage) => nuCircuitLessons.find((lesson) => lesson.name.includes(`/stage-0${stage}-`));
+  const exerciseAt = (id) => nuCircuitLessons.flatMap((l) => l.exercises).find((e) => e.name.endsWith(`#${id}`));
+  const checkOf = (checks, prefix) => checks.find((check) => check.id.startsWith(prefix));
+
+  it("starts on Bench Tier 1, then moves to Tier 2, on the diagrams the IoT track already ships", () => {
+    expect(nuCircuitLessons.map((lesson) => lesson.lab.benchTier)).toEqual(TIERS);
+    for (const { name, lab } of nuCircuitLessons) {
+      expect(lab.diagramPath.split("/").at(-1), name).toBe(
+        lab.benchTier === 1 ? "tier1-led-btn.diagram.json" : TIER2_CIRCUIT,
+      );
+      // The labs stay off the strapping pins the manual's D3, D4 and D6 would land on.
+      expect(lab.requiredPins.filter((gpio) => STRAPPING.includes(gpio)), name).toEqual([]);
+    }
+  });
+
+  it.each(nuCircuitLessons.map((lesson) => [lesson.name, lesson]))(
+    "%s: the lab and every exercise raise no danger, and each lit LED draws its syllabus current",
+    (_, lesson) => {
+      const runs = [
+        { ...lesson, checks: lesson.lab.deterministicChecks, labPins: true },
+        ...lesson.exercises,
+      ];
+      const lit = new Set();
+      for (const run of runs) {
+        for (const check of run.checks) {
+          const result = execute(run.solution, run.profile, check, run.compatMode);
+          const { peakMa, alerts } = benchTrace(result.pinCommands, benchOptions(run, check, result));
+          const strapped = result.pinCommands.map((c) => c.pin).filter((pin) => STRAPPING.includes(pin));
+          expect(alerts, check.id).toEqual(
+            [...new Set(strapped)].map((pin) => `caution:strapping-pin:${pin}`).sort(),
+          );
+          if (run.labPins) expect(alerts, check.id).toEqual([]);
+          const drivenHigh = new Set(
+            result.pinCommands.filter((c) => c.level === "HIGH").map((c) => c.pin),
+          );
+          for (const led of BENCH_TIER1.leds.filter((l) => drivenHigh.has(l.gpio))) {
+            expect(peakMa[led.gpio], `${check.id} GPIO ${led.gpio}`).toBe(LED_MA[led.ohms]);
+            lit.add(led.gpio);
+          }
+        }
+      }
+      // Stage 5 lights the whole Tier 1 row; Stage 8 borrows LED2 for the second relay.
+      const expected = { "stage-05": [23, 25, 26, 27, 33], "stage-08": [26] };
+      expect([...lit].sort()).toEqual(expected[lesson.name.split("/")[1].slice(0, 8)] ?? []);
+    },
+  );
+
+  it.each([
+    ["switch-one", true],
+    ["nobody-types", false],
+    ["both-switches", false],
+    ["enter-after-every-key", true],
+    ["wrong-key", true],
+  ])("Stage 6 %s: relay energized %s", (prefix, energized) => {
+    const lesson = lessonAt(6);
+    const { relay } = benchAfter(lesson, checkOf(lesson.lab.deterministicChecks, prefix));
+    expect(relay).toEqual({ gpio: BENCH_TIER2.relay.gpio, energized });
+  });
+
+  it("Stage 7: the motor ramps to full speed both ways, rests in between, and the LCD keeps four clean rows", () => {
+    const lesson = lessonAt(7);
+    const check = checkOf(lesson.lab.deterministicChecks, "one-full-cycle");
+    const result = execute(lesson.solution, lesson.profile, check, lesson.compatMode);
+    // The bench at one moment of the run, as a learner watching it would see it.
+    const at = (ms) =>
+      simulateBench(result.pinCommands.filter((c) => c.atMs <= ms), {
+        tier: 2,
+        hardwareEvents: result.hardwareEvents.filter((e) => e.atMs <= ms),
+      }).tier2;
+    expect(at(1050).motor).toEqual({ direction: "cw", speedPercent: 100 });
+    expect(at(2400).motor.speedPercent).toBe(0);
+    expect(at(3750).motor).toEqual({ direction: "ccw", speedPercent: 100 });
+    const rows = (ms) => at(ms).lcds[0].lines.map((line) => line.trimEnd());
+    expect(rows(3750)).toEqual([
+      "::: Motor Status :::",
+      "PWM Range = 1023",
+      "DutyCycle = 100%",
+      "Direction = CCW",
+    ]);
+    expect(rows(5400)).toEqual([
+      "::: Motor Status :::",
+      "PWM Range = 0",
+      "DutyCycle = 0%",
+      "Direction = STOP",
+    ]);
+  });
+
+  it.each([
+    ["esp32-direction", "ends-counterclockwise", "ccw", 100],
+    ["pwm-ledc", "full-then-half", "cw", 50],
+    ["end-2-keyboard", "key-one", "cw", 100],
+    ["end-2-keyboard", "key-two", "ccw", 100],
+    ["speed-keys", "stops-at-one-hundred", "cw", 80],
+    ["speed-keys", "zero-stops-at-once", "coast", 0],
+  ])("Stage 7 %s (%s): motor %s at %i%%", (id, prefix, direction, speedPercent) => {
+    const exercise = exerciseAt(id);
+    expect(benchAfter(exercise, checkOf(exercise.checks, prefix)).motor).toEqual({ direction, speedPercent });
+  });
+
+  it.each([
+    ["the-manuals-example", false, "Volt     = 2.61", "Raw ADC  = 3242", "Lux = 2       -- --"],
+    ["evening-room", true, "Volt     = 0.97", "Raw ADC  = 1200", "Lux = 47      R1 --"],
+    ["near-the-window", false, "Volt     = 0.64", "Raw ADC  = 800", "Lux = 167     -- R2"],
+    ["bright-room", true, "Volt     = 0.32", "Raw ADC  = 400", "Lux = 1486    R1 R2"],
+    ["torch-on-the-sensor", true, "Volt     = 0.00", "Raw ADC  = 0", "Lux = over    R1 R2"],
+  ])("Stage 8 %s: relay 1 energized %s, and the LCD shows volts, raw count and lux", (prefix, energized, ...rows) => {
+    const lesson = lessonAt(8);
+    const { relay, lcds } = benchAfter(lesson, checkOf(lesson.lab.deterministicChecks, prefix));
+    expect(relay.energized).toBe(energized);
+    expect(lcds).toHaveLength(1);
+    expect(lcds[0]).toMatchObject({ columns: 20, rows: 4, backlight: true });
+    expect(lcds[0].lines.map((line) => line.trimEnd())).toEqual(["::: LDR Status :::", ...rows]);
+  });
+
+  it.each([
+    ["lab06-3-lcd", "five-levels", ["::: Motor Status :::", "PWM Range = 1023", "%Duty Cycle = 100", "Direction = CW"]],
+    ["lab07-2-lcd", "the-manuals-example", ["::: LDR Status :::", "Analog Volt = 2.61", "Raw ADC     = 810", "Illuminance = 2.04"]],
+    ["lab07-2-lcd", "zero-volts", ["::: LDR Status :::", "Analog Volt = 0.01", "Raw ADC     = 0", "Illuminance = over"]],
+    ["speed-keys", "stops-at-one-hundred", ["Speed 80%", ""]],
+  ])("%s (%s): the last screen stays on the LCD", (id, prefix, rows) => {
+    const exercise = exerciseAt(id);
+    const { lcds } = benchAfter(exercise, checkOf(exercise.checks, prefix));
+    expect(lcds[0].lines.map((line) => line.trimEnd())).toEqual(rows);
+  });
+});
+
 describe("tracks/iot/circuits/*.diagram.json", () => {
   const circuitsDir = join(LANG_DIR, "tracks/iot/circuits");
   const readDiagram = (file) =>
@@ -327,8 +584,8 @@ describe("tracks/iot/circuits/*.diagram.json", () => {
     const files = [...Object.keys(TIER1_CIRCUITS), TIER2_CIRCUIT].sort();
     expect(readdirSync(circuitsDir).sort()).toEqual(files);
     const fileOf = (lesson) => lesson.lab.diagramPath.split("/").at(-1);
-    expect([...new Set(iotLessons.map(fileOf))].sort()).toEqual(files);
-    for (const lesson of iotLessons) {
+    expect([...new Set(iotTrackLessons.map(fileOf))].sort()).toEqual(files);
+    for (const lesson of iotTrackLessons) {
       expect(fileOf(lesson) === TIER2_CIRCUIT, lesson.name).toBe(lesson.lab.benchTier === 2);
     }
   });

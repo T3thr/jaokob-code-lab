@@ -241,6 +241,7 @@ function AnalogDevice({
       {children}
       <input
         type="range"
+        name={`adc-${state.gpio}`}
         min={0}
         max={ADC_MAX}
         step={1}
@@ -279,24 +280,45 @@ function LcdDevice({ lcd, acked, partsKey }: { lcd?: LcdState; acked: boolean; p
   );
 }
 
+const { pot: POT, ldr: LDR, lcd: LCD, relay: RELAY, motor: MOTOR } = BENCH_TIER2;
+/** The GPIOs behind each device, which decide the lessons it belongs to. */
+export const TIER2_DEVICE_PINS = {
+  pot: [POT.gpio],
+  ldr: [LDR.gpio],
+  lcd: [LCD.sda, LCD.scl],
+  relay: [RELAY.gpio],
+  motor: [MOTOR.in1, MOTOR.in2, MOTOR.ena],
+} as const;
+
 export interface Tier2DevicesProps {
   state: Tier2State;
   pins: ReadonlyMap<number, PinSnapshot>;
   /** Changes once the Wokwi classes register, so React sets real properties on upgraded elements. */
   partsKey: string;
   onAnalogChange: (gpio: number, raw: number) => void;
+  label: string;
+  /** Whether a device on these GPIOs belongs to this list. */
+  shows: (...gpios: number[]) => boolean;
 }
 
 /**
  * Bench Tier 2: two ADC1 sensors with sliders, the I2C LCD, the opto-relay and the L298N motor. Every
  * value is also plain text, so the panel works before, or without, the lazy Wokwi elements.
  */
-export function Tier2Devices({ state, pins, partsKey, onAnalogChange }: Tier2DevicesProps) {
+export function Tier2Devices({
+  state,
+  pins,
+  partsKey,
+  onAnalogChange,
+  label,
+  shows,
+}: Tier2DevicesProps) {
   const { pot, ldr, lcds, relay, motor, i2cAcks } = state;
+  const has = (device: keyof typeof TIER2_DEVICE_PINS) => shows(...TIER2_DEVICE_PINS[device]);
   const { in1, in2, ena } = BENCH_TIER2.motor;
   return (
     <ul
-      aria-label="อุปกรณ์ Bench Tier 2"
+      aria-label={label}
       style={{
         listStyle: "none",
         margin: 0,
@@ -307,49 +329,57 @@ export function Tier2Devices({ state, pins, partsKey, onAnalogChange }: Tier2Dev
         gridTemplateColumns: "repeat(auto-fit, minmax(256px, 1fr))",
       }}
     >
-      <AnalogDevice name="POT-1" state={pot} onChange={(raw) => onAnalogChange(pot.gpio, raw)}>
-        {/* The slider below is the control; inert keeps the drawing's own hidden input out of the tab order. */}
-        <span key={partsKey} aria-hidden="true" inert style={SENSOR}>
-          <wokwi-potentiometer min={0} max={ADC_MAX} value={pot.raw} />
-        </span>
-      </AnalogDevice>
-      <AnalogDevice name="LDR" state={ldr} onChange={(raw) => onAnalogChange(ldr.gpio, raw)}>
-        <span key={partsKey} aria-hidden="true" inert style={SENSOR}>
-          <wokwi-photoresistor-sensor ledPower />
-        </span>
-      </AnalogDevice>
-      {(lcds.length ? lcds : [undefined]).map((lcd) => (
-        <LcdDevice
-          key={lcd?.address ?? "blank"}
-          lcd={lcd}
-          acked={lcd !== undefined && i2cAcks.includes(lcd.address)}
-          partsKey={partsKey}
-        />
-      ))}
-      <Device
-        name="รีเลย์ Opto + 1N4007"
-        tags={[`GPIO ${relay.gpio}`]}
-        status={
-          relay.energized
-            ? "ทำงาน (IN เป็น LOW) · COM ต่อกับ NO"
-            : "ไม่ทำงาน · COM ต่อกับ NC (โมดูลเป็น Active-Low)"
-        }
-      >
-        <RelayDrawing energized={relay.energized} input={pins.get(relay.gpio)} />
-      </Device>
-      <Device
-        name="L298N + มอเตอร์ DC"
-        tags={[`IN1 · GPIO ${in1}`, `IN2 · GPIO ${in2}`, `ENA · GPIO ${ena}`]}
-        status={`${MOTOR_TH[motor.direction]} · ความเร็ว ${motor.speedPercent}%`}
-      >
-        <MotorDrawing motor={motor} pins={pins} />
-      </Device>
-      <li
-        style={{ ...styles.meta, fontFamily: styles.panel.fontFamily, gridColumn: "1 / -1" }}
-      >
-        รีเลย์, L298N และมอเตอร์ในไฟล์ diagram.json เป็นชิ้นส่วน cp- ของแล็บนี้
-        เว็บ Wokwi ยังไม่มีให้ใช้
-      </li>
+      {has("pot") && (
+        <AnalogDevice name="POT-1" state={pot} onChange={(raw) => onAnalogChange(pot.gpio, raw)}>
+          {/* The slider below is the control; inert keeps the drawing's own hidden input out of the tab order. */}
+          <span key={partsKey} aria-hidden="true" inert style={SENSOR}>
+            <wokwi-potentiometer min={0} max={ADC_MAX} value={pot.raw} />
+          </span>
+        </AnalogDevice>
+      )}
+      {has("ldr") && (
+        <AnalogDevice name="LDR" state={ldr} onChange={(raw) => onAnalogChange(ldr.gpio, raw)}>
+          <span key={partsKey} aria-hidden="true" inert style={SENSOR}>
+            <wokwi-photoresistor-sensor ledPower />
+          </span>
+        </AnalogDevice>
+      )}
+      {has("lcd") &&
+        (lcds.length ? lcds : [undefined]).map((lcd) => (
+          <LcdDevice
+            key={lcd?.address ?? "blank"}
+            lcd={lcd}
+            acked={lcd !== undefined && i2cAcks.includes(lcd.address)}
+            partsKey={partsKey}
+          />
+        ))}
+      {has("relay") && (
+        <Device
+          name="รีเลย์ Opto + 1N4007"
+          tags={[`GPIO ${relay.gpio}`]}
+          status={
+            relay.energized
+              ? "ทำงาน (IN เป็น LOW) · COM ต่อกับ NO"
+              : "ไม่ทำงาน · COM ต่อกับ NC (โมดูลเป็น Active-Low)"
+          }
+        >
+          <RelayDrawing energized={relay.energized} input={pins.get(relay.gpio)} />
+        </Device>
+      )}
+      {has("motor") && (
+        <Device
+          name="L298N + มอเตอร์ DC"
+          tags={[`IN1 · GPIO ${in1}`, `IN2 · GPIO ${in2}`, `ENA · GPIO ${ena}`]}
+          status={`${MOTOR_TH[motor.direction]} · ความเร็ว ${motor.speedPercent}%`}
+        >
+          <MotorDrawing motor={motor} pins={pins} />
+        </Device>
+      )}
+      {(has("relay") || has("motor")) && (
+        <li style={{ ...styles.meta, fontFamily: styles.panel.fontFamily, gridColumn: "1 / -1" }}>
+          รีเลย์, L298N และมอเตอร์เป็นอุปกรณ์เฉพาะของโต๊ะทดลองนี้ ถ้าเปิดไฟล์ diagram.json ในเว็บ Wokwi จะยังไม่เห็นสามชิ้นนี้
+        </li>
+      )}
     </ul>
   );
 }

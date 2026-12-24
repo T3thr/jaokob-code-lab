@@ -52,6 +52,22 @@ interface Cell {
 const isPointer = (v: VariableSnapshot) =>
   v.type.endsWith("*") && !v.type.includes("(*)") && !v.value.startsWith('&"');
 
+const holdsPointer = (v: VariableSnapshot): boolean => {
+  const [first] = v.children ?? [];
+  // A run can hold thousands of copies of one number array: its first element speaks for the rest.
+  if (first && !first.children && !first.type.endsWith("*") && v.type.endsWith("]")) return false;
+  return isPointer(v) || (v.children ?? []).some(holdsPointer);
+};
+
+/** Whether any step of a run has something for the pointer graph: a pointer variable or a heap block. */
+export const everPoints = (snapshots: readonly MemorySnapshot[]): boolean =>
+  snapshots.some(
+    ({ heap, callStack, globals }) =>
+      Boolean(heap?.length) ||
+      globals.some(holdsPointer) ||
+      callStack.some(({ locals }) => locals.some(holdsPointer)),
+  );
+
 /** The object and everything inside it, under the names the runner's `&label` values use. */
 function cellsOf(v: VariableSnapshot, path: string, id: string): Cell[] {
   return [

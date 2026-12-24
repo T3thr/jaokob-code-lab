@@ -125,6 +125,15 @@ export function CodeEditor({
           if (line === null || line < 1 || line > state.doc.lines) return Decoration.none;
           return Decoration.set(stepMark.range(state.doc.line(line).from));
         }),
+        // The step effect below has already scrolled the editor to its line; CodeMirror's own scroll for it
+        // would move the page too.
+        EditorView.scrollHandler.of(
+          ({ state }, range, { y }) =>
+            y === "center" &&
+            stepLine.current !== null &&
+            stepLine.current <= state.doc.lines &&
+            range.head === state.doc.line(stepLine.current).from,
+        ),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) change(update.state.doc.toString());
         }),
@@ -145,10 +154,14 @@ export function CodeEditor({
     view.dispatch({});
     if (activeLine === null || activeLine < 1 || activeLine > view.state.doc.lines) return;
     // Scrolls the editor only: EditorView.scrollIntoView would also move the page under the learner.
-    const { top, bottom } = view.lineBlockAt(view.state.doc.line(activeLine).from);
+    const { from } = view.state.doc.line(activeLine);
+    const { top, bottom } = view.lineBlockAt(from);
     const { scrollTop, clientHeight } = view.scrollDOM;
     if (top < scrollTop || bottom > scrollTop + clientHeight)
       view.scrollDOM.scrollTop = Math.max(0, (top + bottom - clientHeight) / 2);
+    // Scrolled off the page, CodeMirror stops drawing new lines: name this one, so its mark is there on return.
+    if (from < view.viewport.from || from > view.viewport.to)
+      view.dispatch({ effects: EditorView.scrollIntoView(from, { y: "center" }) });
   }, [activeLine]);
 
   return (

@@ -1,0 +1,453 @@
+# Lesson manifest · LessonManifestSchema (code-and-memory) · สมุดปฏิบัติการ 303203 การทดลองที่ 2 หน้า 21–26
+schemaVersion: "1.0.0"
+id: nu-303203-stage-02-lab02-conditions-grade
+languageId: c-cpp
+trackId: nu-303203
+moduleId: stage-02-lab02-conditions-grade
+stageNumber: 2
+titleTh: "Stage 2: การทดลองที่ 2 ตัดสินใจ เครื่องคิดเลข และตัดเกรด"
+titleEn: "Stage 2: Lab 2, if-else, switch-case, a Calculator & Grading"
+createdAt: "2026-12-24T18:43:08+07:00"
+updatedAt: "2026-12-24T18:52:07+07:00"
+workbenchMode: code-and-memory
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      เขียนบันได if / else if / else ที่เรียงประตูถูกลำดับ ใช้ switch พร้อม break และ default และกันการหารด้วยศูนย์ก่อนหารได้
+    passCriteriaTh: >-
+      ผ่านชุดตรวจเครื่องคิดเลขสี่ปุ่มครบ 8 กรณี และทำการทดลองที่ 2-1 ถึง 2-5 กับแบบฝึกหัดท้ายบทผ่านในระดับพื้นฐาน
+  tier2:
+    objectiveTh: >-
+      หาบั๊กวงเล็บที่หายไปในการทดลองที่ 2-2 ได้ด้วยลำดับความสำคัญของ && กับ || และบอกได้ว่าการทดลองที่ 2-4 กับ 2-5
+      ให้ผลไม่ตรงกันที่คะแนนใด
+    passCriteriaTh: >-
+      ผ่านกรณีขอบทุกข้อ ทั้งคะแนนตรงเส้นแบ่ง คะแนนนอกช่วง 0 ถึง 100 และตัดเกรด 8 ระดับด้วย switch อย่างเดียว
+  tier3:
+    objectiveTh: >-
+      อธิบายได้ว่าอะไรเป็น Undefined Behavior ในเรื่องนี้ (หารด้วยศูนย์, INT_MIN / -1, ใช้ตัวแปรที่ไม่มีกิ่งไหนใส่ค่า)
+      และเทียบ switch กับ match ของ Python, Java และ Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2)
+primmWarmup:
+  predict:
+    code: |-
+      #include <stdio.h>
+
+      int main(void) {
+          int score = 85;
+          if (score >= 60) {
+              printf("D\n");
+          } else if (score >= 80) {
+              printf("B\n");
+          }
+          int i = 2;
+          switch (i) {
+              case 1: printf("one\n");
+              case 2: printf("two\n");
+              case 3: printf("three\n"); break;
+              default: printf("other\n");
+          }
+          int door = 0;
+          if (door = 5) {
+              printf("open %d\n", door);
+          }
+          printf("%d\n", 1 || 0 && 0);
+          return 0;
+      }
+    questionTh: >-
+      ทายทีละบรรทัด คะแนน 85 ได้เกรดอะไรจากบันไดนี้ switch พิมพ์กี่คำ ประตูเปิดไหมทั้งที่ door เป็น 0
+      และบรรทัดสุดท้ายได้ 1 หรือ 0
+    expectedAnswer: |-
+      D
+      two
+      three
+      open 5
+      1
+    explanationTh: >-
+      85 ผ่านประตูแรก score >= 60 ทันทีจึงได้ D ประตู 80 ไม่มีโอกาสได้ถาม ส่วน switch กระโดดเข้า case 2 แล้วไหลลง case 3
+      เพราะไม่มี break คั่น ได้สองคำ บรรทัด if (door = 5) เก็บ 5 ลงกล่องแล้วทั้งวงเล็บมีค่า 5
+      ซึ่งไม่ใช่ 0 จึงจริง สุดท้าย && ทำก่อน || จึงเป็น 1 || (0 && 0) ได้ 1
+  parsons:
+    promptTh: >-
+      เรียง 7 บรรทัดนี้ให้เป็นบันไดตัดเกรดตามเกณฑ์ 90, 80, 70 ของสมุด ตัวแปร score กับ grade ประกาศไว้แล้ว
+      คิดก่อนว่าประตูบานไหนต้องถามก่อน
+    solutionLines:
+      - "if (score >= 90) grade = 'A';"
+      - "else if (score >= 80) grade = 'B';"
+      - "else if (score >= 70) grade = 'C';"
+      - "else if (score >= 60) grade = 'D';"
+      - "else grade = 'F';"
+      - 'printf("The grade is : %c\n", grade);'
+      - "return 0;"
+misconceptions:
+  - id: MC-S2-11
+    wrongBeliefTh: >-
+      `(ch=='D')||(ch=='d') && b!=0` กันการหารด้วยศูนย์ได้ทั้ง `D` และ `d`
+    detectionSignal: >-
+      ป้อน `D` กับตัวหาร 0 แล้วโปรแกรมหารด้วยศูนย์
+    socraticCounterQuestionTh: >-
+      ถ้าต้องใส่วงเล็บให้เห็นว่าใครจับคู่กันก่อน เธอจะใส่ตรงไหน ตอนกด `D` ฝั่งซ้ายของ `||` เป็นจริงแล้ว
+      เครื่องยังต้องดูฝั่งขวาอีกไหม
+  - id: MC-S2-12
+    wrongBeliefTh: >-
+      `if (pin = 1234)` ถามว่ารหัสเท่ากับ 1234 ไหม
+    detectionSignal: >-
+      เงื่อนไขเป็นจริงทุกครั้งไม่ว่าป้อนอะไร
+    socraticCounterQuestionTh: >-
+      หลังบรรทัดนี้ทำงาน ลองพิมพ์ค่า `pin` ออกมาดูสิ ยังเป็นเลขที่ผู้ใช้ป้อนอยู่ไหม
+  - id: MC-S2-13
+    wrongBeliefTh: >-
+      `switch` ทำเฉพาะ `case` ที่ตรงแล้วออกเอง ไม่ต้องมี `break`
+    detectionSignal: >-
+      ป้อน 3 แล้วได้ข้อความของ `case` ถัดไปต่อท้าย
+    socraticCounterQuestionTh: >-
+      `case 3:` เป็นแค่ป้ายบอกจุดกระโดดเข้า แล้วอะไรเป็นตัวบอกจุดกระโดดออก
+  - id: MC-S2-14
+    wrongBeliefTh: >-
+      การทดลองที่ 2-4 กับ 2-5 ให้ผลเหมือนกันทุกค่าที่ป้อน
+    detectionSignal: >-
+      ไม่ได้ลองคะแนนนอกช่วง เช่น 110 หรือ -5
+    socraticCounterQuestionTh: >-
+      ลองป้อน 110 ทั้งสองโปรแกรม ตัวหนึ่งถามว่ามากกว่า 90 ไหม อีกตัวเอา 110 / 10 ไปหาป้าย `case` ได้ผลเหมือนกันหรือเปล่า
+crossLanguageLinks:
+  - languageId: python
+    idiom: "elif, match/case without fall-through, and / or"
+    contrastTh: >-
+      Python เขียน elif แทน else if และใช้การย่อหน้าแทนปีกกา if x = 5: เป็น SyntaxError จึงไม่มีบั๊กเครื่องหมายเท่ากับตัวเดียว
+      match ตั้งแต่ Python 3.10 ทำเฉพาะ case ที่ตรงแล้วจบ ไม่ต้องมี break และตัดช่วงคะแนนเขียนตรง ๆ ได้ว่า 80 <= score < 90
+  - languageId: java
+    idiom: "Conditions must be boolean, switch with ->"
+    contrastTh: >-
+      Java ไม่ยอมให้ int เป็นเงื่อนไข if (pin = 1234) จึงคอมไพล์ไม่ผ่าน switch แบบดั้งเดิมยังไหลลงเหมือนภาษา C แต่แบบใหม่
+      case 9, 10 -> "A" ไม่ไหล และหารจำนวนเต็มด้วยศูนย์จะโยน ArithmeticException ให้เห็นชัด ไม่ใช่ Undefined Behavior
+  - languageId: rust
+    idiom: "match with ranges, exhaustive"
+    contrastTh: >-
+      match ของ Rust ใช้ช่วงได้เลย เช่น 90..=100 => 'A' และคอมไพเลอร์บังคับให้ครอบคลุมทุกค่า ถ้าลืมกรณีอื่น ๆ จะคอมไพล์ไม่ผ่าน
+      ต่างจาก default ของภาษา C ที่ลืมแล้วเงียบ การหารด้วยศูนย์จะ panic เสมอ
+layers:
+  history:
+    eraLabel: "1960–1978 · else ที่กำกวม และ switch จาก BCPL"
+    mdxSectionId: history-lab02
+    sourceRefs:
+      - "Abrahams, P. W. (1966). A final solution to the dangling else of ALGOL 60 and related languages. Communications of the ACM 9(9)."
+      - "Richards, M. (1967). The BCPL Reference Manual. MIT Project MAC."
+      - "Ritchie, D. M. (1993). The Development of the C Language. ACM HOPL-II."
+      - "ISO/IEC 9899:2018 §6.5.5, §6.5.13, §6.5.14, §6.8.4.1, §6.8.4.2."
+      - "สมุดปฏิบัติการวิชา 303203 มหาวิทยาลัยนเรศวร การทดลองที่ 2 หน้า 21–26"
+  lexicon:
+    - control-flow
+    - precedence
+    - stdin
+    - integer
+  mentalModel:
+    visualizerKind: branch-path
+    mdxSectionId: mental-model-branch
+  guidedLab:
+    starterCodePath: starter.c
+    unlockCardIds:
+      - CARD-C-BRANCH-SWITCH
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        บันได else if เหมือนพนักงานต้อนรับถามทีละข้อ ใช่ข้อไหนก็พาไปห้องนั้นแล้วเลิกถาม ถ้าไม่ใช่สักข้อก็ส่งไปโต๊ะสุดท้าย
+        ซึ่งคือ else โต๊ะนี้เองที่ต้องบอกลูกค้าว่าทำให้ไม่ได้
+      tier2PinpointTh: >-
+        ต่อจากปีกกาปิดของ if ตัวแรกด้วย else if สำหรับ S แล้ว M จากนั้นถึง D ประตู D ควรถามแค่ว่าตัวอักษรคือ D หรือ d
+        แล้วเปิด if อีกชั้นข้างในเพื่อถามว่า b เป็น 0 ไหม ถ้าเอา b != 0 ไปรวมในประตู D การหารด้วยศูนย์จะตกไปถึง else
+        แล้วพิมพ์ข้อความผิดเรื่อง
+      tier3MinimalSnippetTh: |-
+        } else if (ch == 'D' || ch == 'd') {
+            if (b == 0) printf("cannot divide by zero\n");
+            else printf("%d\n", a / b);
+        } else printf("The operation cannot be DONE\n");
+    deterministicChecks:
+      - id: add-seven-and-five
+        descriptionTh: >-
+          a, 7, 5 ต้องได้ 12 ตัวพิมพ์เล็กใช้ได้เหมือนตัวพิมพ์ใหญ่
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "a\n7\n5\n"
+        expectedStdout: "Do you want to:\nAdd, Subtract, Multiply, or Divide ?\nEnter first letter: Enter first number: Enter second number: 12\n"
+      - id: subtract-below-zero
+        descriptionTh: >-
+          S, 7, 10 ต้องได้ -3
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "S\n7\n10\n"
+        expectedStdout: "Do you want to:\nAdd, Subtract, Multiply, or Divide ?\nEnter first letter: Enter first number: Enter second number: -3\n"
+      - id: multiply-six-by-seven
+        descriptionTh: >-
+          m, 6, 7 ต้องได้ 42
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "m\n6\n7\n"
+        expectedStdout: "Do you want to:\nAdd, Subtract, Multiply, or Divide ?\nEnter first letter: Enter first number: Enter second number: 42\n"
+      - id: divide-drops-the-rest
+        descriptionTh: >-
+          D, 20, 6 หารจำนวนเต็มต้องได้ 3
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "D\n20\n6\n"
+        expectedStdout: "Do you want to:\nAdd, Subtract, Multiply, or Divide ?\nEnter first letter: Enter first number: Enter second number: 3\n"
+      - id: capital-d-by-zero
+        descriptionTh: >-
+          D, 9, 0 ต้องแจ้ง cannot divide by zero กรณีนี้คือบั๊กของโค้ดในสมุด
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "D\n9\n0\n"
+        expectedStdout: "Do you want to:\nAdd, Subtract, Multiply, or Divide ?\nEnter first letter: Enter first number: Enter second number: cannot divide by zero\n"
+      - id: small-d-by-zero
+        descriptionTh: >-
+          d, 9, 0 ตัวพิมพ์เล็กต้องได้ข้อความเดียวกัน
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "d\n9\n0\n"
+        expectedStdout: "Do you want to:\nAdd, Subtract, Multiply, or Divide ?\nEnter first letter: Enter first number: Enter second number: cannot divide by zero\n"
+      - id: figure-2-1-unknown-letter
+        descriptionTh: >-
+          T, 52, 16 ตามรูปที่ 2.1 ต้องได้ The operation cannot be DONE
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "T\n52\n16\n"
+        expectedStdout: "Do you want to:\nAdd, Subtract, Multiply, or Divide ?\nEnter first letter: Enter first number: Enter second number: The operation cannot be DONE\n"
+      - id: a-word-instead-of-a-number
+        descriptionTh: >-
+          ป้อน x แทนตัวเลขแรก ต้องแจ้ง Input error และไม่คำนวณอะไร
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "A\nx\n5\n"
+        expectedStdout: "Do you want to:\nAdd, Subtract, Multiply, or Divide ?\nEnter first letter: Enter first number: Enter second number: \nInput error: please type whole numbers\n"
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่าตอนป้อน D, 9, 0 โค้ดในสมุดหน้า 22 หารด้วยศูนย์ได้อย่างไร ทั้งที่มี b!=0 อยู่ในบรรทัดนั้น
+      แล้วโค้ดของเธอกันได้เพราะอะไร ไล่ทีละเงื่อนไขว่าอะไรจริงอะไรเท็จ
+    probeQuestions:
+      whyQuestionTh: >-
+        คำถามท้ายบทข้อ 1 ถามว่าถ้าตัด break ออกจากการทดลองที่ 2-3 จะเกิดอะไรขึ้น ป้อน 3 แล้วพิมพ์อะไรบ้าง
+        และทำไมภาษา C ถึงให้ไหลลงแบบนั้น
+      edgeCaseProbeTh: >-
+        คำถามท้ายบทข้อ 2 บอกว่าการทดลองที่ 2-4 กับ 2-5 ให้ผลเหมือนกัน หาคะแนนที่ให้ผลไม่เหมือนกันมาหนึ่งค่า
+        แล้วบอกว่าโปรแกรมที่ถูกต้องควรตอบอย่างไร
+      memoryTraceProbeTh: >-
+        ในประตูห้องแล็บที่เขียน if (pin = 1234) สมมติป้อน 1 กล่อง pin มีค่าอะไรก่อนและหลังบรรทัด if
+        และทั้งวงเล็บมีค่าเท่าไร
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: lab02-1-divide-guard
+    titleTh: การทดลองที่ 2-1 ถามก่อนหาร
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      โค้ดตามสมุดหน้า 21 รันสองรอบ รอบแรกป้อน 10 กับ 3 รอบสองป้อน 5 กับ 0 แล้วเทียบเส้นทางในแท็บแผนผังการทำงาน
+    starterCodePath: exercises/lab02-1-divide-guard.c
+    solutionCodePath: exercises/lab02-1-divide-guard.c
+    deterministicChecks:
+      - id: ten-by-three
+        descriptionTh: 10 หาร 3 ได้ 3 เศษหายไป
+        allowedEvidenceTiers: [E3]
+        stdin: "10\n3\n"
+        expectedStdout: "enter first number: enter second number: answer is: 3"
+      - id: five-by-zero
+        descriptionTh: 5 หาร 0 ต้องได้ข้อความเตือนแทนการหาร
+        allowedEvidenceTiers: [E3]
+        stdin: "5\n0\n"
+        expectedStdout: "enter first number: enter second number: cannot divide by zero"
+  - id: one-equals-sign
+    titleTh: ประตูที่เปิดให้ทุกคน
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      รหัสอะไรก็เข้าได้ เพราะเครื่องหมายเดียวในเงื่อนไข แก้แล้วลองทั้งรหัสถูกและรหัสผิด
+    starterCodePath: exercises/one-equals-sign.starter.c
+    solutionCodePath: exercises/one-equals-sign.solved.c
+    deterministicChecks:
+      - id: wrong-pin-stays-shut
+        descriptionTh: ป้อน 1 ต้องได้ Wrong PIN
+        allowedEvidenceTiers: [E3]
+        stdin: "1\n"
+        expectedStdout: "PIN: Wrong PIN\n"
+      - id: right-pin-opens
+        descriptionTh: ป้อน 1234 ต้องได้ Open
+        allowedEvidenceTiers: [E3]
+        stdin: "1234\n"
+        expectedStdout: "PIN: Open\n"
+  - id: lab02-2-precedence
+    titleTh: การทดลองที่ 2-2 วงเล็บที่หายไป
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      โค้ดในสมุดหน้า 22 หารด้วยศูนย์เมื่อกด D ตัวพิมพ์ใหญ่ เติมวงเล็บให้ || ทำก่อน &&
+    starterCodePath: exercises/lab02-2-precedence.starter.c
+    solutionCodePath: exercises/lab02-2-precedence.solved.c
+    deterministicChecks:
+      - id: capital-d-by-zero-is-safe
+        descriptionTh: D, 9, 0 ต้องจบเงียบ ๆ โดยไม่หาร ตามพฤติกรรมที่สมุดตั้งใจไว้
+        allowedEvidenceTiers: [E3]
+        stdin: "D\n9\n0\n"
+        expectedStdout: "Do you want to:\nAdd, Subtract, Multiply, or Divide ?\nEnter first letter: D\nEnter first number: Enter second number: "
+      - id: capital-d-still-divides
+        descriptionTh: D, 20, 6 ยังต้องหารได้ 3
+        allowedEvidenceTiers: [E3]
+        stdin: "D\n20\n6\n"
+        expectedStdout: "Do you want to:\nAdd, Subtract, Multiply, or Divide ?\nEnter first letter: D\nEnter first number: Enter second number: 3"
+      - id: small-d-by-zero-is-safe
+        descriptionTh: d, 9, 0 ต้องปลอดภัยเหมือนกัน
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "d\n9\n0\n"
+        expectedStdout: "Do you want to:\nAdd, Subtract, Multiply, or Divide ?\nEnter first letter: d\nEnter first number: Enter second number: "
+  - id: lab02-3-number-names
+    titleTh: การทดลองที่ 2-3 เมื่อไม่มี break
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      คำถามท้ายบทข้อ 1 ในรูปที่รันได้ ป้อน 3 ดูผลก่อน แล้วเติม break กลับให้ครบ
+    starterCodePath: exercises/lab02-3-number-names.starter.c
+    solutionCodePath: exercises/lab02-3-number-names.solved.c
+    deterministicChecks:
+      - id: three-only
+        descriptionTh: ป้อน 3 ต้องได้ three คำเดียว
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n"
+        expectedStdout: "Enter a number between 1 and 4: three"
+      - id: one-only
+        descriptionTh: ป้อน 1 ต้องได้ one คำเดียว
+        allowedEvidenceTiers: [E3]
+        stdin: "1\n"
+        expectedStdout: "Enter a number between 1 and 4: one"
+      - id: nine-goes-to-default
+        descriptionTh: ป้อน 9 ไม่มีป้ายไหนตรง ต้องไปที่ default
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "9\n"
+        expectedStdout: "Enter a number between 1 and 4: unrecognized number"
+  - id: end-2-month-name
+    titleTh: แบบฝึกหัดท้ายบท ข้อ 2 ชื่อย่อเดือน
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      ใช้ switch แปลงเลข 1 ถึง 12 เป็นชื่อย่อเดือน เลขอื่นให้ default ตอบตามข้อความในสมุด
+    starterCodePath: exercises/end-2-month-name.starter.c
+    solutionCodePath: exercises/end-2-month-name.solved.c
+    deterministicChecks:
+      - id: figure-2-2-a
+        descriptionTh: ป้อน 12 ต้องได้ Dec ตามรูปที่ 2.2 (ก)
+        allowedEvidenceTiers: [E3]
+        stdin: "12\n"
+        expectedStdout: "Enter Number: Dec"
+      - id: figure-2-2-b
+        descriptionTh: ป้อน 21 ต้องได้ข้อความเตือนตามรูปที่ 2.2 (ข)
+        allowedEvidenceTiers: [E3]
+        stdin: "21\n"
+        expectedStdout: "Enter Number: Please enter number between 1 to 12"
+      - id: june-in-the-middle
+        descriptionTh: ป้อน 6 ต้องได้ Jun
+        allowedEvidenceTiers: [E3]
+        stdin: "6\n"
+        expectedStdout: "Enter Number: Jun"
+      - id: month-zero
+        descriptionTh: ป้อน 0 ไม่ใช่เดือน ต้องได้ข้อความเตือน
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "0\n"
+        expectedStdout: "Enter Number: Please enter number between 1 to 12"
+  - id: lab02-4-grade-ladder
+    titleTh: การทดลองที่ 2-4 บันไดกลับหัว
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      เงื่อนไขทุกข้อถูกต้อง แต่เรียงผิด คนเก่งที่สุดเลยได้ D เรียงใหม่ให้ถูก
+    starterCodePath: exercises/lab02-4-grade-ladder.starter.c
+    solutionCodePath: exercises/lab02-4-grade-ladder.solved.c
+    deterministicChecks:
+      - id: ninety-five-is-an-a
+        descriptionTh: 95 ต้องได้ A
+        allowedEvidenceTiers: [E3]
+        stdin: "95\n"
+        expectedStdout: "Enter the test score (0 - 100) : The grade is : A\n"
+      - id: eighty-on-the-line
+        descriptionTh: 80 ตรงเส้นพอดี ต้องได้ B
+        allowedEvidenceTiers: [E3]
+        stdin: "80\n"
+        expectedStdout: "Enter the test score (0 - 100) : The grade is : B\n"
+      - id: fifty-nine-fails
+        descriptionTh: 59 ขาดหนึ่งคะแนน ต้องได้ F
+        allowedEvidenceTiers: [E3]
+        stdin: "59\n"
+        expectedStdout: "Enter the test score (0 - 100) : The grade is : F\n"
+      - id: seventy-nine-stays-c
+        descriptionTh: 79 ยังไม่ถึง 80 ต้องได้ C
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "79\n"
+        expectedStdout: "Enter the test score (0 - 100) : The grade is : C\n"
+  - id: lab02-5-grade-switch
+    titleTh: การทดลองที่ 2-5 ตัดเกรดด้วย switch
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      ลบขีดที่พิมพ์เกินในสมุดหน้า 25 และไม่ตัดเกรดให้คะแนนที่อยู่นอกช่วง 0 ถึง 100
+    starterCodePath: exercises/lab02-5-grade-switch.starter.c
+    solutionCodePath: exercises/lab02-5-grade-switch.solved.c
+    deterministicChecks:
+      - id: eighty-five-is-a-b
+        descriptionTh: 85 ต้องได้ B และไม่มีขีดนำหน้า
+        allowedEvidenceTiers: [E3]
+        stdin: "85\n"
+        expectedStdout: "Enter the test score (0 - 100) : The grade is : B\n"
+      - id: full-marks
+        descriptionTh: 100 ใช้ป้าย case 10 ที่วางติดกับ case 9 ต้องได้ A
+        allowedEvidenceTiers: [E3]
+        stdin: "100\n"
+        expectedStdout: "Enter the test score (0 - 100) : The grade is : A\n"
+      - id: one-hundred-and-ten
+        descriptionTh: 110 ไม่ใช่คะแนน ต้องแจ้งแทนการตัดเกรด
+        allowedEvidenceTiers: [E3]
+        stdin: "110\n"
+        expectedStdout: "Enter the test score (0 - 100) : Score must be 0 - 100\n"
+      - id: minus-five
+        descriptionTh: -5 / 10 ได้ 0 ถ้าไม่ตรวจก่อนจะกลายเป็น F
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "-5\n"
+        expectedStdout: "Enter the test score (0 - 100) : Score must be 0 - 100\n"
+  - id: eight-grades
+    titleTh: แปดเกรดด้วย switch ตัวเดียว
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      เกณฑ์ A 80, B+ 75, B 70, C+ 65, C 60, D+ 55, D 50 โดยไม่ใช้ else if หาตัวหารที่ทำให้ช่วงคะแนนกลายเป็นค่าเดี่ยว
+    starterCodePath: exercises/eight-grades.starter.c
+    solutionCodePath: exercises/eight-grades.solved.c
+    deterministicChecks:
+      - id: seventy-eight
+        descriptionTh: 78 ต้องได้ B+
+        allowedEvidenceTiers: [E3]
+        stdin: "78\n"
+        expectedStdout: "Score: B+\n"
+      - id: one-hundred
+        descriptionTh: 100 ต้องได้ A
+        allowedEvidenceTiers: [E3]
+        stdin: "100\n"
+        expectedStdout: "Score: A\n"
+      - id: fifty-is-the-last-pass
+        descriptionTh: 50 ต้องได้ D
+        allowedEvidenceTiers: [E3]
+        stdin: "50\n"
+        expectedStdout: "Score: D\n"
+      - id: forty-nine
+        descriptionTh: 49 ต้องได้ F
+        allowedEvidenceTiers: [E3]
+        minTier: 3
+        stdin: "49\n"
+        expectedStdout: "Score: F\n"
+      - id: eighty-on-the-line
+        descriptionTh: 80 ตรงเส้น ต้องได้ A
+        allowedEvidenceTiers: [E3]
+        minTier: 3
+        stdin: "80\n"
+        expectedStdout: "Score: A\n"

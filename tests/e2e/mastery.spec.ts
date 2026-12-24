@@ -89,7 +89,8 @@ test("Stage 0 from first step to review: badge, checklist, map, logbook and home
   await expect(page.locator("form [data-sealed]")).toHaveCount(0);
   await expect(cardsLink).toHaveAccessibleName("การ์ดสะสม ถึงรอบทบทวน 2 ใบ");
   expect(await barAt()).toEqual(barBefore);
-  expect(await overflow(page)).toEqual([0, 0, 0]);
+  // The page, then each of the three track cards.
+  expect(await overflow(page)).toEqual([0, 0, 0, 0]);
   // Beside each other the cards keep their height, so the button stands where it stood on a first visit.
   const box = await next.boundingBox();
   if (test.info().project.name !== "mobile") expect(box?.y).toBe(startAt?.y);

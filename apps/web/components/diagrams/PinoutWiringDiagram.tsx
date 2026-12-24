@@ -1,4 +1,4 @@
-import { paint, wrap } from "@/lib/svg";
+import { COLUMN, columnsOf, paint, wrap } from "@/lib/svg";
 import { Frame, LINE, Lines, WIDTH } from "./Frame";
 
 export interface PinoutWiringDiagramProps {
@@ -21,10 +21,11 @@ const CAUTION = {
   warn: { color: paint.warn, th: "ควรระวัง", dash: "6 4" },
   danger: { color: paint.error, th: "อันตราย", dash: "2 4" },
 };
-const BOARD = 124;
-const PART = 172;
+const BOARD = 120;
+const PART = 140;
 const PAD = 8;
-const GAP = 12;
+/** Above and below a row's text, and between rows: eight two-line rows stay on one screen. */
+const TIGHT = 4;
 
 /** The board's edge on the left, one pin per row, each wired straight across to its part. */
 export function PinoutWiringDiagram({
@@ -35,18 +36,22 @@ export function PinoutWiringDiagram({
 }: PinoutWiringDiagramProps) {
   const name = wrap(board, WIDTH);
   const top = name.length * LINE + 4;
-  let bottom = top + GAP;
+  let bottom = top + TIGHT;
   const rows = connections.map((connection) => {
     const caution = CAUTION[connection.caution ?? "none"];
-    const pin = [wrap(connection.gpio, BOARD - PAD * 2 - 4), wrap(connection.role, BOARD - PAD * 2 - 4)] as const;
+    const pin = [wrap(connection.gpio, BOARD - PAD * 2), wrap(connection.role, BOARD - PAD * 2)] as const;
     const room = WIDTH - PART - PAD * 2;
     const part = wrap(connection.component, room);
     const detail = wrap(connection.detail ?? "", room);
-    const lines = part.length + detail.length + (caution.th ? 1 : 0);
-    const height = Math.max(lines, pin[0].length + pin[1].length) * LINE + PAD * 2;
+    // "detail · caution" on one line when both fit; the caution keeps its own colour either way.
+    const beside = (columnsOf(detail.at(-1) ?? "") + 3) * COLUMN;
+    const inline = Boolean(caution.th && detail.length) && beside + columnsOf(caution.th) * COLUMN <= room;
+    const lines = part.length + detail.length + (caution.th && !inline ? 1 : 0);
+    const height = Math.max(lines, pin[0].length + pin[1].length) * LINE + TIGHT * 2;
     const y = bottom;
-    bottom += height + GAP;
-    return { connection, caution, pin, part, detail, lines, y, height, middle: y + height / 2 };
+    bottom += height + TIGHT;
+    const word = { x: PART + PAD + (inline ? beside : 0), line: lines - 1 };
+    return { connection, caution, pin, part, detail, inline, word, lines, y, height, middle: y + height / 2 };
   });
 
   return (
@@ -54,6 +59,7 @@ export function PinoutWiringDiagram({
       title={title}
       caption={caption}
       height={bottom + 1}
+      oneScreen
       summary={connections.map(
         ({ gpio, role, component, detail, caution }) =>
           `${gpio} (${role}) ต่อกับ ${component}${detail ? `: ${detail}` : ""}${caution ? ` ${CAUTION[caution].th}` : ""}`,
@@ -61,7 +67,7 @@ export function PinoutWiringDiagram({
     >
       <Lines lines={name} x={0} y={0} fill={paint.muted} />
       <rect x={1} y={top} width={BOARD - 1} height={bottom - top} rx={8} fill={paint.raised} stroke={paint.muted} />
-      {rows.map(({ connection, caution, pin, part, detail, lines, y, height, middle }) => {
+      {rows.map(({ connection, caution, pin, part, detail, inline, word, lines, y, height, middle }) => {
         const pinTop = middle - ((pin[0].length + pin[1].length) * LINE) / 2;
         const partTop = middle - (lines * LINE) / 2;
         return (
@@ -86,11 +92,16 @@ export function PinoutWiringDiagram({
               strokeWidth={connection.caution === "danger" ? 2 : 1}
             />
             <Lines lines={part} x={PART + PAD} y={partTop} />
-            <Lines lines={detail} x={PART + PAD} y={partTop + part.length * LINE} fill={paint.soft} />
+            <Lines
+              lines={inline ? [...detail.slice(0, -1), `${detail.at(-1)} ·`] : detail}
+              x={PART + PAD}
+              y={partTop + part.length * LINE}
+              fill={paint.soft}
+            />
             <Lines
               lines={caution.th ? [caution.th] : []}
-              x={PART + PAD}
-              y={partTop + (part.length + detail.length) * LINE}
+              x={word.x}
+              y={partTop + word.line * LINE}
               fill={caution.color}
             />
           </g>

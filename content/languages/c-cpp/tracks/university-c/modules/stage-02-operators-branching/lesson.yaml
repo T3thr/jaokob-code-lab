@@ -8,7 +8,7 @@ stageNumber: 2
 titleTh: "Stage 2: ตัวดำเนินการ ตรรกะ การตัดสินใจ และบิตแฟล็กสิทธิ์ผู้ใช้"
 titleEn: "Stage 2: Operators, Logic, Branching & Bitwise Permission Flags"
 createdAt: "2026-12-10T17:48:53+07:00"
-updatedAt: "2026-12-22T23:38:25+07:00"
+updatedAt: "2026-12-24T23:08:49+07:00"
 workbenchMode: code-and-memory
 masteryTiers:
   tier1:
@@ -17,15 +17,15 @@ masteryTiers:
       ตัดเกรดแบบมหาวิทยาลัยไทย (A, B+, B, C+, C, D+, D, F) และตรวจปีอธิกสุรทินได้
     passCriteriaTh: >-
       ทายผลก่อนรันได้ครบทั้งกับดัก if (x = 0), switch ที่ลืม break และปีอธิกสุรทินของปี 2100 พร้อมเหตุผล
-      และเรียงบันไดแต้มเกรด 7 บรรทัดจากเกณฑ์สูงลงต่ำได้
+      เรียงบันไดแต้มเกรด 7 บรรทัดจากเกณฑ์สูงลงต่ำได้ และทำแบบฝึกของทุกตอนผ่านในระดับพื้นฐาน
   tier2:
     objectiveTh: >-
       เขียนโปรแกรมตู้ ATM ธุรกรรมเดียวที่ใช้ switch-case พร้อม break และ default ตรวจช่วงอินพุตที่ไม่ถูกต้อง และคุมสิทธิ์ผู้ใช้
       ด้วยบิตแฟล็ก 4 บิต (&, |, ~, <<) รวมถึงคิดค่าธรรมเนียมโอนด้วยการหารจำนวนเต็ม
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 14 เคส (E3) ซึ่งเดินผ่านทุกกิ่งของ if / else if และทุก case ของ switch ในเฉลยอย่างน้อยหนึ่งครั้ง
-      (กิ่งดักอินพุตเสียมีเคสตัวแทน 1 เคส) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว แล้วปลดล็อก
-      CARD-C-BRANCH-SWITCH, CARD-OP-BITSHIFT, CARD-OP-NOT และ CARD-OP-BITMASK
+      ผ่านชุดตรวจตู้ ATM ครบ 14 กรณี ซึ่งเดินผ่านทุกกิ่งของ if / else if และทุก case ของ switch อย่างน้อยหนึ่งครั้ง
+      โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว และเปิด ปิด สลับบิตเดียวได้โดยบิตอื่นไม่ขยับ แล้วได้การ์ด switch-case,
+      การเลื่อนบิต, นิเสธสองแบบ และสูตรบิตมาสก์
   tier3:
     objectiveTh: >-
       อธิบายว่าทำไม flags & MASK == 0 ผิดเพราะลำดับตัวดำเนินการ อธิบายการหารปัดเข้าหาศูนย์ของ C99 เทียบกับ // ของ Python
@@ -105,6 +105,14 @@ misconceptions:
     socraticCounterQuestionTh: >-
       ถ้าคะแนนคือ 90 แล้วเดินเข้าประตูแรก `score >= 50` ประตูนี้จะเปิดรับทันทีไหม? แล้วจะมีโอกาสเดินไปถึงประตู
       `>= 80` ข้างล่างหรือเปล่า?
+  - id: MC-S2-04
+    wrongBeliefTh: >-
+      `flags & MASK == 0` อ่านจากซ้ายไปขวา จึงหยิบบิตก่อนแล้วค่อยเทียบกับ 0
+    detectionSignal: >-
+      ใช้ `&` กับ `==` หรือ `!=` ในเงื่อนไขเดียวกันโดยไม่ครอบวงเล็บ เงื่อนไขไม่เคยจริงเลย
+    socraticCounterQuestionTh: >-
+      ลองใส่วงเล็บให้ครบทุกคู่ตามลำดับที่ภาษา C คิดจริงดูสิ `MASK == 0` ได้ค่าอะไร แล้วเอาค่านั้นไป `&` กับ `flags`
+      จะเหลืออะไร?
 crossLanguageLinks:
   - languageId: python
     idiom: "bool + truthiness, match/case without fall-through, / vs //"
@@ -282,3 +290,223 @@ layers:
       edgeCaseAwarenessMax: 4
       terminologyClarityMax: 2
       passingScore: 8
+exercises:
+  - id: truth-is-a-number
+    titleTh: จริงกับเท็จเป็นตัวเลข
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      ทายทั้ง 5 บรรทัดก่อนรัน แล้วลองเปลี่ยน 7 เป็นเลขอื่นดูว่าบรรทัดไหนขยับบ้าง
+    starterCodePath: exercises/truth-is-a-number.c
+    solutionCodePath: exercises/truth-is-a-number.c
+    deterministicChecks:
+      - id: five-lines
+        descriptionTh: 3, 1, 1, 0 และบรรทัดสุดท้ายได้ 5 เพราะ = เขียนทับกล่อง
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "n / 2  = 3\nn % 2  = 1\nn > 5  = 1\nn == 5 = 0\nn = 5  = 5\n"
+  - id: grade-ladder
+    titleTh: บันไดเกรดที่ให้ D ทั้งห้อง
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เกณฑ์ถูกทุกข้อแต่คนได้ 90 กลับได้ D เรียงประตูใหม่ให้คะแนนสูงได้ถามก่อน
+    starterCodePath: exercises/grade-ladder.starter.c
+    solutionCodePath: exercises/grade-ladder.solved.c
+    deterministicChecks:
+      - id: seventy-eight
+        descriptionTh: 78 ต้องได้ B+
+        allowedEvidenceTiers: [E3]
+        stdin: "78\n"
+        expectedStdout: "B+\n"
+      - id: ninety
+        descriptionTh: 90 ต้องได้ A
+        allowedEvidenceTiers: [E3]
+        stdin: "90\n"
+        expectedStdout: "A\n"
+      - id: forty-nine
+        descriptionTh: 49 ต้องได้ F (โค้ดเดิมก็ถูก)
+        allowedEvidenceTiers: [E3]
+        stdin: "49\n"
+        expectedStdout: "F\n"
+      - id: exactly-eighty
+        descriptionTh: 80 พอดีขอบต้องได้ A
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "80\n"
+        expectedStdout: "A\n"
+      - id: just-below-eighty
+        descriptionTh: 79 ขาดคะแนนเดียว ต้องได้ B+
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "79\n"
+        expectedStdout: "B+\n"
+  - id: split-the-bill
+    titleTh: หารค่าข้าวตามจำนวนคน
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      หารค่าอาหารเป็นบาทเต็มพร้อมบอกเศษ ถ้าจำนวนคนไม่ใช่เลขบวกต้องแจ้งก่อนหาร
+    starterCodePath: exercises/split-the-bill.starter.c
+    solutionCodePath: exercises/split-the-bill.solved.c
+    deterministicChecks:
+      - id: three-people
+        descriptionTh: 500 บาท 3 คน ต้องได้คนละ 166 เหลือ 2
+        allowedEvidenceTiers: [E3]
+        stdin: "500 3\n"
+        expectedStdout: "Each pays 166, left 2\n"
+      - id: nobody
+        descriptionTh: 0 คน ต้องแจ้งโดยไม่หาร
+        allowedEvidenceTiers: [E3]
+        stdin: "500 0\n"
+        expectedStdout: "Need at least one person\n"
+      - id: exact-share
+        descriptionTh: 600 บาท 4 คน ลงตัว เหลือ 0
+        allowedEvidenceTiers: [E3]
+        stdin: "600 4\n"
+        expectedStdout: "Each pays 150, left 0\n"
+      - id: negative-people
+        descriptionTh: '-2 คน ไม่มีอยู่จริง ต้องแจ้งเหมือนกัน'
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "500 -2\n"
+        expectedStdout: "Need at least one person\n"
+  - id: missing-brackets
+    titleTh: เครื่องหารที่กันศูนย์ไม่อยู่
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เงื่อนไขดูเหมือนกันหารด้วยศูนย์แล้ว แต่กด D ตัวใหญ่กับ 0 ก็พัง เติมวงเล็บหนึ่งคู่
+    starterCodePath: exercises/missing-brackets.starter.c
+    solutionCodePath: exercises/missing-brackets.solved.c
+    deterministicChecks:
+      - id: capital-by-zero
+        descriptionTh: D 20 0 ต้องแจ้งแทนการหารด้วยศูนย์
+        allowedEvidenceTiers: [E3]
+        stdin: "D 20 0\n"
+        expectedStdout: "Cannot do that\n"
+      - id: capital-by-six
+        descriptionTh: D 20 6 ต้องได้ 3
+        allowedEvidenceTiers: [E3]
+        stdin: "D 20 6\n"
+        expectedStdout: "3\n"
+      - id: small-letter
+        descriptionTh: d 9 3 ตัวเล็กก็ต้องใช้ได้
+        allowedEvidenceTiers: [E3]
+        stdin: "d 9 3\n"
+        expectedStdout: "3\n"
+      - id: unknown-letter
+        descriptionTh: x ไม่ใช่คำสั่งหาร ต้องแจ้งเหมือนกัน
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "x 9 3\n"
+        expectedStdout: "Cannot do that\n"
+  - id: leap-year
+    titleTh: ปีนี้มีวันที่ 29 กุมภาพันธ์ไหม
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      รับปี ค.ศ. แล้วบอกจำนวนวันของเดือนกุมภาพันธ์ โค้ดตั้งต้นลืมข้อยกเว้นของปีที่หาร 100 ลงตัว
+    starterCodePath: exercises/leap-year.starter.c
+    solutionCodePath: exercises/leap-year.solved.c
+    deterministicChecks:
+      - id: year-2024
+        descriptionTh: 2024 หาร 4 ลงตัวและไม่ใช่ปีร้อย ต้องได้ 29 วัน
+        allowedEvidenceTiers: [E3]
+        stdin: "2024\n"
+        expectedStdout: "February 2024 has 29 days\n"
+      - id: year-1900
+        descriptionTh: 1900 เป็นปีร้อยที่หาร 400 ไม่ลงตัว ต้องได้ 28 วัน
+        allowedEvidenceTiers: [E3]
+        stdin: "1900\n"
+        expectedStdout: "February 1900 has 28 days\n"
+      - id: year-2000
+        descriptionTh: 2000 หาร 400 ลงตัว ต้องกลับมาได้ 29 วัน
+        allowedEvidenceTiers: [E3]
+        stdin: "2000\n"
+        expectedStdout: "February 2000 has 29 days\n"
+      - id: year-2026
+        descriptionTh: 2026 หาร 4 ไม่ลงตัว ต้องได้ 28 วัน
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "2026\n"
+        expectedStdout: "February 2026 has 28 days\n"
+  - id: day-name
+    titleTh: วันพุธที่พ่วงวันพฤหัส
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ป้อน 3 แล้วได้สองวัน หา break ที่หายไป แล้วทำให้ 6 กับ 7 ตอบ Weekend เหมือนกัน
+    starterCodePath: exercises/day-name.starter.c
+    solutionCodePath: exercises/day-name.solved.c
+    deterministicChecks:
+      - id: wednesday-only
+        descriptionTh: 3 ต้องได้ Wed บรรทัดเดียว
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n"
+        expectedStdout: "Wed\n"
+      - id: saturday
+        descriptionTh: 6 ต้องได้ Weekend
+        allowedEvidenceTiers: [E3]
+        stdin: "6\n"
+        expectedStdout: "Weekend\n"
+      - id: sunday
+        descriptionTh: 7 ต้องได้ Weekend เหมือนกัน
+        allowedEvidenceTiers: [E3]
+        stdin: "7\n"
+        expectedStdout: "Weekend\n"
+      - id: eighth-day
+        descriptionTh: 8 ต้องตกไปที่ default
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "8\n"
+        expectedStdout: "No such day\n"
+  - id: read-the-flags
+    titleTh: อ่านสิทธิ์จากเลขตัวเดียว
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      รับ flags 0 ถึง 15 แล้วบอกทีละสิทธิ์ว่าเปิดหรือปิด โดยหยิบบิตด้วยมาสก์ ห้ามเทียบกับเลขรวม
+    starterCodePath: exercises/read-the-flags.starter.c
+    solutionCodePath: exercises/read-the-flags.solved.c
+    deterministicChecks:
+      - id: eleven
+        descriptionTh: 11 คือ 1011 ต้องเปิดทุกอย่างยกเว้นโอน
+        allowedEvidenceTiers: [E3]
+        stdin: "11\n"
+        expectedStdout: "deposit  1\nwithdraw 1\ntransfer 0\nlocked   1\n"
+      - id: four
+        descriptionTh: 4 คือ 0100 ต้องเปิดเฉพาะโอน
+        allowedEvidenceTiers: [E3]
+        stdin: "4\n"
+        expectedStdout: "deposit  0\nwithdraw 0\ntransfer 1\nlocked   0\n"
+      - id: nothing-on
+        descriptionTh: 0 ต้องปิดทั้งหมด
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "0\n"
+        expectedStdout: "deposit  0\nwithdraw 0\ntransfer 0\nlocked   0\n"
+  - id: lock-and-unlock
+    titleTh: ล็อกบัญชีโดยไม่ทำสิทธิ์เดิมหาย
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      พิมพ์ flags สามครั้ง หลังเปิดบิตล็อก หลังปิดบิตล็อก และหลังสลับบิตโอน โดยบิตอื่นต้องไม่ขยับ
+    starterCodePath: exercises/lock-and-unlock.starter.c
+    solutionCodePath: exercises/lock-and-unlock.solved.c
+    deterministicChecks:
+      - id: from-three
+        descriptionTh: เริ่มที่ 0011 สิทธิ์ฝากกับถอนต้องอยู่ครบทุกบรรทัด
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n"
+        expectedStdout: "lock     0xB\nunlock   0x3\ntransfer 0x7\n"
+      - id: already-locked
+        descriptionTh: เริ่มที่ 1111 สลับบิตโอนแล้วต้องเหลือ 0x3
+        allowedEvidenceTiers: [E3]
+        stdin: "15\n"
+        expectedStdout: "lock     0xF\nunlock   0x7\ntransfer 0x3\n"
+      - id: six-bits-is-too-many
+        descriptionTh: 20 เกิน 4 บิต ต้องแจ้ง Input error
+        allowedEvidenceTiers: [E3]
+        stdin: "20\n"
+        expectedStdout: "Input error\n"

@@ -65,7 +65,8 @@ describe("WorkerRunnerClient", () => {
       expect.objectContaining({ severity: "error", code: "timeout" }),
     ]);
     expect(log).toEqual(["terminate"]);
-    expect(performance.now() - started).toBeGreaterThanOrEqual(300);
+    // OS timers fire up to a fraction of a millisecond early (299.95 ms seen); 290 still proves the 300 ms guard ended it.
+    expect(performance.now() - started).toBeGreaterThanOrEqual(290);
     expect(heartbeats).toBeGreaterThan(10);
   });
 

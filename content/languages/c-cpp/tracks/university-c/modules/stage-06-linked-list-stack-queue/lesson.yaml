@@ -8,7 +8,7 @@ stageNumber: 6
 titleTh: "Stage 6: Linked List, Stack และ Queue"
 titleEn: "Stage 6: Linked List, Stack, Queue & Complexity"
 createdAt: "2026-12-22T23:50:16+07:00"
-updatedAt: "2026-12-22T23:50:16+07:00"
+updatedAt: "2026-12-24T23:08:49+07:00"
 workbenchMode: code-and-memory
 masteryTiers:
   tier1:
@@ -16,13 +16,13 @@ masteryTiers:
       วาดโหนดของ Linked List พร้อมลูกศร next ได้ บอกได้ว่า Stack หยิบตัวไหนก่อนและ Queue หยิบตัวไหนก่อน และอ่าน O(1),
       O(n), O(n²) ออก
     passCriteriaTh: >-
-      ทาย Predict ได้ถูกว่าโหนดไหนหลุดจากสาย และเรียง Parsons ฟังก์ชัน push ได้ถูกลำดับ
+      ทายได้ถูกว่าโหนดไหนหลุดจากสาย เรียงโค้ดสลับของฟังก์ชัน push ได้ถูกลำดับ และทำแบบฝึกของทุกตอนผ่านในระดับพื้นฐาน
   tier2:
     objectiveTh: >-
       เขียน pop, enqueue, dequeue, การค้นหา และการคืนทุกโหนดได้เอง โดย Stack กับ Queue ใช้โหนดชนิดเดียวกันบน Heap
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 5 เคส (E3) จำนวนโหนดที่คืนตรงกับที่ค้างอยู่ และไม่มีคำเตือน memory-leak แล้วใช้การ์ด
-      CARD-PTR-CALLBACK ทบทวน forEach
+      ผ่านชุดตรวจครบ 5 กรณี จำนวนโหนดที่คืนตรงกับที่ค้างอยู่ และไม่มีคำเตือนหน่วยความจำรั่ว ทำแถวคอยด้วยอาร์เรย์วงแหวนได้
+      แล้วใช้การ์ดพอยน์เตอร์ฟังก์ชันทบทวน forEach
   tier3:
     objectiveTh: >-
       อธิบายได้ว่าทำไม push ต้องรับ struct Node ** ทำไม enqueue แบบไม่มี tail จึงเป็น O(n) และเมื่อไรที่อาร์เรย์เร็วกว่า
@@ -98,7 +98,7 @@ crossLanguageLinks:
     idiom: "ArrayDeque<Integer>, LinkedList<Integer>"
     contrastTh: >-
       Java มี ArrayDeque ที่ใช้ได้ทั้ง Stack และ Queue เอกสารของ Java เองแนะนำว่ามักเร็วกว่า LinkedList เมื่อใช้เป็นคิว
-      โหนดที่หลุดจากสายถูกตัวเก็บขยะเก็บให้ ส่วน C ต้อง free เองทุกโหนด
+      โหนดที่หลุดจากสายมีตัวเก็บขยะเก็บให้ ส่วน C ต้อง free เองทุกโหนด
   - languageId: rust
     idiom: "VecDeque<i32>, Option<Box<Node>>"
     contrastTh: >-
@@ -195,3 +195,175 @@ layers:
       edgeCaseAwarenessMax: 4
       terminologyClarityMax: 2
       passingScore: 8
+exercises:
+  - id: walk-the-train
+    titleTh: เดินตามตะขอทีละโบกี้
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      สายสามโหนดที่ไม่ต้องใช้ malloc กดรันแล้วดูลูกศรในแท็บหน่วยความจำ จากนั้นลองให้ first.next ชี้ third ตรง ๆ
+    starterCodePath: exercises/walk-the-train.c
+    solutionCodePath: exercises/walk-the-train.c
+    deterministicChecks:
+      - id: three-cars
+        descriptionTh: เดินครบ 10, 20, 30 แล้วจบที่ NULL
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "10 -> 20 -> 30 -> NULL\n"
+  - id: count-the-cars
+    titleTh: นับโบกี้และหาตัวที่มากที่สุด
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      เดินสายเดิมสองรอบ รอบแรกนับโหนด รอบหลังหาค่าสูงสุด ฟังก์ชันนับต้องรับสายว่างได้ด้วย
+    starterCodePath: exercises/count-the-cars.starter.c
+    solutionCodePath: exercises/count-the-cars.solved.c
+    deterministicChecks:
+      - id: four-and-none
+        descriptionTh: สายสี่โหนดได้ 4 กับ 42 และสายว่างได้ 0
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "4 nodes, max 42\n0 nodes\n"
+  - id: hook-before-move
+    titleTh: วางจานแล้วกองเดิมหาย
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      push สามครั้งแต่กองเหลือใบเดียวและหน่วยความจำรั่ว สลับสองบรรทัดให้เกี่ยวของเดิมก่อน
+    starterCodePath: exercises/hook-before-move.starter.c
+    solutionCodePath: exercises/hook-before-move.solved.c
+    deterministicChecks:
+      - id: one-two-three
+        descriptionTh: ใส่ 1 2 3 ต้องหยิบออกเป็น 3 2 1 และไม่รั่ว
+        allowedEvidenceTiers: [E3]
+        stdin: "1 2 3\n"
+        expectedStdout: "3 2 1 \n"
+      - id: single-plate
+        descriptionTh: ใบเดียวก็ต้องใช้ได้ (โค้ดเดิมก็ถูก)
+        allowedEvidenceTiers: [E3]
+        stdin: "9\n"
+        expectedStdout: "9 \n"
+      - id: no-plates
+        descriptionTh: กองว่างต้องไม่พัง
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: ""
+        expectedStdout: "\n"
+  - id: tail-left-behind
+    titleTh: แถวที่คนใหม่หายไป
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      หยิบคนสุดท้ายออกแล้วต่อคนใหม่ โปรแกรมเขียนลงโหนดที่คืนไปแล้ว เติมบรรทัดที่ขาดใน dequeue
+    starterCodePath: exercises/tail-left-behind.starter.c
+    solutionCodePath: exercises/tail-left-behind.solved.c
+    deterministicChecks:
+      - id: refilled-queue
+        descriptionTh: แถวที่ว่างแล้วกลับมาต่อใหม่ ต้องได้ครบ 5, 6, 7
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "out 5\nout 6\nout 7\n"
+  - id: ring-buffer
+    titleTh: แถวคอยที่ไม่ต้องใช้ Heap
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      ทำแถวคอย 3 ช่องด้วยอาร์เรย์วงแหวน เลขบวกคือต่อแถว 0 คือหยิบหัวแถว ต้องวนกลับมาใช้ช่องแรกได้
+    starterCodePath: exercises/ring-buffer.starter.c
+    solutionCodePath: exercises/ring-buffer.solved.c
+    deterministicChecks:
+      - id: wraps-around
+        descriptionTh: คนที่ 5 ต้องได้ช่องแรกที่ว่างลง ไม่ใช่ตอบว่าเต็ม
+        allowedEvidenceTiers: [E3]
+        stdin: "1 2 3 4 0 5 0\n"
+        expectedStdout: "full\nout 1\nout 2\nleft 2\n"
+      - id: take-from-empty
+        descriptionTh: หยิบจากแถวว่างต้องตอบ empty
+        allowedEvidenceTiers: [E3]
+        stdin: "0 8 0 0\n"
+        expectedStdout: "empty\nout 8\nempty\nleft 0\n"
+      - id: keeps-the-order
+        descriptionTh: วนสองรอบแล้วลำดับต้องไม่สลับ
+        allowedEvidenceTiers: [E3]
+        stdin: "1 2 0 3 4 0 0 0\n"
+        expectedStdout: "out 1\nout 2\nout 3\nout 4\nleft 0\n"
+  - id: remove-one
+    titleTh: ปลดโบกี้กลางขบวน
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      ลบโหนดแรกที่มีค่าตรงกับที่ป้อน เกี่ยวตะขอข้ามแล้วคืนโหนดนั้น ต้องลบได้แม้เป็นหัวสาย
+    starterCodePath: exercises/remove-one.starter.c
+    solutionCodePath: exercises/remove-one.solved.c
+    deterministicChecks:
+      - id: middle
+        descriptionTh: ลบ 2 ตรงกลาง ต้องเหลือ 1 3
+        allowedEvidenceTiers: [E3]
+        stdin: "2\n"
+        expectedStdout: "1 3 \n"
+      - id: head
+        descriptionTh: ลบ 1 ที่หัวสาย ต้องเหลือ 2 3
+        allowedEvidenceTiers: [E3]
+        stdin: "1\n"
+        expectedStdout: "2 3 \n"
+      - id: tail
+        descriptionTh: ลบ 3 ที่ท้ายสาย ต้องเหลือ 1 2
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n"
+        expectedStdout: "1 2 \n"
+      - id: not-there
+        descriptionTh: ไม่มี 9 ในสาย ต้องอยู่ครบทั้งสามตัว
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "9\n"
+        expectedStdout: "1 2 3 \n"
+  - id: free-the-train
+    titleTh: คืนให้ครบทั้งขบวน
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      free(head) คืนได้โบกี้เดียว วนคืนทีละโหนดโดยอ่านตะขอก่อนส่งคืน แล้วบอกจำนวน
+    starterCodePath: exercises/free-the-train.starter.c
+    solutionCodePath: exercises/free-the-train.solved.c
+    deterministicChecks:
+      - id: four-nodes
+        descriptionTh: 4 โหนดต้องคืนครบ 4 และไม่มีคำเตือน
+        allowedEvidenceTiers: [E3]
+        stdin: "4\n"
+        expectedStdout: "Freed 4 nodes\n"
+      - id: one-node
+        descriptionTh: โหนดเดียว (โค้ดเดิมก็ถูก)
+        allowedEvidenceTiers: [E3]
+        stdin: "1\n"
+        expectedStdout: "Freed 1 nodes\n"
+      - id: empty-list
+        descriptionTh: สายว่างต้องคืน 0 โหนดโดยไม่พัง
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "0\n"
+        expectedStdout: "Freed 0 nodes\n"
+  - id: steps-without-tail
+    titleTh: ต่อท้ายแถวโดยไม่มี tail
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      นับจำนวนก้าวรวมเมื่อต่อคน n คนโดยต้องเดินจากหัวทุกครั้ง แล้วเทียบกับแบบมี tail ที่ใช้คนละก้าว
+    starterCodePath: exercises/steps-without-tail.starter.c
+    solutionCodePath: exercises/steps-without-tail.solved.c
+    deterministicChecks:
+      - id: ten-people
+        descriptionTh: 10 คน ต้องได้ 10 กับ 45
+        allowedEvidenceTiers: [E3]
+        stdin: "10\n"
+        expectedStdout: "with tail    10\nwithout tail 45\n"
+      - id: forty-people
+        descriptionTh: คนเพิ่ม 4 เท่า แต่ก้าวเพิ่มจาก 45 เป็น 780
+        allowedEvidenceTiers: [E3]
+        stdin: "40\n"
+        expectedStdout: "with tail    40\nwithout tail 780\n"
+      - id: nobody
+        descriptionTh: ไม่มีใคร ต้องได้ 0 ทั้งคู่
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "0\n"
+        expectedStdout: "with tail    0\nwithout tail 0\n"

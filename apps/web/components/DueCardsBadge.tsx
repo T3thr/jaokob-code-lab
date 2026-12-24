@@ -32,7 +32,7 @@ export function DueCardsBadge() {
     };
   }, []);
   return (
-    <span className="absolute top-1 right-1 inline-flex justify-start sm:static sm:-mr-2 sm:ml-1 sm:w-6 sm:shrink-0">
+    <span className="absolute top-1 right-1 inline-flex justify-start md:static md:-mr-2 md:ml-1 md:w-6 md:shrink-0">
       {due > 0 && (
         <span
           role="img"

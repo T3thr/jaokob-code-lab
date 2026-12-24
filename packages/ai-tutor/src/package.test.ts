@@ -159,6 +159,28 @@ describe("3-layer prompt", () => {
     expect(layer3).toContain('"compiler_status": "error"');
     expect(layer3).toMatch(/<<<\nทำไมไฟไม่ติด\n>>>$/);
   });
+
+  it("Layer 3 carries the depth tier, 1 when the turn names none, beside an unchanged hint tier", () => {
+    const layer3 = (overrides = {}) =>
+      buildLayer3(turn(overrides), { hintTierUnlocked: 0, circuitAlerts: [] });
+    expect(layer3()).toContain('"depth_tier": 1');
+    for (const depthTier of [1, 2, 3]) {
+      expect(layer3({ depthTier })).toContain(`"depth_tier": ${depthTier}`);
+      expect(layer3({ depthTier })).toContain('"hint_tier_unlocked": 0');
+    }
+    // Per-turn data stays out of the cached prefix.
+    expect(SYSTEM_PREFIX).not.toContain("depth_tier");
+  });
+
+  it("the prefix teaches all three depths, and that depth never loosens a hint, a check or a safety rule", () => {
+    const section = SYSTEM_PREFIX.split("\n## ").find((part) => part.startsWith("Depth mode adaptation"));
+    for (const depth of ["Depth 1 (พื้นฐาน)", "Depth 2 (ลงลึก)", "Depth 3 (มืออาชีพ)"]) expect(section).toContain(depth);
+    expect(section).toContain("never what you may reveal");
+  });
+
+  it.each([0, 4, 1.5, -1, "2", "deep", null, true])("rejects depthTier %j", (depthTier) => {
+    expect(() => turn({ depthTier })).toThrow();
+  });
 });
 
 describe("structured output and the 5 tool schemas", () => {

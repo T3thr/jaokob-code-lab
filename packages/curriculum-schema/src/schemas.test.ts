@@ -5,6 +5,7 @@ import {
   CardSchema,
   CircuitDiagramSchema,
   EvidenceTierSchema,
+  ExecutionProfileSchema,
   IngestionLedgerSchema,
   JSON_SCHEMAS,
   LanguageManifestSchema,
@@ -218,6 +219,96 @@ describe("LessonManifestSchema", () => {
   );
 });
 
+describe("LessonManifestSchema exercises[]", () => {
+  const labCheck = (lesson: Draft, minTier?: number) => ({
+    ...lesson.layers.guidedLab.deterministicChecks[0],
+    ...(minTier && { minTier }),
+  });
+  const memory = variant(memoryLesson, (l) => {
+    l.exercises = [
+      { id: "hello", titleTh: "ทักทาย", kind: "example", starterCode: "int main(void) {}" },
+      {
+        id: "average",
+        titleTh: "ค่าเฉลี่ย",
+        kind: "drill",
+        minTier: 2,
+        descriptionTh: "หาค่าเฉลี่ย",
+        starterCodePath: "exercises/average.c",
+        solutionCodePath: "exercises/average.solution.c",
+        stdin: "1 2 3\n",
+        deterministicChecks: [labCheck(l), labCheck(l, 3)],
+      },
+    ];
+  });
+  const circuit = variant(circuitLesson, (l) => {
+    l.exercises = [
+      {
+        id: "relay-lab",
+        titleTh: "รีเลย์",
+        kind: "nu-lab",
+        starterCode: "void setup() {}",
+        solutionCode: "void setup() {}",
+        requiredPins: [23, 4],
+        deterministicChecks: [labCheck(l, 1)],
+      },
+    ];
+  });
+
+  it("accepts both workbench modes, and an absent minTier reads as tier 1", () => {
+    ok(LessonManifestSchema, memory);
+    ok(LessonManifestSchema, circuit);
+    const { exercises } = LessonManifestSchema.parse(memory);
+    expect(exercises?.map(({ minTier }) => minTier)).toEqual([1, 2]);
+    expect(exercises?.[1]?.deterministicChecks?.map(({ minTier }) => minTier)).toEqual([
+      undefined,
+      3,
+    ]);
+    expect(LessonManifestSchema.parse(memoryLesson).exercises).toBeUndefined();
+  });
+
+  it("lets a guidedLab check carry minTier too", () => {
+    const withTier = (minTier: number) =>
+      variant(memoryLesson, (l) => (l.layers.guidedLab.deterministicChecks[0].minTier = minTier));
+    ok(LessonManifestSchema, withTier(3));
+    bad(LessonManifestSchema, withTier(4));
+  });
+
+  it.each([
+    ["no starter at all", (e: Draft) => delete e.starterCode],
+    ["blank inline starter", (e: Draft) => (e.starterCode = "  \n")],
+    ["absolute starterCodePath", (e: Draft) => (e.starterCodePath = "/tmp/a.c")],
+    ["id that is not kebab-case", (e: Draft) => (e.id = "Lab01_1")],
+    ["unknown kind", (e: Draft) => (e.kind = "quiz")],
+    ["minTier 0", (e: Draft) => (e.minTier = 0)],
+    ["unknown key", (e: Draft) => (e.hint = "x")],
+    ["circuit-only requiredPins", (e: Draft) => (e.requiredPins = [23])],
+    ["circuit check", (e: Draft) => (e.deterministicChecks = [labCheck(circuitLesson)])],
+  ])("rejects a memory exercise with %s", (_, edit) =>
+    bad(
+      LessonManifestSchema,
+      variant(memory, (l) => edit(l.exercises[0])),
+    ),
+  );
+
+  it.each([
+    ["memory-only stdin", (e: Draft) => (e.stdin = "")],
+    ["GPIO 40", (e: Draft) => (e.requiredPins = [40])],
+    ["memory check", (e: Draft) => (e.deterministicChecks = [labCheck(memoryLesson)])],
+  ])("rejects a circuit exercise with %s", (_, edit) =>
+    bad(
+      LessonManifestSchema,
+      variant(circuit, (l) => edit(l.exercises[0])),
+    ),
+  );
+
+  it("names a duplicate exercise id at its own path", () => {
+    const twice = variant(memory, (l) => (l.exercises[1].id = "hello"));
+    expect(LessonManifestSchema.safeParse(twice).error?.issues).toEqual([
+      expect.objectContaining({ path: ["exercises", 1, "id"], message: 'duplicate id "hello"' }),
+    ]);
+  });
+});
+
 describe("LanguageManifestSchema and TrackManifestSchema", () => {
   const language = {
     schemaVersion: "1.0.0",
@@ -237,6 +328,19 @@ describe("LanguageManifestSchema and TrackManifestSchema", () => {
     executionProfile: "standard-c",
     moduleIds: ["stage-00-binary-ascii-stdio"],
   };
+
+  it("accepts a hybrid track only as the hybrid/hybrid pair, and never as a runner profile", () => {
+    const hybrid = { ...track, id: "nu-303203", workbenchMode: "hybrid" };
+    ok(TrackManifestSchema, { ...hybrid, executionProfile: "hybrid" });
+    bad(TrackManifestSchema, { ...hybrid, executionProfile: "standard-c" });
+    bad(TrackManifestSchema, { ...hybrid, executionProfile: "arduino-esp32" });
+    bad(TrackManifestSchema, { ...track, executionProfile: "hybrid" });
+    expect(ExecutionProfileSchema.options).toEqual(["standard-c", "arduino-esp32"]);
+    bad(
+      LessonManifestSchema,
+      variant(memoryLesson, (l) => (l.workbenchMode = "hybrid")),
+    );
+  });
 
   it("accepts the dual-track manifests", () => {
     ok(LanguageManifestSchema, language);

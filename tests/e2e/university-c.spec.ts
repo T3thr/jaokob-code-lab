@@ -20,7 +20,7 @@ test("Standard C Stage 0: lexicon, warm-up, run, checks, infinite-loop guard and
   // code-and-memory: console, stdin queue and memory, never the breadboard.
   await expect(page.getByRole("region", { name: "Virtual ESP32 Bench Tier 1" })).toHaveCount(0);
   const tabs = page.getByRole("tablist", { name: "แผงโต๊ะทดลอง" });
-  await expect(tabs.getByRole("tab")).toHaveText(["คอนโซล", "หน่วยความจำ", "ผลตรวจ"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["คอนโซล", "หน่วยความจำ", "แผนผังการทำงาน", "ผลตรวจ"]);
   await expect(page.getByRole("heading", { name: "คิวบัฟเฟอร์ของ stdin" })).toBeVisible();
 
   // 6-layer pronunciation popover: IPA, Thai reading, both rates; Escape returns focus.

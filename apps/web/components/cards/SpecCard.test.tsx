@@ -139,4 +139,14 @@ describe("<SpecCard /> per-card IC-datasheet diagrams (Batch 1.7.5)", () => {
     expect(locked).toContain("(ยังล็อก)");
     expect(locked).toContain(`ผ่านชุดตรวจของ Stage ${card.stageNumber}`);
   });
+
+  it("names one stage throughout when a track opens the card at another stage than the card's own", () => {
+    const card = cards[0] as Card;
+    const lesson = { href: "/learn/elsewhere", stageNumber: card.stageNumber + 1 };
+    for (const unlocked of [true, false]) {
+      const html = renderToStaticMarkup(<SpecCard card={card} unlocked={unlocked} lesson={lesson} />);
+      const stages = [...html.matchAll(/Stage (?:<!-- -->)?(\d+)/g)].map(([, stage]) => Number(stage));
+      expect(new Set(stages)).toEqual(new Set([lesson.stageNumber]));
+    }
+  });
 });

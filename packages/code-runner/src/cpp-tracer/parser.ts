@@ -20,7 +20,7 @@ const SPECIFIER_WORDS = new Set([
 const QUALIFIERS = new Set(["const", "volatile"]);
 // shortcut: no union or goto (DR-W5-005: no Stage 4–6 lesson or NU 303203 lab uses them), add union with a Phase 3+ protocol-frame lesson and goto only if a lesson teaches single-exit cleanup (goto fail)
 const UNSUPPORTED = new Set(["extern", "union", "goto", "register", "auto", "inline"]);
-const KEYWORDS = new Set([
+export const KEYWORDS: ReadonlySet<string> = new Set([
   ...SPECIFIER_WORDS,
   ...QUALIFIERS,
   ...UNSUPPORTED,
@@ -682,7 +682,14 @@ export function parse(
           const cond = parseExpr();
           expect(")");
           expect(";");
-          return { kind: "doWhile", body, cond, condLine: whileToken.line, ...at };
+          return {
+            kind: "doWhile",
+            body,
+            cond,
+            condLine: whileToken.line,
+            condCol: whileToken.col,
+            ...at,
+          };
         }
         case "for":
           return scoped(() => parseFor(at));

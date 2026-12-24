@@ -1,4 +1,4 @@
-# คลังศัพท์ฮาร์ดแวร์และระบบฝังตัว (Stage 0–6) · LexiconFileSchema
+# คลังศัพท์ฮาร์ดแวร์และระบบฝังตัว (Stage 0–8) · LexiconFileSchema
 # id ทุกตัวห้ามซ้ำกับ lexicon/core-cpp.yaml (ตรวจโดย pnpm verify:schema)
 # ตัวเลขทางไฟฟ้าอ้างอิง docs/integration/sensor-network-hardware-map.md และหลักสูตร SSOT §4.5
 schemaVersion: "1.0.0"
@@ -327,3 +327,72 @@ entries:
       สายทั้งสองต้องมีตัวต้านทาน pull-up และบน ESP32 ต้องดึงขึ้น 3.3 V เท่านั้น
     historyNoteTh: >-
       Philips Semiconductors (ปัจจุบันคือ NXP) ออกแบบ I²C ในปี 1982 เพื่อลดจำนวนสายระหว่างชิปในเครื่องรับโทรทัศน์
+  - id: microcontroller
+    termEn: microcontroller
+    partOfSpeech: noun
+    stageNumber: 5
+    ipa: /ˌmaɪ.krəʊ.kənˈtrəʊ.lər/
+    thaiPhonetic: ไม-โคร-คอน-โทร-เลอร์
+    literalRootTh: >-
+      micro- (เล็กมาก จากกรีก mikros) + controller (ตัวควบคุม) แปลตรงตัวว่า "ตัวควบคุมขนาดจิ๋ว"
+    csMeaningTh: >-
+      คอมพิวเตอร์ทั้งเครื่องในชิปตัวเดียว มีซีพียู แรม หน่วยความจำโปรแกรม และขาเข้าออกครบ ต่างจากไมโครโพรเซสเซอร์ในโน้ตบุ๊กที่ต้องพึ่งแรมและดิสก์ข้างนอก
+      ESP8266 บนบอร์ด NodeMCU กับ ESP32 เป็นไมโครคอนโทรลเลอร์ที่มี Wi-Fi ในตัว
+    historyNoteTh: >-
+      Gary Boone กับทีม Texas Instruments ออกแบบตระกูล TMS1000 ที่รวมซีพียูกับหน่วยความจำไว้ในชิปเดียวช่วงต้นทศวรรษ 1970
+      และได้สิทธิบัตรสหรัฐหมายเลข 3,757,306 ในปี 1973
+  - id: gpio
+    termEn: GPIO
+    partOfSpeech: acronym
+    stageNumber: 5
+    ipa: /ˌdʒiː.piː.aɪ ˈəʊ/
+    thaiPhonetic: จี-พี-ไอ-โอ
+    literalRootTh: >-
+      ย่อจาก General-Purpose Input/Output แปลว่า "ขาเข้าออกอเนกประสงค์"
+    csMeaningTh: >-
+      ขาของชิปที่โค้ดเลือกได้ว่าจะให้เป็นขาเข้าหรือขาออกด้วย pinMode() ขาออกของ ESP32 ให้ 3.3 V เมื่อ HIGH และ 0 V เมื่อ LOW
+      เลข GPIO เป็นเลขของชิป ส่วนป้าย D0 ถึง D8 เป็นชื่อที่บอร์ด NodeMCU ตั้งขึ้นเอง
+    historyNoteTh: >-
+      ยุคไมโครโพรเซสเซอร์ช่วงทศวรรษ 1970 ต้องใช้ชิปแยกอย่าง Intel 8255 เพื่อเพิ่มพอร์ตเข้าออก ต่อมาความสามารถนี้ย้ายเข้ามาอยู่ใน
+      ไมโครคอนโทรลเลอร์เกือบทุกตัว
+  - id: strapping-pin
+    termEn: strapping pin
+    partOfSpeech: noun
+    stageNumber: 5
+    ipa: /ˈstræp.ɪŋ pɪn/
+    thaiPhonetic: สแตรพ-ปิง พิน
+    literalRootTh: >-
+      strap (สายรัด สายเชื่อม) + pin (ขา) มาจากการเชื่อมสายเพื่อเลือกค่าบนแผงวงจร
+    csMeaningTh: >-
+      ขาที่ชิปอ่านระดับครั้งเดียวตอนรีเซ็ตเพื่อเลือกวิธีบูต ESP32 มีห้าขา คือ GPIO 0, 2, 5, 12 และ 15 หลังบูตแล้วใช้เป็นขาธรรมดาได้
+      แต่ถ้าวงจรที่ต่ออยู่ดึงขาไว้ผิดระดับตอนเปิดเครื่อง บอร์ดอาจไม่ยอมบูต
+    historyNoteTh: >-
+      แผงวงจรรุ่นเก่าให้คนเลือกค่าด้วยการเชื่อมหรือถอดสายจัมเปอร์ เรียกว่า strap ชิปสมัยใหม่ยังใช้ชื่อเดิม
+      แต่อ่านระดับแรงดันที่ขาแทน
+  - id: comparator
+    termEn: comparator
+    partOfSpeech: noun
+    stageNumber: 8
+    ipa: /kəmˈpær.ə.tər/
+    thaiPhonetic: คอม-แพ-ระ-เทอร์
+    literalRootTh: >-
+      มาจากละติน comparare (เทียบให้เท่ากัน) แปลตรงตัวว่า "ตัวเปรียบเทียบ"
+    csMeaningTh: >-
+      วงจรที่รับแรงดันสองขาแล้วตอบแค่ว่าขาไหนสูงกว่า ถ้าขา + สูงกว่าขา - เอาต์พุตเป็น HIGH ถ้าต่ำกว่าเป็น LOW
+      LM393 มีตัวเปรียบเทียบสองตัวในชิปเดียว เอาต์พุตเป็นแบบ open-collector จึงต้องมีตัวต้านทานดึงขึ้น
+    historyNoteTh: >-
+      Bob Widlar แห่ง Fairchild ออกแบบ µA710 ตัวเปรียบเทียบแรงดันบนวงจรรวมรุ่นบุกเบิกในช่วงกลางทศวรรษ 1960
+  - id: hysteresis
+    termEn: hysteresis
+    partOfSpeech: noun
+    stageNumber: 8
+    ipa: /ˌhɪs.təˈriː.sɪs/
+    thaiPhonetic: ฮิส-เทอ-รี-ซิส
+    literalRootTh: >-
+      มาจากกรีก hysteresis แปลว่า "ล้าหลัง ตามมาไม่ทัน"
+    csMeaningTh: >-
+      การใช้เส้นแบ่งสองเส้นแทนเส้นเดียว เปิดเมื่อต่ำกว่าเส้นล่าง ปิดเมื่อสูงกว่าเส้นบน ตรงกลางคงสถานะเดิมไว้
+      รีเลย์จึงไม่ดูดปล่อยรัว ๆ เวลาค่าที่วัดแกว่งอยู่ใกล้เส้นแบ่ง
+    historyNoteTh: >-
+      James Alfred Ewing ใช้คำนี้เรียกแม่เหล็กที่เปลี่ยนตามกระแสไม่ทันในช่วงทศวรรษ 1880 ส่วน Otto Schmitt
+      ทำวงจรที่มีเส้นแบ่งสองเส้นในทศวรรษ 1930 ซึ่งวันนี้เรียกว่า Schmitt trigger

@@ -46,6 +46,23 @@
   --font-mono: var(--cp-font-mono);
 }
 
+/* Tailwind v4 Preflight leaves buttons on the arrow cursor. In base, so a cursor-* utility still wins. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  select,
+  input[type="range"] {
+    cursor: pointer;
+  }
+  /* Last, and at least as specific as the rule above: an aria-disabled button matches both. */
+  [aria-disabled="true"],
+  :is(button, select, input):disabled,
+  :is(button, [role])[aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
 body {
   background: var(--color-bg-canvas);
   color: var(--color-text-primary);
@@ -71,9 +88,22 @@ body {
     min-width: 44px;
     min-height: 44px;
   }
-  /* The copy button floats over the first line: room past the longest line lets it scroll clear. */
-  .prose figure pre {
-    padding-right: 56px;
+  /*
+   * The tutor pill floats over whatever is read behind it. On a phone it takes the smallest legal target
+   * in the page gutter, and focus or a #link never brings its target to rest under it.
+   */
+  html {
+    scroll-padding-bottom: 72px;
+  }
+  button.jk-pill {
+    right: 8px;
+    bottom: 12px;
+    width: 44px;
+    height: 44px;
+  }
+  button.jk-pill img {
+    width: 44px;
+    height: 44px;
   }
 }
 
@@ -91,10 +121,19 @@ body {
 .prose table code {
   overflow-wrap: normal;
 }
+/* Columns take what their content needs; <ScrollTable> marks a table that is still wider than its box. */
 .prose :is(th, td) {
-  min-width: 80px;
+  min-width: 0;
+  padding: 8px 10px;
+  border-color: var(--color-border-strong);
   font-variant-numeric: tabular-nums;
   line-height: 24px;
+}
+.prose table {
+  border-color: var(--color-border-strong);
+}
+.prose tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--color-bg-raised) 40%, transparent);
 }
 .prose th {
   vertical-align: bottom;
@@ -102,8 +141,14 @@ body {
 .prose td {
   vertical-align: top;
 }
+/* The copy button floats over the first line at every width: the room past the longest line keeps it clear. */
 .prose figure pre {
+  padding-right: 56px;
   line-height: 22px;
+}
+/* A single line has nothing below the button to read instead, so its scroller ends beside an untitled block's button. */
+.prose figure:not(:has(figcaption), :has(.line + .line)) .fd-scroll-container {
+  margin-right: 56px;
 }
 /* Callouts, authored as > quotes or <Callout>: a surface step with an accent edge, upright and without quote marks. */
 .prose blockquote {

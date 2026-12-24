@@ -1,6 +1,5 @@
 /*
  * Stage 3 · Control Flow & millis(): SOS State Machine แบบไม่บล็อก + ปุ่มตอบสนองทันที · เฉลย
- * Track iot · executionProfile arduino-esp32 · Bench Tier 1 (circuits/tier1-led-btn.diagram.json)
  *
  * งาน 2 อย่างแบ่งเวลา CPU กันโดยไม่มี delay() เลย:
  *   งาน 1: LED1 (GPIO 23) กะพริบตัวอักษรมอร์ส S - O - S ตามตาราง SOS_PATTERN[]

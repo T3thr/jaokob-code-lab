@@ -116,6 +116,64 @@
         "executionProfile"
       ],
       "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schemaVersion": {
+          "type": "string",
+          "const": "1.0.0"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "languageId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "titleEn": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "titleTh": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "moduleIds": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          }
+        },
+        "workbenchMode": {
+          "type": "string",
+          "const": "hybrid"
+        },
+        "executionProfile": {
+          "type": "string",
+          "const": "hybrid"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "id",
+        "languageId",
+        "titleEn",
+        "titleTh",
+        "moduleIds",
+        "workbenchMode",
+        "executionProfile"
+      ],
+      "additionalProperties": false
     }
   ]
 }

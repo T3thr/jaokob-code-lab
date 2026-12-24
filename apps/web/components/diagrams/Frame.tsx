@@ -8,6 +8,8 @@ import { columnsOf, COLUMN, paint, wrap } from "@/lib/svg";
 export const WIDTH = 360;
 /** Height of one line of text. */
 export const LINE = 20;
+/** The tallest a `oneScreen` drawing renders, in px: under the fold line of a 900 px laptop with its caption. */
+const ONE_SCREEN = 520;
 
 /**
  * The figure around a drawing, a card where the reading column (its nearest @container) can spare the
@@ -19,6 +21,7 @@ export function Frame({
   note,
   summary,
   height,
+  oneScreen = false,
   children,
 }: {
   title: string;
@@ -26,6 +29,8 @@ export function Frame({
   note?: string;
   summary: readonly string[];
   height: number;
+  /** Scanned as one table, so it stops growing at ONE_SCREEN. Taller content than that keeps its 14 px text instead. */
+  oneScreen?: boolean;
   children: ReactNode;
 }) {
   const id = useId();
@@ -44,7 +49,7 @@ export function Frame({
         role="img"
         aria-labelledby={id}
         aria-describedby={`${id}-summary`}
-        className="w-full max-w-[400px] justify-self-center font-mono tabular-nums [font-variant-ligatures:none]"
+        className={`w-full max-w-[560px] justify-self-center font-mono tabular-nums [font-variant-ligatures:none] ${oneScreen && height <= ONE_SCREEN ? "max-h-[520px]" : ""}`}
       >
         <title id={id}>{title}</title>
         <desc id={`${id}-summary`}>{empty ? NOTHING : summary.join(" · ")}</desc>

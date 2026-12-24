@@ -1,6 +1,5 @@
 /*
  * Stage 2 · Operators & Bitwise: ไฟวิ่ง 4 ดวงด้วย 1 << step + ปุ่ม Active-Low · เฉลย
- * Track iot · executionProfile arduino-esp32 · Bench Tier 1 (circuits/tier1-4led-shift.diagram.json)
  *
  * บิต 0 ถึง 3 ของตัวแปร bits คุม LED2 ถึง LED5 (GPIO 26, 27, 25, 33 + 330 Ω ดวงละ 3.94 mA)
  * กดปุ่ม BTN1 (GPIO 4 ลง GND) ค้างไว้ = กลับทุกบิตด้วย XOR กับ 0b1111

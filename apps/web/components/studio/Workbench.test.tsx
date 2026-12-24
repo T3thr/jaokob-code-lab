@@ -3,16 +3,36 @@ import { emptyResult, type RunRequest, type RunResult, runCpp } from "@cp/code-r
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { MasteryTier } from "@/components/tiers";
 import { loadLesson } from "@/lib/curriculum";
-import { toClientLesson } from "./types";
-import { Workbench } from "./Workbench";
+import { DepthContext } from "./depth";
+import type { TryRequest } from "./TryCode";
+import { type ClientExercise, toClientLesson } from "./types";
+import { Workbench, type WorkbenchProps } from "./Workbench";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const store = vi.hoisted(() => ({
-  loadDraft: vi.fn(async () => undefined),
-  saveDraft: vi.fn(async (_key: string, _code: string, _stdin: string) => {}),
-}));
+const store = vi.hoisted(() => {
+  type Row = { code: string; stdin: string; updatedAt: number };
+  type SandboxRow = Row & { id: string; mode: "standard-c" | "arduino-esp32"; compatMode?: "strict" | "nu-303203" };
+  const tabs = new Map<string, Row>();
+  const sandboxes = new Map<string, SandboxRow>();
+  return {
+    tabs,
+    sandboxes,
+    loadDraft: vi.fn(async (_key: string): Promise<Row | undefined> => undefined),
+    saveDraft: vi.fn(async (_key: string, _code: string, _stdin: string) => {}),
+    loadTabDraft: vi.fn(async (key: string) => tabs.get(key)),
+    saveTabDraft: vi.fn(async (key: string, code: string, stdin: string) => {
+      tabs.set(key, { code, stdin, updatedAt: 1 });
+    }),
+    loadSandbox: vi.fn(async (id: string) => sandboxes.get(id)),
+    recordCodexUnlocks: vi.fn(async (entries: readonly { id: string }[]) => entries.map(({ id }) => id)),
+    saveSandbox: vi.fn(async (id: string, row: Omit<SandboxRow, "id" | "updatedAt">) => {
+      sandboxes.set(id, { ...row, id, updatedAt: 1 });
+    }),
+  };
+});
 const runner = vi.hoisted(() => ({
   run: vi.fn<(request: RunRequest, signal?: AbortSignal) => Promise<RunResult>>(),
 }));
@@ -49,6 +69,8 @@ afterEach(() => {
   act(() => root?.unmount());
   root = null;
   document.body.innerHTML = "";
+  store.tabs.clear();
+  store.sandboxes.clear();
   vi.clearAllMocks();
 });
 
@@ -148,6 +170,45 @@ describe("<Workbench /> BTN1 during an in-flight run (W4-04)", () => {
     await act(async () => finish());
     expect(runner.run).toHaveBeenCalledTimes(2);
     expect(runner.run.mock.calls[1]?.[0].hardwareInputs?.pinLevels).toEqual({ 4: "LOW" });
+  });
+});
+
+describe("<Workbench /> Serial input (DR-W18-001)", () => {
+  it("feeds a board run the text in the Serial field, saves it with the draft, and runs on Enter", async () => {
+    runner.run.mockImplementation(async (request) => emptyResult(request));
+    const { lesson, starterCode } = loadLesson("c-cpp", "iot", "stage-02-operators-and-bitwise");
+    if (lesson.workbenchMode !== "code-and-circuit") throw new Error("not a circuit lesson");
+    const [first] = lesson.layers.guidedLab.deterministicChecks;
+    if (first) first.serialInput = "1";
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const rest = { onCodeChange: () => {}, onResult: () => {}, onChecked: () => {}, focusPin: null };
+    await act(async () =>
+      root?.render(<Workbench lessonKey="k" lesson={toClientLesson(lesson)} starterCode={starterCode} {...rest} />),
+    );
+    const field = host.querySelector<HTMLInputElement>('input[name="serial-input"]') as HTMLInputElement;
+    expect(field.value).toBe("1");
+    const sent = () => runner.run.mock.calls.map(([request]) => request.hardwareInputs?.serialInput);
+    await act(async () => button(host, /^รัน/).click());
+    const fill = (value: string) =>
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field, value);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    fill("12");
+    const enter = () =>
+      act(async () => {
+        field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      });
+    await enter();
+    fill("");
+    await enter();
+    expect(sent()).toEqual(["1", "12", undefined]);
+    fill("5");
+    act(() => root?.unmount());
+    root = null;
+    expect(store.saveDraft).toHaveBeenLastCalledWith("k", starterCode, "5");
   });
 });
 
@@ -414,7 +475,7 @@ describe("<Workbench /> DR-W5-007 run lifecycle and honest status", () => {
     const note = "ผลรอบนี้มาจากคอมไพเลอร์ Clang WASM";
     expect(host.textContent).toContain(note);
     expect(host.textContent).not.toContain("โปรแกรมยังไม่ได้อ่านจาก stdin");
-    act(() => control(host, /Tier A/).click());
+    act(() => control(host, /^ตัวจำลองเร็ว$/).click());
     expect(host.textContent).toContain(note);
     expect(host.textContent).not.toContain("เหลือในบัฟเฟอร์");
   });
@@ -537,17 +598,17 @@ describe("<Workbench /> editor keyboard hint (DR-W9-001)", () => {
 
 describe("<Workbench /> execution flow (DR-W10-001)", () => {
   it.each([
-    ["university-c", "stage-06-linked-list-stack-queue", ["คอนโซล", "หน่วยความจำ", "ผลตรวจ"], 1],
+    ["university-c", "stage-06-linked-list-stack-queue", ["คอนโซล", "หน่วยความจำ", "แผนผังการทำงาน", "ผลตรวจ"], 1],
     [
       "iot",
       "stage-05-isr-relay-motor",
-      ["บอร์ด ESP32", "หน่วยความจำและบิต", "Serial และผลตรวจ", "บอร์ดจริง (E1)"],
+      ["บอร์ด ESP32", "หน่วยความจำและบิต", "แผนผังการทำงาน", "Serial และผลตรวจ", "บอร์ดจริง (E1)"],
       1,
     ],
   ])("%s %s keeps its tabs, and a timeline click marks that line in the editor", async (track, module, labels, memory) => {
     runner.run.mockImplementation(async (request) => runCpp(request));
     const host = await mount(track, module);
-    const tabs = [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const tabs = [...host.querySelectorAll<HTMLButtonElement>('[aria-label="แผงโต๊ะทดลอง"] [role="tab"]')];
     expect(tabs.map((tab) => tab.textContent)).toEqual(labels);
     await act(async () => button(host, /^รัน/).click());
     act(() => tabs[memory]?.click());
@@ -556,5 +617,480 @@ describe("<Workbench /> execution flow (DR-W10-001)", () => {
     const line = /บรรทัด (\d+)/.exec(node?.textContent ?? "")?.[1];
     expect(host.querySelector('textarea[aria-label="code"]')?.getAttribute("data-line")).toBe(line);
     expect(host.textContent).toContain("ขั้น 4/");
+  });
+});
+
+describe("<Workbench /> Codex credit (FR-P26-CDX-001)", () => {
+  const LESSON = ["university-c", "stage-00-binary-ascii-stdio"] as const;
+  const credited = () => store.recordCodexUnlocks.mock.calls.map(([entries]) => entries.map(({ id }) => id));
+  const go = (host: HTMLElement) => act(async () => button(host, /^รัน/).click());
+
+  it("credits what a clean run of the lesson used, each time, and nothing of a failed one", async () => {
+    runner.run.mockImplementation(async (request) => runCpp(request));
+    const host = await mount(...LESSON);
+    type(host, "int main(void) { return 1 ? 2 : 3; }");
+    await go(host);
+    await go(host);
+    const used = ["keywords:int", "keywords:void", "keywords:return", "operators:?:"];
+    expect(credited()).toEqual([used, used]);
+    expect(store.recordCodexUnlocks.mock.calls[0]?.[0][0]).toMatchObject({
+      firstLessonKey: "c-cpp/university-c/stage-00-binary-ascii-stdio",
+      firstSnippet: "int main(void) { return 1 ? 2 : 3; }",
+    });
+    type(host, "int main(void) { return missing; }");
+    await go(host);
+    expect(credited()).toHaveLength(2);
+  });
+
+  it("never credits the Sandbox", async () => {
+    runner.run.mockImplementation(async (request) => runCpp(request));
+    const host = await mount(...LESSON);
+    await act(async () => button(host, /Sandbox/).click());
+    const sandbox = [...host.querySelectorAll<HTMLElement>('[role="tabpanel"]')].find((p) => p.querySelector("fieldset legend")?.textContent === "โหมดของ Sandbox");
+    await act(async () => button(sandbox as HTMLElement, /^รัน/).click());
+    expect(runner.run).toHaveBeenCalledOnce();
+    expect(store.recordCodexUnlocks).not.toHaveBeenCalled();
+  });
+
+  it("counts a press of BTN1 that reruns the same sketch only once", async () => {
+    runner.run.mockImplementation(async (request) => runCpp(request));
+    const host = await mount("iot", "stage-02-operators-and-bitwise");
+    const send = (name: string) =>
+      act(async () => void button(host, /^BTN1/).dispatchEvent(new PointerEvent(name, { bubbles: true })));
+    await send("pointerdown");
+    await send("pointerup");
+    expect(runner.run.mock.calls.length).toBeGreaterThan(1);
+    expect(store.recordCodexUnlocks).toHaveBeenCalledOnce();
+    await go(host);
+    expect(store.recordCodexUnlocks).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("<Workbench /> live terminal (DR-W21-001)", () => {
+  const ATM = ["nu-303203", "stage-01-lab01-stdio-atm"] as const;
+  const ASK = '#include <stdio.h>\nint main(void) {\n  int x = 0;\n  printf("n? ");\n  scanf("%d", &x);\n  printf("got %d\\n", x);\n  return 0;\n}';
+  const KEY = '#include <stdio.h>\n#include <conio.h>\nint main(void) {\n  printf("any key ");\n  getch();\n  return 0;\n}';
+  const field = (host: HTMLElement) => host.querySelector<HTMLInputElement>('input[name="live-input"]');
+  const screen = (host: HTMLElement) => host.querySelector('[data-slot="live-screen"]')?.textContent;
+  const status = (host: HTMLElement) => host.querySelector('[data-slot="live-terminal"] [role="status"]')?.textContent;
+  const press = (host: HTMLElement, label: RegExp) => act(async () => button(host, label).click());
+  const pick = (host: HTMLElement, label: RegExp) =>
+    act(async () =>
+      [...host.querySelectorAll("label")].find((l) => label.test(l.textContent ?? ""))?.querySelector("input")?.click(),
+    );
+  const fill = (host: HTMLElement, value: string) =>
+    act(async () => {
+      const input = field(host);
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, value);
+      input?.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const key = (host: HTMLElement, init: KeyboardEventInit) =>
+    act(async () => {
+      field(host)?.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+    });
+  async function start(code: string) {
+    runner.run.mockImplementation(async (request) => runCpp(request));
+    const host = await mount(...ATM);
+    type(host, code);
+    await pick(host, /^โต้ตอบสด/);
+    await press(host, /^รัน/);
+    return host;
+  }
+
+  it("stays on the pre-filled box until the learner asks for the terminal", async () => {
+    runner.run.mockImplementation(async (request) => runCpp(request));
+    const host = await mount(...ATM);
+    await press(host, /^รัน/);
+    expect(runner.run.mock.calls[0]?.[0]).toMatchObject({ stdin: "2765\n" });
+    expect(runner.run.mock.calls[0]?.[0].live).toBeUndefined();
+    expect(field(host)).toBeNull();
+  });
+
+  it("puts the caret after the prompt, echoes the line, and credits only the finished run", async () => {
+    const host = await start(ASK);
+    expect(screen(host)).toBe("n? ");
+    expect(document.activeElement).toBe(field(host));
+    expect(status(host)).toContain("กด Enter");
+    expect(store.recordCodexUnlocks).not.toHaveBeenCalled();
+    await fill(host, "42");
+    await key(host, { key: "Enter" });
+    expect(screen(host)).toBe("n? 42\ngot 42\n");
+    expect(host.textContent).toContain("โปรแกรมจบด้วย exit code 0");
+    expect(field(host)).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('[data-slot="live-terminal"]'));
+    expect(store.recordCodexUnlocks).toHaveBeenCalledOnce();
+  });
+
+  it("hands getch() the next key at once, without echo; Escape goes to the program alone", async () => {
+    const onWindow = vi.fn();
+    window.addEventListener("keydown", onWindow);
+    const host = await start(KEY);
+    expect(status(host)).toContain("ไม่ต้องกด Enter");
+    // Enter still held from the line before is not a new key, and Tab stays free to leave.
+    await key(host, { key: "Enter", repeat: true });
+    await key(host, { key: "Tab" });
+    expect(field(host)).not.toBeNull();
+    onWindow.mockClear();
+    await key(host, { key: "Escape" });
+    window.removeEventListener("keydown", onWindow);
+    expect(onWindow).not.toHaveBeenCalled();
+    expect(field(host)).toBeNull();
+    expect(screen(host)).toBe("any key ");
+    await press(host, /^รัน/);
+    await fill(host, "q");
+    expect(screen(host)).toBe("any key ");
+    expect(runner.run.mock.lastCall?.[0].live).toEqual({ keys: "q", eof: false });
+  });
+
+  it("sends EOF from the button or Ctrl+D, with a half-typed line in front of it", async () => {
+    const host = await start(ASK);
+    await press(host, /^ส่ง EOF$/);
+    expect(screen(host)).toBe("n? got 0\n");
+    await press(host, /^รัน/);
+    await fill(host, "8");
+    await key(host, { key: "d", code: "KeyD", ctrlKey: true });
+    expect(screen(host)).toBe("n? 8got 8\n");
+  });
+
+  it("stops from the button or Ctrl+C: output stays, no error, no credit, and the bench is free again", async () => {
+    const host = await start(ASK);
+    await press(host, /^หยุดโปรแกรม$/);
+    expect(screen(host)).toBe("n? ");
+    expect(status(host)).toContain("หยุดโปรแกรมแล้ว");
+    expect(host.querySelector('[aria-label="ข้อความจากตัวแปลภาษา"]')).toBeNull();
+    expect(button(host, /^รัน/).disabled).toBe(false);
+    await press(host, /^รัน/);
+    await key(host, { key: "c", code: "KeyC", ctrlKey: true });
+    expect(field(host)).toBeNull();
+    expect(store.recordCodexUnlocks).not.toHaveBeenCalled();
+  });
+
+  it("feeds pasted lines one by one, and never mixes old lines into a later batch run", async () => {
+    const host = await start(ASK.replace('printf("got', 'scanf("%d", &x);\n  printf("got'));
+    const paste = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), {
+      clipboardData: { getData: () => "1\r\n2\r\n" },
+    });
+    await act(async () => void field(host)?.dispatchEvent(paste));
+    expect(screen(host)).toBe("n? 1\n2\ngot 2\n");
+    await pick(host, /^ป้อนล่วงหน้า/);
+    await press(host, /^รัน/);
+    await pick(host, /^โต้ตอบสด/);
+    expect(screen(host)).toBe("n? got 2765\n");
+  });
+
+  it("drops a waiting program when the learner leaves the lesson", async () => {
+    const host = await start(ASK);
+    const signal = runner.run.mock.lastCall?.[1];
+    act(() => root?.unmount());
+    root = null;
+    expect(signal?.aborted).toBe(true);
+    expect(host.textContent).toBe("");
+  });
+
+  it("offers batch input alone while Clang is the engine", async () => {
+    const host = await mount(...ATM);
+    await pick(host, /^โต้ตอบสด/);
+    await pick(host, /Clang WASM/);
+    const radio = (label: RegExp) =>
+      [...host.querySelectorAll("label")].find((l) => label.test(l.textContent ?? ""))?.querySelector("input");
+    expect(radio(/^โต้ตอบสด/)).toMatchObject({ checked: false, disabled: true });
+    expect(radio(/^ป้อนล่วงหน้า/)?.checked).toBe(true);
+    expect(host.querySelector('[data-slot="live-terminal"]')).toBeNull();
+  });
+});
+
+describe("<Workbench /> flowchart tab (FR-P26-FLOW-001)", () => {
+  it("shares its step with the memory view and the editor's marked line", async () => {
+    runner.run.mockImplementation(async (request) => runCpp(request));
+    const host = await mount("university-c", "stage-00-binary-ascii-stdio");
+    type(host, "int main(void) {\n  int x = 1;\n  x = 2;\n  return x;\n}");
+    await act(async () => button(host, /^รัน/).click());
+    act(() => button(host, /^แผนผังการทำงาน$/).click());
+    const line = () => host.querySelector('textarea[aria-label="code"]')?.getAttribute("data-line");
+    // Nothing is marked before the learner points at something.
+    expect(line()).toBe("none");
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 350)));
+    act(() => host.querySelector<HTMLButtonElement>('button[data-node][aria-label^="บรรทัด 3 "]')?.click());
+    expect(line()).toBe("3");
+    expect(host.querySelector('dd[data-slot="locals"]')?.textContent).toContain("x = 1");
+    act(() => button(host, /^หน่วยความจำ$/).click());
+    expect(host.textContent).toContain("ขั้น 2/");
+  });
+});
+
+describe("<Workbench /> tabs, exercises and the Sandbox (FR-P26-WB-001)", () => {
+  const C_LESSON = ["university-c", "stage-00-binary-ascii-stdio"] as const;
+  const KEY = "c-cpp/university-c/stage-00-binary-ascii-stdio";
+  const check = (id: string, expectedStdout: string, minTier?: MasteryTier) => ({
+    id,
+    descriptionTh: id,
+    allowedEvidenceTiers: ["E3" as const],
+    stdin: "9",
+    expectedStdout,
+    minTier,
+  });
+  const EXERCISES: ClientExercise[] = [
+    { id: "show", kind: "example", titleTh: "ดูก่อน", minTier: 1, starterCode: "// show" },
+    {
+      id: "fix",
+      kind: "drill",
+      titleTh: "แก้เอง",
+      minTier: 1,
+      starterCode: "// fix",
+      stdin: "7",
+      deterministicChecks: [check("core", "ok"), check("edge", "ok", 2)],
+    },
+    {
+      id: "manual",
+      kind: "nu-lab",
+      titleTh: "จากคู่มือ",
+      minTier: 2,
+      starterCode: "// manual",
+      deterministicChecks: [check("lab", "ok")],
+    },
+  ];
+  const calls = { onCodeChange: vi.fn(), onShow: vi.fn(), onResult: vi.fn(), onChecked: vi.fn() };
+
+  async function open(track: string = C_LESSON[0], module: string = C_LESSON[1], exercises = EXERCISES) {
+    const { lesson, starterCode } = loadLesson("c-cpp", track, module);
+    const client = { ...toClientLesson(lesson), exercises };
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const render = (tier: MasteryTier = 1, over: Partial<WorkbenchProps> = {}) =>
+      act(async () =>
+        root?.render(
+          <DepthContext value={tier}>
+            <Workbench
+              lessonKey={`c-cpp/${track}/${module}`}
+              lesson={client}
+              starterCode={starterCode}
+              {...calls}
+              focusPin={null}
+              {...over}
+            />
+          </DepthContext>,
+        ),
+      );
+    await render();
+    return { host, render, starterCode };
+  }
+  const taskTabs = (host: HTMLElement) => [
+    ...host.querySelectorAll<HTMLButtonElement>('[aria-label="แท็บงานบนโต๊ะทดลอง"] [role="tab"]'),
+  ];
+  const labels = (host: HTMLElement) => taskTabs(host).map((tab) => tab.textContent);
+  const press = (target: HTMLElement | undefined) => act(async () => target?.click());
+  const go = (host: HTMLElement, label: string) => press(taskTabs(host).find((tab) => tab.textContent === label));
+  /** The panel on screen; the ones opened before stay mounted behind it. */
+  const panel = (host: HTMLElement) =>
+    host.querySelector<HTMLElement>("#workbench > [role=tabpanel]:not([hidden])") as HTMLElement;
+  const code = (host: HTMLElement) =>
+    panel(host).querySelector<HTMLTextAreaElement>('textarea[aria-label="code"]')?.value;
+  const write = (host: HTMLElement, text: string) => type(panel(host), text);
+  const choose = (host: HTMLElement, label: RegExp) =>
+    press([...panel(host).querySelectorAll("label")].find((l) => label.test(l.textContent ?? ""))?.querySelector("input") ?? undefined);
+
+  it("shows the lab, the exercises of this depth, and the Sandbox last", async () => {
+    const { host, render } = await open();
+    expect(labels(host)).toEqual(["โจทย์หลัก", "ตัวอย่าง 1", "แบบฝึก 1", "ทดลองอิสระ (Sandbox)"]);
+    await render(2);
+    expect(labels(host)).toEqual(["โจทย์หลัก", "ตัวอย่าง 1", "แบบฝึก 1", "แบบฝึก 2", "ทดลองอิสระ (Sandbox)"]);
+    // The depth that showed the open tab goes away: the lab comes back, never a blank bench.
+    await go(host, "แบบฝึก 2");
+    await render(1);
+    expect(taskTabs(host).find((tab) => tab.ariaSelected === "true" || tab.getAttribute("aria-selected") === "true")?.textContent).toBe("โจทย์หลัก");
+    expect(panel(host).querySelector("textarea")).not.toBeNull();
+  });
+
+  it("moves with the arrows, Home and End, one tab stop at a time", async () => {
+    const { host } = await open();
+    const key = async (name: string) => {
+      await act(async () => document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true })));
+      const stops = taskTabs(host).filter((tab) => tab.tabIndex === 0);
+      expect(stops).toEqual([document.activeElement]);
+      return stops[0]?.textContent;
+    };
+    taskTabs(host)[0]?.focus();
+    expect(await key("ArrowRight")).toBe("ตัวอย่าง 1");
+    expect(await key("End")).toBe("ทดลองอิสระ (Sandbox)");
+    expect(await key("ArrowRight")).toBe("โจทย์หลัก");
+    expect(await key("ArrowLeft")).toBe("ทดลองอิสระ (Sandbox)");
+    expect(await key("Home")).toBe("โจทย์หลัก");
+  });
+
+  it("keeps each tab's code apart, saves it under <lessonKey>::<exerciseId>, and reports the tab on screen", async () => {
+    const { host, starterCode } = await open();
+    await go(host, "แบบฝึก 1");
+    expect(code(host)).toBe("// fix");
+    write(host, "// mine");
+    expect(calls.onCodeChange).toHaveBeenLastCalledWith("// mine");
+    await go(host, "โจทย์หลัก");
+    expect(code(host)).toBe(starterCode);
+    expect(calls.onCodeChange).toHaveBeenLastCalledWith(starterCode);
+    act(() => root?.unmount());
+    expect(store.tabs.get(`${KEY}::fix`)).toMatchObject({ code: "// mine", stdin: "7" });
+    expect(store.saveDraft).not.toHaveBeenCalled();
+    const again = await open();
+    await go(again.host, "แบบฝึก 1");
+    expect(code(again.host)).toBe("// mine");
+  });
+
+  it("checks an exercise by its own cases, in the manual's dialect for a NU lab, and earns nothing for the lesson", async () => {
+    runner.run.mockImplementation(async (request) => ({ ...emptyResult(request), stdout: "ok" }));
+    const { host, render } = await open();
+    await go(host, "แบบฝึก 1");
+    await press(button(panel(host), /^ตรวจชุดทดสอบ/));
+    expect(runner.run.mock.calls.map(([r]) => [r.sourceCode, r.stdin, r.compatMode])).toEqual([["// fix", "9", undefined]]);
+    expect(panel(host).textContent).toContain("ผ่าน 1/1 กรณี · E3");
+    expect(panel(host).textContent).toContain("โหมดนี้ตรวจ 1 จาก 2 กรณี");
+
+    // A deeper mode adds the edge case, so the old verdict is withdrawn until it has run too.
+    await render(2);
+    expect(panel(host).textContent).not.toContain("ผ่าน 1/1");
+    runner.run.mockClear();
+    await choose(host, /NU 303203/);
+    await press(button(panel(host), /^ตรวจชุดทดสอบ/));
+    expect(runner.run.mock.calls.map(([r]) => r.compatMode)).toEqual(["nu-303203", "nu-303203"]);
+    expect(panel(host).textContent).toContain("ผ่าน 2/2 กรณี · E3");
+
+    runner.run.mockClear();
+    await go(host, "แบบฝึก 2");
+    await press(button(panel(host), /^ตรวจชุดทดสอบ/));
+    expect(runner.run.mock.calls.map(([r]) => r.compatMode)).toEqual(["nu-303203"]);
+    expect(calls.onChecked).not.toHaveBeenCalled();
+    await go(host, "ตัวอย่าง 1");
+    expect(button(panel(host), /^ตรวจชุดทดสอบ/)).toBeUndefined();
+  });
+
+  it("keeps a result while the learner looks at another tab, and drops nothing the lab earned", async () => {
+    let finish: () => void = () => {};
+    runner.run.mockImplementation(
+      (request) => new Promise((resolve) => (finish = () => resolve({ ...emptyResult(request), stdout: "LATE" }))),
+    );
+    const { host } = await open();
+    await press(button(panel(host), /^รัน/));
+    await go(host, "ทดลองอิสระ (Sandbox)");
+    await act(async () => finish());
+    // The tutor must not read the lab's result as the Sandbox's.
+    expect(calls.onResult).not.toHaveBeenCalled();
+    await go(host, "โจทย์หลัก");
+    expect(panel(host).textContent).toContain("LATE");
+    expect(calls.onShow).toHaveBeenLastCalledWith(expect.objectContaining({ stdout: "LATE" }));
+  });
+
+  it("switches the Sandbox between Standard C and ESP32, with the compat dialect, and touches no lesson", async () => {
+    runner.run.mockImplementation(async (request) => emptyResult(request));
+    const { host } = await open();
+    await go(host, "ทดลองอิสระ (Sandbox)");
+    expect(code(host)).toContain("int main(void)");
+    await choose(host, /^ESP32 \/ NodeMCU$/);
+    expect(code(host)).toContain("void setup()");
+    expect(panel(host).textContent).toContain("บอร์ด ESP32 จำลอง");
+    await choose(host, /NU 303203 Compat/);
+    await press(button(panel(host), /^รัน/));
+    expect(runner.run.mock.calls[0]?.[0]).toMatchObject({ executionProfile: "arduino-esp32", compatMode: "nu-303203" });
+    expect(calls.onResult).toHaveBeenLastCalledWith(expect.anything(), 2);
+    expect(button(panel(host), /^ตรวจชุดทดสอบ/)).toBeUndefined();
+
+    // The learner's own code stays put when the mode changes back.
+    write(host, "// own sketch");
+    await choose(host, /^Standard C$/);
+    expect(code(host)).toBe("// own sketch");
+    act(() => root?.unmount());
+    expect(store.sandboxes.get("default")).toMatchObject({ mode: "standard-c", compatMode: "nu-303203", code: "// own sketch" });
+    expect(store.saveDraft).not.toHaveBeenCalled();
+
+    // Global: the other track opens the same Sandbox, in the mode it was left in.
+    const other = await open("iot", "stage-02-operators-and-bitwise", []);
+    expect(labels(other.host)).toEqual(["โจทย์หลัก", "ทดลองอิสระ (Sandbox)"]);
+    await go(other.host, "ทดลองอิสระ (Sandbox)");
+    expect(code(other.host)).toBe("// own sketch");
+    expect(panel(other.host).textContent).not.toContain("บอร์ด ESP32 จำลอง");
+  });
+
+  it("never leaves the results without a panel when the depth takes the checks away", async () => {
+    const deep: ClientExercise = {
+      id: "deep",
+      kind: "drill",
+      titleTh: "กรณีขอบ",
+      minTier: 1,
+      starterCode: "// deep",
+      deterministicChecks: [check("edge", "ok", 2)],
+    };
+    const { host, render } = await open(C_LESSON[0], C_LESSON[1], [deep]);
+    await render(2);
+    await go(host, "แบบฝึก 1");
+    const results = () =>
+      [...panel(host).querySelectorAll('[aria-label="แผงโต๊ะทดลอง"] [role="tab"][aria-selected="true"]')].map((tab) => tab.textContent);
+    await press(button(panel(host), /^ผลตรวจ$/));
+    expect(results()).toEqual(["ผลตรวจ"]);
+    await render(1);
+    expect(results()).toEqual(["คอนโซล"]);
+  });
+
+  it("does not save a draft the learner never wrote when only the compat switch moves", async () => {
+    const { host } = await open();
+    await choose(host, /NU 303203/);
+    act(() => root?.unmount());
+    root = null;
+    expect(store.saveDraft).not.toHaveBeenCalled();
+  });
+
+  it("answers <TryCode />: opens the exercise even above this depth, else the Sandbox with the code", async () => {
+    const { host, render } = await open();
+    const ask = (tryRequest: TryRequest) => render(1, { tryRequest });
+    await ask({ exerciseId: "manual" });
+    expect(code(host)).toBe("// manual");
+    expect(panel(host).textContent).toContain("ระดับลงลึก");
+
+    await go(host, "ทดลองอิสระ (Sandbox)");
+    write(host, "// my experiment");
+    await go(host, "โจทย์หลัก");
+    await ask({ exerciseId: "nowhere", code: "// from the lesson" });
+    expect(code(host)).toBe("// from the lesson");
+    // What was there is one press away, also after a reload.
+    expect(store.sandboxes.get("default~kept")?.code).toBe("// my experiment");
+    await press(button(panel(host), /^เอาโค้ดเดิมกลับมา/));
+    expect(code(host)).toBe("// my experiment");
+    await render(1);
+    expect(code(host)).toBe("// my experiment");
+  });
+
+  it("sends a focused pin to the lesson's board when the Sandbox on screen has none", async () => {
+    const { host, render } = await open("iot", "stage-02-operators-and-bitwise", []);
+    await go(host, "ทดลองอิสระ (Sandbox)");
+    await choose(host, /^Standard C$/);
+    await render(1, { focusPin: { gpio: 26, nonce: 1 } });
+    expect(panel(host).textContent).toContain("ตรวจขา GPIO 26 บนโต๊ะทดลอง");
+    expect(panel(host).textContent).toContain("ตรวจชุดทดสอบ");
+  });
+
+  it("มืออาชีพ starts from an empty file without losing the draft, and only when pressed", async () => {
+    store.loadDraft.mockResolvedValueOnce({ code: "// my draft", stdin: "", updatedAt: 1 });
+    const { host, render, starterCode } = await open();
+    expect(button(host, /^เริ่มจากไฟล์ว่าง/)).toBeUndefined();
+    expect(host.querySelector('[data-slot="evidence"]')).toBeNull();
+    // The compiler choice comes out of the folded settings, and still loads nothing.
+    const clangFolded = () =>
+      Boolean([...host.querySelectorAll("label")].find((l) => /Clang WASM/.test(l.textContent ?? ""))?.closest("details"));
+    expect(clangFolded()).toBe(true);
+    await render(2);
+    expect(host.querySelector('[data-slot="evidence"]')?.textContent).toContain("E3");
+    await render(3);
+    expect(clangFolded()).toBe(false);
+    expect(clang.factory).not.toHaveBeenCalled();
+    expect(code(host)).toBe("// my draft");
+    expect(store.saveDraft).not.toHaveBeenCalled();
+
+    await press(button(host, /^เริ่มจากไฟล์ว่าง/));
+    expect(code(host)).toBe("");
+    expect(store.saveDraft).toHaveBeenLastCalledWith(KEY, "", expect.any(String));
+    // Going on to the starter does not overwrite what was set aside.
+    await press(button(host, /^คืนโค้ดตั้งต้น/));
+    expect(code(host)).toBe(starterCode);
+    await press(button(host, /^เอาโค้ดเดิมกลับมา/));
+    expect(code(host)).toBe("// my draft");
+    expect(store.saveDraft).toHaveBeenLastCalledWith(KEY, "// my draft", expect.any(String));
+    expect(button(host, /^เอาโค้ดเดิมกลับมา/)).toBeUndefined();
   });
 });

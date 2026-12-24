@@ -1,8 +1,6 @@
 /*
  * Stage 1 · Types & Memory · โค้ดตั้งต้น
  * พิสูจน์ sizeof(struct_message) == 44 จาก LAB 5
- * Track iot · executionProfile arduino-esp32
- * วงจร: circuits/tier1-led-btn.diagram.json
  *
  * ก่อนรัน ลองบวกขนาดฟิลด์ทั้ง 4 ในใจ
  * แล้วทายว่า sizeof(struct_message) จะได้เท่าไร

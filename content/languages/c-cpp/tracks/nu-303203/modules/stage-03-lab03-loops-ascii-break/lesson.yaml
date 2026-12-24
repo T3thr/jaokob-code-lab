@@ -1,0 +1,410 @@
+# Lesson manifest · LessonManifestSchema (code-and-memory) · สมุดปฏิบัติการ 303203 การทดลองที่ 3 หน้า 27–30
+schemaVersion: "1.0.0"
+id: nu-303203-stage-03-lab03-loops-ascii-break
+languageId: c-cpp
+trackId: nu-303203
+moduleId: stage-03-lab03-loops-ascii-break
+stageNumber: 3
+titleTh: "Stage 3: การทดลองที่ 3 วนซ้ำ ตาราง ASCII และการสั่งหยุด"
+titleEn: "Stage 3: Lab 3, for, while, do-while, the ASCII Table & break"
+createdAt: "2026-12-24T18:47:09+07:00"
+updatedAt: "2026-12-24T18:52:07+07:00"
+workbenchMode: code-and-memory
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      นับจำนวนรอบของ for ได้แม่น เลือก while หรือ do-while ให้เหมาะกับงาน และออกจากลูปด้วยคำตอบ Y/N ของผู้ใช้ได้
+    passCriteriaTh: >-
+      ผ่านชุดตรวจโปรแกรมแปลงตัวพิมพ์ครบ 7 กรณี และทำการทดลองที่ 3-1 ถึง 3-3 ผ่านในระดับพื้นฐาน
+  tier2:
+    objectiveTh: >-
+      อธิบายได้ว่าทำไมแถวแรกของการทดลองที่ 3-1 มี 9 ตัวและแถวสุดท้ายมี 7 ตัว ทำไม getch() กับ getchar() ได้คนละค่า
+      และเขียนลูปซ้อนลูปได้
+    passCriteriaTh: >-
+      ผ่านกรณีขอบทุกข้อ ทั้งศูนย์รอบ คำตอบตัวพิมพ์ใหญ่ อินพุตหมดกลางทาง และรหัสลับที่วนข้ามตัว Z
+  tier3:
+    objectiveTh: >-
+      บอกเงื่อนไขที่ลูปต้องรักษาไว้และสิ่งที่ทำให้ลูปจบแน่นอน อธิบายว่าการแปลงตัวพิมพ์ด้วยการบวก 32 พึ่งพาอะไรของ ASCII
+      และเทียบรูปแบบลูปกับ Python, Java และ Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2)
+primmWarmup:
+  predict:
+    code: |-
+      #include <stdio.h>
+
+      int main(void) {
+          int rounds = 0;
+          for (int x = 0; x <= 25; x++) {
+              rounds++;
+          }
+          printf("%d\n", rounds);
+          for (int x = 38; x <= 41; x++) {
+              printf("%d", x);
+              if (x % 10 == 0) {
+                  printf("\n");
+              }
+          }
+          printf("\n");
+          int n = 0;
+          while (n > 0) {
+              printf("while\n");
+          }
+          do {
+              printf("do\n");
+          } while (n > 0);
+          for (;;) {
+              n++;
+              if (n == 3) {
+                  break;
+              }
+          }
+          printf("%d\n", n);
+          return 0;
+      }
+    questionTh: >-
+      ลูปแรกวนกี่รอบ เลข 38 ถึง 41 ขึ้นบรรทัดใหม่ตรงไหน while กับ do พิมพ์คำของตัวเองกี่ครั้งเมื่อ n เป็น 0
+      และลูปที่ไม่มีเงื่อนไขเลยจบที่ n เท่าไร
+    expectedAnswer: |-
+      26
+      383940
+      41
+      do
+      3
+    explanationTh: >-
+      x วิ่งตั้งแต่ 0 ถึง 25 นับรวมศูนย์ด้วยจึงได้ 26 รอบ เท่ากับจำนวนตัวอักษร A ถึง Z พอดี ลูปที่สองขึ้นบรรทัดใหม่หลังพิมพ์ 40
+      เพราะ 40 หาร 10 ลงตัว 41 จึงไปอยู่บรรทัดใหม่ ส่วน while ตรวจก่อนทำ n เป็น 0 จึงไม่พิมพ์เลย แต่ do ทำก่อนแล้วค่อยตรวจ
+      จึงพิมพ์หนึ่งครั้ง ลูป for (;;) ไม่มีเงื่อนไขหยุด จบได้เพราะ break ตอน n เป็น 3
+  parsons:
+    promptTh: >-
+      เรียง 7 บรรทัดนี้ให้เป็นโครงโปรแกรมที่ทำงานหนึ่งรอบแล้วถามว่าจะทำต่อไหม หยุดเมื่อผู้ใช้ตอบ n
+    solutionLines:
+      - "char answer = 'y';"
+      - "do {"
+      - '    printf("Working...\n");'
+      - '    printf("Continue? (Y/N) :");'
+      - '    if (scanf(" %c", &answer) != 1) break;'
+      - "} while (answer != 'n' && answer != 'N');"
+      - 'printf("Bye\n");'
+misconceptions:
+  - id: MC-S3-11
+    wrongBeliefTh: >-
+      `for (x = 0; x <= 25; x++)` วน 25 รอบ
+    detectionSignal: >-
+      นับรอบโดยดูแค่เลขท้าย หรือได้ตัวอักษรขาดไปหนึ่งตัว
+    socraticCounterQuestionTh: >-
+      ค่าแรกของ x คืออะไร ค่าสุดท้ายคืออะไร นับนิ้วรวมทั้งสองค่านั้นแล้วได้เท่าไร แล้ว A ถึง Z มีกี่ตัว
+  - id: MC-S3-12
+    wrongBeliefTh: >-
+      แถวแรกของการทดลองที่ 3-1 ต้องมี 10 ตัว เพราะโค้ดขึ้นบรรทัดใหม่ทุก 10 ตัว
+    detectionSignal: >-
+      คิดว่า `x % 10 == 0` นับจำนวนตัวที่พิมพ์ไปแล้ว
+    socraticCounterQuestionTh: >-
+      `x` เริ่มที่ 32 ตัวเลขถัดไปที่หาร 10 ลงตัวคืออะไร ตั้งแต่ 32 ถึงเลขนั้นมีกี่ตัว
+  - id: MC-S3-13
+    wrongBeliefTh: >-
+      เปลี่ยน `getch()` เป็น `getchar()` ได้เลย ทำงานเหมือนกัน
+    detectionSignal: >-
+      โปรแกรมไม่หยุดเมื่อตอบ n หรืออ่านคำตอบได้เป็นบรรทัดว่าง
+    socraticCounterQuestionTh: >-
+      หลังพิมพ์ 4 แล้วกด Enter ในคิว stdin เหลืออะไรอยู่หัวแถว `getchar()` จะหยิบตัวไหนก่อน
+  - id: MC-S3-14
+    wrongBeliefTh: >-
+      `break` ในลูปซ้อนออกจากลูปทุกชั้น
+    detectionSignal: >-
+      คาดว่าลูปนอกจะหยุดตาม
+    socraticCounterQuestionTh: >-
+      `break` อยู่ในปีกกาของลูปไหน ถ้าเดินออกจากห้องเล็ก เธอยังอยู่ในบ้านหรือเปล่า
+crossLanguageLinks:
+  - languageId: python
+    idiom: "for over range(), while True + break, str.lower()"
+    contrastTh: >-
+      Python วนตามรายการ for x in range(26) ให้ 0 ถึง 25 ไม่มี do-while จึงเขียน while True: แล้ว break ตรงกลางแทน
+      เหมือน for(;;) ในสมุด การแปลงตัวพิมพ์ใช้ s.lower() ซึ่งรู้จักตัวอักษรทุกภาษา ไม่ใช่แค่ A ถึง Z
+  - languageId: java
+    idiom: "Same loops, labeled break, Character.toLowerCase"
+    contrastTh: >-
+      Java มี for, while, do-while หน้าตาเหมือนภาษา C แต่เงื่อนไขต้องเป็น boolean และมี break แบบใส่ป้ายชื่อ (break outer;)
+      ที่ออกจากลูปหลายชั้นได้ในคำสั่งเดียว ซึ่งภาษา C ไม่มี
+  - languageId: rust
+    idiom: "loop { }, for x in 0..26, break with a value"
+    contrastTh: >-
+      Rust มีคำว่า loop สำหรับลูปไม่รู้จบโดยเฉพาะ อ่านแล้วรู้ทันทีว่าตั้งใจ ช่วง 0..26 ไม่รวมตัวท้าย ส่วน 0..=25 รวม
+      จึงเห็นเรื่องเกินหนึ่งรอบได้ชัด และ break คืนค่าออกจาก loop ได้ด้วย
+layers:
+  history:
+    eraLabel: "1957–1989 · จาก DO ของ FORTRAN ถึงแป้นพิมพ์ของ DOS"
+    mdxSectionId: history-lab03
+    sourceRefs:
+      - "Backus, J. W. et al. (1957). The FORTRAN Automatic Coding System. Western Joint Computer Conference."
+      - "Dijkstra, E. W. (1968). Go To Statement Considered Harmful. Communications of the ACM 11(3)."
+      - "ISO/IEC 9899:2018 §6.8.5 Iteration statements, §6.8.6.3 The break statement, §7.21.7.6 The getchar function."
+      - "สมุดปฏิบัติการวิชา 303203 มหาวิทยาลัยนเรศวร การทดลองที่ 3 หน้า 27–30"
+  lexicon:
+    - iteration
+    - control-flow
+    - ascii
+    - stdin
+    - buffer
+    - bitmask
+  mentalModel:
+    visualizerKind: stdin-buffer
+    mdxSectionId: mental-model-quit-queue
+  guidedLab:
+    starterCodePath: starter.c
+    unlockCardIds:
+      - CARD-OP-BITMASK
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        ตัวพิมพ์ใหญ่กับตัวพิมพ์เล็กเหมือนห้องพักสองชั้นที่เลขห้องห่างกันเท่ากันทุกห้อง รู้ระยะระหว่างชั้นแค่ครั้งเดียว
+        ก็เดินจากห้องไหนก็ได้ไปห้องที่ตรงกันอีกชั้น แต่ต้องแน่ใจก่อนว่าเริ่มจากชั้นตัวพิมพ์ใหญ่จริง
+      tier2PinpointTh: >-
+        ระยะระหว่างชั้นคือ 'a' - 'A' บวกเข้ากับ letter ก็ได้ตัวเล็กคู่กัน แต่ต้องอยู่ใน if ที่ตรวจทั้งหัวช่วงและท้ายช่วง
+        ส่วนเงื่อนไขท้ายลูป ตอนนี้วนต่อเฉพาะเมื่อได้ y ตัวเล็ก ลองกลับคำถามเป็น "วนต่อตราบใดที่ยังไม่ใช่ n และไม่ใช่ N"
+      tier3MinimalSnippetTh: |-
+        if (letter >= 'A' && letter <= 'Z') {
+            printf("Output character is: %c\n", letter + ('a' - 'A'));
+        }
+        /* ท้ายลูป */ while (answer != 'n' && answer != 'N');
+    deterministicChecks:
+      - id: one-letter-then-stop
+        descriptionTh: >-
+          ป้อน A แล้วตอบ n ต้องได้ a แล้วหยุดหลังรอบเดียว
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "A\nn\n"
+        expectedStdout: "Please enter a character (A-Z) :\nInput character is: A\nOutput character is: a\nDo you want to continue? (Y/N) :\n"
+      - id: figure-3-1-four-rounds
+        descriptionTh: >-
+          A, R, Z, M ตามรูปที่ 3.1 ตอบทั้ง y ตัวเล็กและ Y ตัวใหญ่ ต้องวนครบ 4 รอบ
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "A\ny\nR\ny\nZ\nY\nM\nn\n"
+        expectedStdout: "Please enter a character (A-Z) :\nInput character is: A\nOutput character is: a\nDo you want to continue? (Y/N) :\nPlease enter a character (A-Z) :\nInput character is: R\nOutput character is: r\nDo you want to continue? (Y/N) :\nPlease enter a character (A-Z) :\nInput character is: Z\nOutput character is: z\nDo you want to continue? (Y/N) :\nPlease enter a character (A-Z) :\nInput character is: M\nOutput character is: m\nDo you want to continue? (Y/N) :\n"
+      - id: capital-n-stops-too
+        descriptionTh: >-
+          ตอบ N ตัวใหญ่ก็ต้องหยุด
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "Z\nN\nA\n"
+        expectedStdout: "Please enter a character (A-Z) :\nInput character is: Z\nOutput character is: z\nDo you want to continue? (Y/N) :\n"
+      - id: already-lowercase
+        descriptionTh: >-
+          ป้อน r ซึ่งเป็นตัวเล็กอยู่แล้ว ต้องแจ้งว่าไม่ใช่ตัวพิมพ์ใหญ่ ไม่ใช่พิมพ์อักขระแปลก ๆ
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "r\nn\n"
+        expectedStdout: "Please enter a character (A-Z) :\nInput character is: r\nNot an uppercase letter (A-Z)\nDo you want to continue? (Y/N) :\n"
+      - id: at-sign-is-not-a-letter
+        descriptionTh: >-
+          ป้อน @ รหัส 64 อยู่ก่อน A หนึ่งช่อง ต้องไม่แปลง
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "@\nn\n"
+        expectedStdout: "Please enter a character (A-Z) :\nInput character is: @\nNot an uppercase letter (A-Z)\nDo you want to continue? (Y/N) :\n"
+      - id: bracket-after-z
+        descriptionTh: >-
+          ป้อน [ รหัส 91 อยู่ถัดจาก Z ต้องไม่แปลงเหมือนกัน
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "[\nn\n"
+        expectedStdout: "Please enter a character (A-Z) :\nInput character is: [\nNot an uppercase letter (A-Z)\nDo you want to continue? (Y/N) :\n"
+      - id: input-runs-out
+        descriptionTh: >-
+          อินพุตหมดก่อนตอบ Y/N โปรแกรมต้องจบเอง ไม่วนค้าง
+        allowedEvidenceTiers: [E3]
+        minTier: 1
+        stdin: "A\n"
+        expectedStdout: "Please enter a character (A-Z) :\nInput character is: A\nOutput character is: a\nDo you want to continue? (Y/N) :"
+  professorDefense:
+    challengePromptTh: >-
+      ตอบคำถามท้ายการทดลองที่ 3 ให้เจ้ากบฟัง เหตุใดการทดลองที่ 3-1 จึงพิมพ์บรรทัดละ 10 ตัว และเหตุใดแถวแรกกับแถวสุดท้าย
+      จึงไม่ครบ บอกจำนวนตัวในสองแถวนั้นพร้อมรหัสตัวแรกและตัวสุดท้ายของแต่ละแถว
+    probeQuestions:
+      whyQuestionTh: >-
+        ในสมุดใช้ getch() แล้วโปรแกรมหยุดเมื่อกด n ได้ปกติ พอเปลี่ยนเป็น getchar() กลับไม่หยุด เพราะอะไร
+        และช่องว่างใน scanf(" %c", &quit) แก้ปัญหาได้อย่างไร
+      edgeCaseProbeTh: >-
+        ถ้าตัดการตรวจช่วงออกแล้วบวก 32 ให้ทุกตัวที่ป้อน ป้อน r จะได้อะไร และป้อน 5 จะได้อะไร
+        ทำไมผลเหล่านั้นจึงอันตรายกว่าการแจ้งว่าผิด
+      memoryTraceProbeTh: >-
+        ไล่ลูป for (x = 38; x <= 41; x++) ทีละรอบ บอกค่า x ผลของ x % 10 และสิ่งที่พิมพ์ในแต่ละรอบ
+        แล้วบอกว่าค่า x ตอนออกจากลูปคือเท่าไร
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: lab03-2-a-to-z
+    titleTh: การทดลองที่ 3-2 A ถึง Z ใน 26 รอบ
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      โค้ดตามสมุดหน้า 28 รันแล้วลองเปลี่ยน 'A' เป็น 'a' หรือเปลี่ยน 25 เป็น 4 ทายผลก่อนกดรันทุกครั้ง
+    starterCodePath: exercises/lab03-2-a-to-z.c
+    solutionCodePath: exercises/lab03-2-a-to-z.c
+    deterministicChecks:
+      - id: all-twenty-six
+        descriptionTh: พิมพ์ A ถึง Z ครบ 26 ตัว คั่นด้วยช่องว่าง 3 ช่อง
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "A   B   C   D   E   F   G   H   I   J   K   L   M   N   O   P   Q   R   S   T   U   V   W   X   Y   Z   "
+  - id: lab03-1-ascii-table
+    titleTh: การทดลองที่ 3-1 ตาราง ASCII แถวละ 10
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      แก้เงื่อนไขขึ้นบรรทัดใหม่ให้นับจากตัวแรก และหยุดก่อนรหัส 127
+    starterCodePath: exercises/lab03-1-ascii-table.starter.c
+    solutionCodePath: exercises/lab03-1-ascii-table.solved.c
+    deterministicChecks:
+      - id: ten-per-row-from-the-start
+        descriptionTh: 95 ตัว ได้ 9 แถวเต็มกับแถวสุดท้าย 5 ตัว
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "     !    \"    #    \x24    %    &    '    (    )    \n*    +    ,    -    .    /    0    1    2    3    \n4    5    6    7    8    9    :    ;    <    =    \n>    ?    @    A    B    C    D    E    F    G    \nH    I    J    K    L    M    N    O    P    Q    \nR    S    T    U    V    W    X    Y    Z    [    \n\\    ]    ^    _    `    a    b    c    d    e    \nf    g    h    i    j    k    l    m    n    o    \np    q    r    s    t    u    v    w    x    y    \nz    {    |    }    ~    "
+  - id: count-down
+    titleTh: นับถอยหลังด้วย while
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      ลูป while ต้องมีบางอย่างในปีกกาที่พาไปสู่ทางออก เติมบรรทัดนั้น
+    starterCodePath: exercises/count-down.starter.c
+    solutionCodePath: exercises/count-down.solved.c
+    deterministicChecks:
+      - id: from-three
+        descriptionTh: ป้อน 3 ต้องได้ 3 2 1 Go!
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n"
+        expectedStdout: "3 2 1 Go!\n"
+      - id: from-zero
+        descriptionTh: ป้อน 0 ลูปต้องไม่ทำงานเลยสักรอบ
+        allowedEvidenceTiers: [E3]
+        stdin: "0\n"
+        expectedStdout: "Go!\n"
+      - id: from-minus-two
+        descriptionTh: ป้อน -2 ก็ต้องได้ Go! ทันที ไม่วนค้าง
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "-2\n"
+        expectedStdout: "Go!\n"
+  - id: sum-until-zero
+    titleTh: รวมเลขจนกว่าจะเจอ 0
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      งานที่ต้องทำอย่างน้อยหนึ่งรอบก่อนถึงจะตรวจได้ เหมาะกับ do-while
+    starterCodePath: exercises/sum-until-zero.starter.c
+    solutionCodePath: exercises/sum-until-zero.solved.c
+    deterministicChecks:
+      - id: five-and-ten
+        descriptionTh: ป้อน 5 10 0 ต้องได้ 2 ตัว รวม 15
+        allowedEvidenceTiers: [E3]
+        stdin: "5\n10\n0\n"
+        expectedStdout: "Count: 2\nSum: 15\n"
+      - id: zero-at-once
+        descriptionTh: ป้อน 0 ทันที ต้องไม่นับ 0 เป็นข้อมูล
+        allowedEvidenceTiers: [E3]
+        stdin: "0\n"
+        expectedStdout: "Count: 0\nSum: 0\n"
+      - id: no-zero-at-the-end
+        descriptionTh: อินพุตหมดโดยไม่มี 0 ปิดท้าย ต้องสรุปเท่าที่มี
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "7\n-3\n"
+        expectedStdout: "Count: 2\nSum: 4\n"
+  - id: lab03-3-getch
+    titleTh: การทดลองที่ 3-3 แบบในสมุด
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      โค้ดตามสมุดหน้า 29 สังเกตช่อง stdin ตัวจำลองมีคิวเดียว จึงต้องพิมพ์ n ติดกับเลขตัวที่สองโดยไม่กด Enter คั่น
+    starterCodePath: exercises/lab03-3-getch.c
+    solutionCodePath: exercises/lab03-3-getch.c
+    deterministicChecks:
+      - id: one-sum
+        descriptionTh: 3 + 4 แล้วกด n ต้องได้ 7 แล้วออกจากลูป
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n4n"
+        expectedStdout: "Please enter the first number:Please enter the second number:The answer is: 7 \nDo you want to continue? (Y/N):n\n"
+      - id: two-sums
+        descriptionTh: กด y ทำต่ออีกรอบ แล้วกด N ตัวใหญ่เพื่อหยุด
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n4y10\n20N"
+        expectedStdout: "Please enter the first number:Please enter the second number:The answer is: 7 \nDo you want to continue? (Y/N):y\n\nPlease enter the first number:Please enter the second number:The answer is: 30 \nDo you want to continue? (Y/N):N\n"
+  - id: lab03-3-iso
+    titleTh: การทดลองที่ 3-3 แบบมาตรฐาน ISO C
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      เปลี่ยน getch() เป็น getchar() แล้วกับดัก Enter ก็โผล่มา แก้ให้ป้อนทีละบรรทัดได้ตามปกติ
+    starterCodePath: exercises/lab03-3-iso.starter.c
+    solutionCodePath: exercises/lab03-3-iso.solved.c
+    deterministicChecks:
+      - id: enter-after-every-answer
+        descriptionTh: ป้อน 3, 4, n โดยกด Enter ทุกครั้ง ต้องหยุดที่ n
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n4\nn\n"
+        expectedStdout: "Please enter the first number:Please enter the second number:The answer is: 7 \nDo you want to continue? (Y/N):n\n"
+      - id: yes-then-no
+        descriptionTh: ตอบ y แล้วบวกอีกคู่ จากนั้นตอบ N
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n4\ny\n10\n20\nN\n"
+        expectedStdout: "Please enter the first number:Please enter the second number:The answer is: 7 \nDo you want to continue? (Y/N):y\n\nPlease enter the first number:Please enter the second number:The answer is: 30 \nDo you want to continue? (Y/N):N\n"
+      - id: blank-lines-before-the-answer
+        descriptionTh: กด Enter เผื่อไว้หลายครั้งก่อนตอบ n ก็ต้องข้ามให้หมด
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "3\n4\n\n\n  n\n"
+        expectedStdout: "Please enter the first number:Please enter the second number:The answer is: 7 \nDo you want to continue? (Y/N):n\n"
+  - id: letter-triangle
+    titleTh: สามเหลี่ยมตัวอักษร
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      ลูปซ้อนลูป ลูปนอกคุมแถว ลูปในพิมพ์ 'A' + i ให้ครบตามเลขแถว
+    starterCodePath: exercises/letter-triangle.starter.c
+    solutionCodePath: exercises/letter-triangle.solved.c
+    deterministicChecks:
+      - id: three-rows
+        descriptionTh: ป้อน 3 ต้องได้ A, AB, ABC
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n"
+        expectedStdout: "A\nAB\nABC\n"
+      - id: five-rows
+        descriptionTh: ป้อน 5 แถวสุดท้ายต้องเป็น ABCDE
+        allowedEvidenceTiers: [E3]
+        stdin: "5\n"
+        expectedStdout: "A\nAB\nABC\nABCD\nABCDE\n"
+      - id: no-rows
+        descriptionTh: ป้อน 0 ต้องไม่พิมพ์อะไรเลย
+        allowedEvidenceTiers: [E3]
+        minTier: 3
+        stdin: "0\n"
+        expectedStdout: ""
+  - id: caesar-shift
+    titleTh: รหัสลับที่วนกลับมาหา A
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      เลื่อนตัวอักษรตามระยะที่กำหนด เลย Z แล้วต้องกลับมาที่ A ใช้ % 26 ช่วย
+    starterCodePath: exercises/caesar-shift.starter.c
+    solutionCodePath: exercises/caesar-shift.solved.c
+    deterministicChecks:
+      - id: nu-by-three
+        descriptionTh: เลื่อน NU ไป 3 ต้องได้ QX
+        allowedEvidenceTiers: [E3]
+        stdin: "3 NU\n"
+        expectedStdout: "QX\n"
+      - id: wraps-past-z
+        descriptionTh: เลื่อน XYZ ไป 3 ต้องได้ ABC
+        allowedEvidenceTiers: [E3]
+        stdin: "3 XYZ\n"
+        expectedStdout: "ABC\n"
+      - id: a-full-turn
+        descriptionTh: เลื่อนไป 26 ต้องได้คำเดิม
+        allowedEvidenceTiers: [E3]
+        minTier: 3
+        stdin: "26 LAB\n"
+        expectedStdout: "LAB\n"

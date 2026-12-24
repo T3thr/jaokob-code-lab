@@ -1,7 +1,6 @@
 /*
  * Stage 2 · ตู้ ATM ธุรกรรมเดียว · โค้ดตั้งต้น
  * สิทธิ์แบบบิตแฟล็ก + switch-case
- * Track university-c · executionProfile standard-c
  *
  * ส่วนรับอินพุต, เมนู 4 และ default ให้มาแล้ว
  * ใน switch มีกับดัก fall-through ซ่อนอยู่ 1 จุด

@@ -7,10 +7,21 @@ import type {
   VariableSnapshot,
 } from "@cp/code-runner";
 import { PauseIcon, PlayIcon, RotateCcwIcon, StepBackIcon, StepForwardIcon } from "lucide-react";
-import { type ReactNode, useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
+import {
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useState,
+} from "react";
 import { ExecutionFlowView } from "./ExecutionFlowView";
 
 const PLAY_MS = 800;
+
+/** The step on show, shared by every view of one run; null until the learner moves off its start. */
+export type TraceStep = readonly [step: number | null, set: Dispatch<SetStateAction<number | null>>];
 
 const hex = (byte: number) => byte.toString(16).toUpperCase().padStart(2, "0");
 const printable = (byte: number) => (byte >= 32 && byte < 127 ? String.fromCharCode(byte) : "·");
@@ -225,6 +236,8 @@ const control =
 export interface MemoryViewProps {
   result: RunResult | null;
   bits?: boolean;
+  /** Shares the step with another view; its owner sets it back to null for a new result. */
+  trace?: TraceStep;
   /**
    * The 1-based source line of the step on show, for CodeEditor's `activeLine`; null when there is
    * no step to stand on and when the view unmounts.
@@ -239,18 +252,19 @@ export interface MemoryViewProps {
  * globals, every value's bytes, ASCII and (with `bits`) the bit pattern of the Bitwise Trace.
  * What a step wrote is marked against the step before it.
  */
-export function MemoryView({ result, bits = false, onStepLineChange, onInspect }: MemoryViewProps) {
-  const [at, setAt] = useState(0);
+export function MemoryView({ result, bits = false, trace, onStepLineChange, onInspect }: MemoryViewProps) {
+  const own = useState<number | null>(null);
+  const [at, setAt] = trace ?? own;
   const [playing, setPlaying] = useState(false);
   // A new run starts from its first step, stopped: the old position means nothing in it.
   const [shown, setShown] = useState(result);
   if (shown !== result) {
     setShown(result);
-    setAt(0);
+    own[1](null);
     setPlaying(false);
   }
   const last = (result?.memorySnapshots.length ?? 0) - 1;
-  const index = Math.min(at, last);
+  const index = Math.min(at ?? 0, last);
   const running = playing && index < last;
   const line = result?.steps[index]?.line ?? null;
 
@@ -262,7 +276,7 @@ export function MemoryView({ result, bits = false, onStepLineChange, onInspect }
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new result must drop the old run's timer
   useEffect(() => {
     if (!running) return;
-    const timer = setInterval(() => setAt((step) => step + 1), PLAY_MS);
+    const timer = setInterval(() => setAt((step) => (step ?? 0) + 1), PLAY_MS);
     return () => clearInterval(timer);
   }, [running, result]);
 
@@ -306,6 +320,7 @@ export function MemoryView({ result, bits = false, onStepLineChange, onInspect }
           </span>
           <input
             type="range"
+            name="trace-step"
             min={0}
             max={last}
             value={index}
@@ -353,7 +368,7 @@ export function MemoryView({ result, bits = false, onStepLineChange, onInspect }
           </button>
         </fieldset>
       </div>
-      <ExecutionFlowView result={result} index={index} onSelectStep={go} bits={bits} />
+      {/* The values come first: a beginner meets their own variables before the drawing of the whole run. */}
       <section aria-label="Call stack" className="grid min-w-0 grid-cols-1 gap-3">
         {snapshot.callStack
           .map((frame, depth) => {
@@ -380,6 +395,7 @@ export function MemoryView({ result, bits = false, onStepLineChange, onInspect }
           })
           .reverse()}
       </section>
+      <ExecutionFlowView result={result} index={index} onSelectStep={go} bits={bits} />
       <Heap snapshot={snapshot} previous={previous} bits={bits} />
       <Variables
         title="ตัวแปร global"

@@ -2,6 +2,7 @@
 
 import type { Card } from "@cp/curriculum-schema";
 import { useEffect, useState } from "react";
+import type { CardLesson } from "@/lib/curriculum";
 import { type CardProgress, learnerStore } from "@/lib/db";
 import { SpecCard } from "./SpecCard";
 
@@ -13,13 +14,25 @@ function dueLabel(progress: CardProgress, now: number) {
   return `กล่อง ${progress.box}/5 · ${when}`;
 }
 
+/** Tab names short enough for a phone; a track without one shows its full title. */
+const TRACK_TAB: Record<string, string> = { "university-c": "ภาษา C", iot: "ESP32 IoT", "nu-303203": "แล็บ ม.น. 303203" };
+
+export interface CardDeckProps {
+  cards: Card[];
+  /** The lessons that unlock each card, so a locked one can lead there. */
+  lessons?: readonly CardLesson[];
+  tracks?: readonly { id: string; titleTh: string }[];
+}
+
 /**
  * The collection plus a Leitner review deck in Dexie. Answering flips the card with a flat 200 ms
  * cross-fade (no 3D turn), then "remembered" moves it up a box and "again" sends it to box 1.
  */
-export function CardDeck({ cards }: { cards: Card[] }) {
+export function CardDeck({ cards, lessons = [], tracks = [] }: CardDeckProps) {
   const [owned, setOwned] = useState<Map<string, CardProgress> | null>(null);
   const [now, setNow] = useState(0);
+  /** "all", "unlocked" or a track id. */
+  const [filter, setFilter] = useState("all");
   const [flipped, setFlipped] = useState(false);
   const [storage, setStorage] = useState<"indexeddb" | "memory">("indexeddb");
 
@@ -38,6 +51,19 @@ export function CardDeck({ cards }: { cards: Card[] }) {
         .sort((a, b) => (owned.get(a.id)?.dueAt ?? 0) - (owned.get(b.id)?.dueAt ?? 0))
     : [];
   const current = due[0];
+  const filters = [
+    { id: "all", label: "ทั้งหมด" },
+    ...tracks.map(({ id, titleTh }) => ({ id, label: TRACK_TAB[id] ?? titleTh })),
+    { id: "unlocked", label: "ปลดล็อกแล้ว" },
+  ];
+  const shown = cards.filter((card) =>
+    filter === "unlocked" ? owned?.has(card.id) : filter === "all" || card.trackIds.includes(filter),
+  );
+  /** The lesson that opens a card: the one in the track on show, else the one of the card's own stage. */
+  const lessonOf = (card: Card) => {
+    const opens = lessons.filter((l) => l.cardId === card.id);
+    return opens.find((l) => l.trackId === filter) ?? opens.find((l) => l.stageNumber === card.stageNumber);
+  };
 
   async function answer(remembered: boolean) {
     if (!current || !owned) return;
@@ -118,13 +144,40 @@ export function CardDeck({ cards }: { cards: Card[] }) {
         <h2 id="collection-title" className="text-lg font-medium">
           คลังการ์ดดาต้าชีต
         </h2>
+        <fieldset className="flex flex-wrap gap-1">
+          <legend className="sr-only">กรองการ์ด</legend>
+          {filters.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={filter === id}
+              onClick={() => setFilter(id)}
+              className={`${action} text-ink-secondary hover:text-ink-primary aria-pressed:bg-raised aria-pressed:text-ink-primary`}
+            >
+              {label}
+            </button>
+          ))}
+        </fieldset>
+        <p className="sr-only" aria-live="polite">
+          แสดง {shown.length} จาก {cards.length} ใบ
+        </p>
+        {owned && shown.length === 0 && (
+          <p className="text-sm text-ink-secondary">
+            ยังไม่มีการ์ดที่ปลดล็อก กดทั้งหมดเพื่อดูว่าแต่ละใบอยู่ด่านไหน แล้วไปผ่านชุดตรวจของด่านนั้น
+          </p>
+        )}
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {cards.map((card) => {
+          {shown.map((card) => {
             const progress = owned?.get(card.id);
             return (
               // The target of every /cards#<CARD-ID> link; the margin keeps the Pin-1 notch in view.
               <li key={card.id} id={card.id} className="scroll-mt-4">
-                <SpecCard card={card} unlocked={Boolean(progress)} meta={progress && dueLabel(progress, now)} />
+                <SpecCard
+                  card={card}
+                  unlocked={Boolean(progress)}
+                  meta={progress && dueLabel(progress, now)}
+                  lesson={lessonOf(card)}
+                />
               </li>
             );
           })}

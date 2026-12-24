@@ -1,6 +1,5 @@
 /*
  * Stage 0 · ใบสรุปคะแนน (Score Report) · เฉลย
- * Track university-c · executionProfile standard-c
  *
  * อินพุตจาก stdin 3 บรรทัด:
  *   1) ชื่อภาษาอังกฤษ 1 คำ (ไม่มีช่องว่าง)

@@ -1,6 +1,5 @@
 /*
  * Stage 1 · แผนที่หน่วยความจำ + ใบเสร็จร้านอาหาร · เฉลย
- * Track university-c · executionProfile standard-c
  *
  * ส่วน A: พิสูจน์ขนาดชนิดข้อมูลด้วย sizeof และ padding ของ struct_message (LAB 5)
  * ส่วน B: อ่าน stdin 3 บรรทัด (จำนวนจาน, ราคาต่อจาน, โต๊ะ) แล้วออกใบเสร็จรวม VAT 7%

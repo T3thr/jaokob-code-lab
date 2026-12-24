@@ -1,8 +1,6 @@
 /*
  * Stage 0 · Silicon & Binary · โค้ดตั้งต้น
  * LED1 ผ่าน 220 Ω บน GPIO 23
- * Track iot · executionProfile arduino-esp32
- * วงจร: circuits/tier1-led-btn.diagram.json
  *
  * กดรันได้ทันที แต่ LED1 จะไม่ติดเลย
  * ลองทายก่อนว่าเพราะอะไร แล้วอ่านข้อความจากตัวแปลภาษา

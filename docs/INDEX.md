@@ -1,12 +1,12 @@
 ---
 title: "ดัชนีเอกสารอัตโนมัติ (docs/INDEX.md)"
-timestamp: "2026-12-10T01:42:58+07:00"
+timestamp: "2026-12-24T12:41:52+07:00"
 created_at: "2026-12-09T23:03:59+07:00"
-updated_at: "2026-12-10T01:42:58+07:00"
+updated_at: "2026-12-24T12:41:52+07:00"
 status: "generated"
 owner: "main-director"
 generator: "tools/docs/build-docs-index.mjs"
-source_sha256: "a20b45548501418e600a1b5bb42d3e2ceae7059e9fb2523633009dbbdb8be6e7"
+source_sha256: "790672ac49210b96eaead211801e1b7e0b57d87250dc142d2b3eee677bc1e909"
 ---
 
 # ดัชนีเอกสารอัตโนมัติ (`docs/INDEX.md`)
@@ -33,9 +33,9 @@ source_sha256: "a20b45548501418e600a1b5bb42d3e2ceae7059e9fb2523633009dbbdb8be6e7
 
 | เอกสาร | version | status | owner | timestamp | updated_at |
 | :--- | :---: | :---: | :--- | :--- | :--- |
-| [curriculum/2026-12-04-cpp-iot-syllabus-ssot.md](./curriculum/2026-12-04-cpp-iot-syllabus-ssot.md) | 1.0.0-ready | v1.0-ready | main-director | 2026-12-07T21:35:43+07:00 | 2026-12-07T21:35:43+07:00 |
+| [curriculum/2026-12-04-cpp-iot-syllabus-ssot.md](./curriculum/2026-12-04-cpp-iot-syllabus-ssot.md) | 2.0.0 | active | main-director | 2026-12-24T12:41:52+07:00 | 2026-12-24T12:41:52+07:00 |
 | [curriculum/README.md](./curriculum/README.md) | 0.1.0 | active | main-director | 2026-12-04T23:50:33+07:00 | 2026-12-04T23:50:33+07:00 |
-| [design-system/DESIGN_SYSTEM.md](./design-system/DESIGN_SYSTEM.md) | 0.2.0 | draft | design-architect | 2026-12-10T01:42:58+07:00 | 2026-12-10T01:42:58+07:00 |
+| [design-system/DESIGN_SYSTEM.md](./design-system/DESIGN_SYSTEM.md) | 2.0.0 | active | design-architect | 2026-12-24T12:41:52+07:00 | 2026-12-24T12:41:52+07:00 |
 
 ## Tier 3 · งานวิจัย
 

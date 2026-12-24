@@ -6,6 +6,7 @@ titleTh: PWM ด้วย LEDC บน Core 3.x
 stageNumber: 6
 trackIds:
   - iot
+  - nu-303203
 evidenceTier: E3
 visualKind: waveform
 summaryTh: >-

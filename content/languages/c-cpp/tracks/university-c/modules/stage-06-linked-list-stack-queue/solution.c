@@ -1,6 +1,6 @@
 /*
  * Stage 6 · Linked List, Stack และ Queue จากโหนดชนิดเดียวกัน · เฉลย
- * Track university-c · executionProfile standard-c
+ * โหนดทุกตัวอยู่บน Heap ส่วนหัวกองและหัวแถวเป็นตัวแปรใน main
  *
  * อินพุตจาก stdin ทีละคำสั่ง:
  *   push N   วาง N บนสุดของ Stack          pop   หยิบตัวบนสุดของ Stack

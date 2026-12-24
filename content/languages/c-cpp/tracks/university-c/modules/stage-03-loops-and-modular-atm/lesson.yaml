@@ -8,7 +8,7 @@ stageNumber: 3
 titleTh: "Stage 3: ลูป ฟังก์ชันโมดูล และตู้ ATM ครบวงจร"
 titleEn: "Stage 3: Loops, Modular Functions & a Full ATM Simulator"
 createdAt: "2026-12-10T17:48:53+07:00"
-updatedAt: "2026-12-22T23:38:25+07:00"
+updatedAt: "2026-12-24T23:08:49+07:00"
 workbenchMode: code-and-memory
 masteryTiers:
   tier1:
@@ -17,14 +17,15 @@ masteryTiers:
       (65 ถึง 90) สูตรคูณ และลูปรวมค่าจนเจอ Sentinel -1 ได้
     passCriteriaTh: >-
       ทายผลก่อนรันได้ "6, 5, ABCDE, 4 1" พร้อมเหตุผล รวมถึงไล่รอบของลูป while และบอกได้ว่าทำไมงานนั้นเลือก while
-      แทน for และเรียงโครงเมนู do-while ของตู้ ATM 7 บรรทัดได้ครบ
+      แทน for เรียงโครงเมนู do-while ของตู้ ATM 7 บรรทัดได้ครบ และทำแบบฝึกของทุกตอนผ่านในระดับพื้นฐาน
   tier2:
     objectiveTh: >-
       เขียนตู้ ATM แบบวนเมนูด้วย do-while แยกงานเป็นฟังก์ชัน deposit, withdraw, checkBalance และ printMenu พร้อม
       Prototype กันยอดติดลบและยอดเกินเพดาน MAX_BALANCE ตรวจจำนวนเงินที่ผิด และออกจากลูปอย่างปลอดภัยเมื่อ stdin หมด
       ไม่ว่าจะหมดตอนรอเลขเมนูหรือตอนรอจำนวนเงิน
     passCriteriaTh: >-
-      ผ่านชุดตรวจเชิงกำหนดครบ 8 เคส (E3) โดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว แล้วปลดล็อก CARD-C-MODULAR-FUNC
+      ผ่านชุดตรวจตู้ ATM ครบ 8 กรณีโดยไม่มีข้อความจากตัวแปลภาษาแม้แต่ข้อเดียว และทิ้งบรรทัดที่พิมพ์ผิดแล้วถามใหม่ได้
+      โดยไม่วนค้าง แล้วได้การ์ดฟังก์ชันโมดูล
   tier3:
     objectiveTh: >-
       อธิบาย Stack Frame, Pass-by-Value และขอบเขตของตัวแปร (Scope) ด้วยภาพ Call Stack อธิบายว่าเมนู do-while คือ
@@ -101,6 +102,20 @@ misconceptions:
     socraticCounterQuestionTh: >-
       ในแผง 'กองเฟรมของตู้ ATM' เธอเห็นกล่อง `balance` ของ `main()` กับของฟังก์ชันอยู่คนละเฟรมกันไหม?
       การแก้ค่าในสำเนาจะส่งผลถึงต้นฉบับหรือเปล่า?
+  - id: MC-S3-03
+    wrongBeliefTh: >-
+      `break` ที่อยู่ใน `case` ของ `switch` จะพาออกจากลูปที่ครอบอยู่ด้วย
+    detectionSignal: >-
+      สั่ง `break` ตอนข้อมูลหมดแต่ไม่ได้เปลี่ยน `choice` แล้วเมนูวนกลับมาอีก
+    socraticCounterQuestionTh: >-
+      ลองเอานิ้วชี้ที่ `break` แล้วไล่ออกไปทีละชั้นปีกกาสิ ชั้นแรกที่เจอเป็น `switch` หรือเป็น `do`? แล้วใครจะเป็นคนหยุดลูป?
+  - id: MC-S3-04
+    wrongBeliefTh: >-
+      อ่าน `amount` ไม่สำเร็จก็ไม่เป็นไร กล่องคงว่างหรือเป็น 0
+    detectionSignal: >-
+      ไม่ตรวจค่าที่ `scanf` คืนในลูป แล้วตู้ทำธุรกรรมซ้ำด้วยจำนวนเงินของรอบก่อน
+    socraticCounterQuestionTh: >-
+      รอบที่แล้วในกล่อง `amount` มีเลข 500 ถ้ารอบนี้ `scanf` ไม่ได้เขียนอะไรลงไป เธอคิดว่าในกล่องจะเหลืออะไร?
 crossLanguageLinks:
   - languageId: python
     idiom: "Pass-by-object-reference, for over range(), no do-while"
@@ -233,3 +248,196 @@ layers:
       edgeCaseAwarenessMax: 4
       terminologyClarityMax: 2
       passingScore: 8
+exercises:
+  - id: times-table
+    titleTh: สูตรคูณ 5 แถว
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      กดรันแล้วเดินทีละขั้นในแท็บหน่วยความจำ ดูว่า i ขยับตอนไหน จากนั้นเปลี่ยนให้พิมพ์ครบ 12 แถว
+    starterCodePath: exercises/times-table.c
+    solutionCodePath: exercises/times-table.c
+    deterministicChecks:
+      - id: five-rows
+        descriptionTh: แม่ 7 ตั้งแต่ 7 x 1 ถึง 7 x 5
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "7 x 1 = 7\n7 x 2 = 14\n7 x 3 = 21\n7 x 4 = 28\n7 x 5 = 35\n"
+  - id: fence-posts
+    titleTh: เสารั้วที่ขาดไปหนึ่งต้น
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      รั้วยาว 50 เมตร ปักเสาทุก 10 เมตร ต้องมี 6 ต้น แต่โค้ดปักได้ 5 แก้เงื่อนไขของลูป
+    starterCodePath: exercises/fence-posts.starter.c
+    solutionCodePath: exercises/fence-posts.solved.c
+    deterministicChecks:
+      - id: fifty-metres
+        descriptionTh: 50 เมตร ต้องได้ 6 ต้น ตั้งแต่ 0 ถึง 50
+        allowedEvidenceTiers: [E3]
+        stdin: "50\n"
+        expectedStdout: "post at 0 m\npost at 10 m\npost at 20 m\npost at 30 m\npost at 40 m\npost at 50 m\n6 posts\n"
+      - id: ten-metres
+        descriptionTh: 10 เมตร ต้องได้ 2 ต้น ที่ปลายสองข้าง
+        allowedEvidenceTiers: [E3]
+        stdin: "10\n"
+        expectedStdout: "post at 0 m\npost at 10 m\n2 posts\n"
+      - id: no-fence
+        descriptionTh: 0 เมตร ยังต้องมีเสา 1 ต้นที่จุดเริ่ม
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "0\n"
+        expectedStdout: "post at 0 m\n1 posts\n"
+  - id: ten-per-row
+    titleTh: ตาราง ASCII แถวละ 10
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      พิมพ์อักขระรหัส 32 ถึง 126 โดยนับจำนวนที่พิมพ์ไปแล้วเพื่อขึ้นแถวใหม่ทุก 10 ตัว
+    starterCodePath: exercises/ten-per-row.starter.c
+    solutionCodePath: exercises/ten-per-row.solved.c
+    deterministicChecks:
+      - id: ninety-five
+        descriptionTh: ครบ 95 ตัว เต็ม 9 แถว แถวสุดท้าย 5 ตัว
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "  ! \" # \x24 % & ' ( ) \n* + , - . / 0 1 2 3 \n4 5 6 7 8 9 : ; < = \n> ? @ A B C D E F G \nH I J K L M N O P Q \nR S T U V W X Y Z [ \n\\ ] ^ _ ` a b c d e \nf g h i j k l m n o \np q r s t u v w x y \nz { | } ~ \nTotal 95\n"
+  - id: sum-until-stop
+    titleTh: ผลรวมที่บวกตัวหยุดเข้าไปด้วย
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      รวมเลขจนเจอ -1 แต่คำตอบขาดไป 1 เพราะบวก -1 เข้าไปด้วย ย้ายการตรวจมาก่อนการบวก และต้องหยุดเองเมื่อข้อมูลหมด
+    starterCodePath: exercises/sum-until-stop.starter.c
+    solutionCodePath: exercises/sum-until-stop.solved.c
+    deterministicChecks:
+      - id: three-numbers
+        descriptionTh: 10 20 5 แล้วหยุด ต้องได้ 3 ตัว รวม 35
+        allowedEvidenceTiers: [E3]
+        stdin: "10 20 5 -1\n"
+        expectedStdout: "3 numbers, sum 35\n"
+      - id: stop-at-once
+        descriptionTh: เจอ -1 ทันที ต้องได้ 0 ตัว รวม 0
+        allowedEvidenceTiers: [E3]
+        stdin: "-1\n"
+        expectedStdout: "0 numbers, sum 0\n"
+      - id: no-stop-value
+        descriptionTh: ข้อมูลหมดโดยไม่มี -1 ต้องจบเองและรวมได้ 9
+        allowedEvidenceTiers: [E3]
+        stdin: "4 5\n"
+        expectedStdout: "2 numbers, sum 9\n"
+      - id: zero-counts-too
+        descriptionTh: 0 เป็นข้อมูลจริง ต้องนับด้วย
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "0 0 7 -1\n"
+        expectedStdout: "3 numbers, sum 7\n"
+  - id: skip-the-bad-line
+    titleTh: ทิ้งบรรทัดที่พิมพ์ผิดแล้วถามใหม่
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      รับเลข 1 ถึง 9 ถ้าพิมพ์ตัวหนังสือให้ทิ้งทั้งบรรทัดแล้วถามใหม่ โดยไม่วนค้างเมื่อข้อมูลหมด
+    starterCodePath: exercises/skip-the-bad-line.starter.c
+    solutionCodePath: exercises/skip-the-bad-line.solved.c
+    deterministicChecks:
+      - id: third-time-lucky
+        descriptionTh: abc แล้ว 12 แล้ว 7 ต้องถามใหม่สองครั้งก่อนได้ 7
+        allowedEvidenceTiers: [E3]
+        stdin: "abc\n12\n7\n"
+        expectedStdout: "Not a number\nOut of range\nGot 7\n"
+      - id: words-with-spaces
+        descriptionTh: ทั้งบรรทัด one two ต้องทิ้งครั้งเดียว ไม่ใช่สองครั้ง
+        allowedEvidenceTiers: [E3]
+        stdin: "one two\n5\n"
+        expectedStdout: "Not a number\nGot 5\n"
+      - id: never-a-number
+        descriptionTh: ข้อมูลหมดโดยไม่มีเลขที่ใช้ได้ ต้องจบเอง
+        allowedEvidenceTiers: [E3]
+        stdin: "x\n"
+        expectedStdout: "Not a number\nNo more input\n"
+  - id: highest-of-three
+    titleTh: ค่าสูงสุดของวันที่ติดลบ
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ฟังก์ชันหาอุณหภูมิสูงสุดตอบ 0 ในวันที่ติดลบทั้งวัน แก้จุดเริ่มต้นของแชมป์
+    starterCodePath: exercises/highest-of-three.starter.c
+    solutionCodePath: exercises/highest-of-three.solved.c
+    deterministicChecks:
+      - id: all-below-zero
+        descriptionTh: '-5 -2 -9 ต้องได้ -2'
+        allowedEvidenceTiers: [E3]
+        stdin: "-5 -2 -9\n"
+        expectedStdout: "Highest: -2\n"
+      - id: warm-day
+        descriptionTh: 30 35 33 ต้องได้ 35 (โค้ดเดิมก็ถูก)
+        allowedEvidenceTiers: [E3]
+        stdin: "30 35 33\n"
+        expectedStdout: "Highest: 35\n"
+      - id: first-wins
+        descriptionTh: 8 3 5 ตัวแรกสูงสุด ต้องได้ 8
+        allowedEvidenceTiers: [E3]
+        stdin: "8 3 5\n"
+        expectedStdout: "Highest: 8\n"
+      - id: all-equal
+        descriptionTh: เท่ากันทั้งสามตัว ต้องได้ค่านั้น
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "-4 -4 -4\n"
+        expectedStdout: "Highest: -4\n"
+  - id: lost-bonus
+    titleTh: คะแนนพิเศษที่หายกลางทาง
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ฟังก์ชันบวกคะแนนถูกแล้ว แต่ main ยังพิมพ์คะแนนเดิม แก้ที่ main บรรทัดเดียว
+    starterCodePath: exercises/lost-bonus.starter.c
+    solutionCodePath: exercises/lost-bonus.solved.c
+    deterministicChecks:
+      - id: seventy-seven
+        descriptionTh: 72 บวก 5 ทั้งสองบรรทัดต้องเป็น 77
+        allowedEvidenceTiers: [E3]
+        stdin: "72 5\n"
+        expectedStdout: "inside 77\nmain   77\n"
+      - id: capped-at-100
+        descriptionTh: 98 บวก 10 ต้องชนเพดานที่ 100 ทั้งสองบรรทัด
+        allowedEvidenceTiers: [E3]
+        stdin: "98 10\n"
+        expectedStdout: "inside 100\nmain   100\n"
+      - id: no-bonus
+        descriptionTh: คะแนนพิเศษ 0 ต้องได้คะแนนเดิม
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "60 0\n"
+        expectedStdout: "inside 60\nmain   60\n"
+  - id: ask-again
+    titleTh: คูณเลขจนกว่าจะพอใจ
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      คูณเลขสองตัว แล้วถามว่าทำต่อไหม ตอบ n หรือ N จึงหยุด ถ้าข้อมูลหมดให้ถือว่าตอบ n
+    starterCodePath: exercises/ask-again.starter.c
+    solutionCodePath: exercises/ask-again.solved.c
+    deterministicChecks:
+      - id: twice-then-stop
+        descriptionTh: ทำสองรอบแล้วตอบ N ตัวใหญ่
+        allowedEvidenceTiers: [E3]
+        stdin: "3 4\ny\n5 6\nN\n"
+        expectedStdout: "3 x 4 = 12\n5 x 6 = 30\nBye\n"
+      - id: small-n
+        descriptionTh: ตอบ n ตัวเล็กก็ต้องหยุด
+        allowedEvidenceTiers: [E3]
+        stdin: "2 9\nn\n"
+        expectedStdout: "2 x 9 = 18\nBye\n"
+      - id: input-ends
+        descriptionTh: ข้อมูลหมดหลังรอบแรก ต้องจบด้วย Bye ไม่วนต่อ
+        allowedEvidenceTiers: [E3]
+        stdin: "7 8\n"
+        expectedStdout: "7 x 8 = 56\nBye\n"
+      - id: letters-for-numbers
+        descriptionTh: พิมพ์ตัวหนังสือแทนตัวเลข ต้องแจ้งแล้วจบ
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "x y\n"
+        expectedStdout: "Input error\n"
