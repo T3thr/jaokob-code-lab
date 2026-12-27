@@ -1,19 +1,67 @@
 ---
 title: "CHANGELOG"
-timestamp: "2026-12-25T04:06:55+07:00"
+timestamp: "2026-12-27T18:00:20+07:00"
 created_at: "2026-12-04T03:40:27+07:00"
-updated_at: "2026-12-25T04:06:55+07:00"
-version: "2.7.0"
+updated_at: "2026-12-27T18:00:20+07:00"
+version: "3.3.0"
 status: "active"
 owner: "main-director"
 assembly_source: "docs/changelog/YYYY-MM/"
 generator: "tools/docs/assemble-changelog.mjs"
-source_sha256: "607e25ae0b9b0c2b29a7ef36bfcfe7eafa938d7e6ad47c6665f8a4195e2a0d89"
+source_sha256: "9e1fb57c9751488fdf35e7a62255d0c9e377d23c3358af47b6fa0654254d5de0"
 ---
 
 # Changelog
 
 บันทึกการเปลี่ยนแปลงระดับ Release / Milestone ของคลัง `computer-programming/` ประกอบอัตโนมัติด้วย `pnpm docs:sync` จาก Change Record ใน `docs/changelog/YYYY-MM/` (เรียงใหม่ → เก่าตาม `timestamp`, โซนเวลา `+07:00`) ห้ามแก้ไฟล์นี้ด้วยมือ ให้เพิ่ม Change Record ฉบับใหม่ตาม `docs/changelog/README.md` แทน (บันทึกฉบับเต็มเป็นเอกสารส่วนตัวใน `.gitignore` จึงแสดงเป็นพาธ ไม่ใช่ลิงก์)
+
+## [3.3.0] - 2026-12-27T18:00:20+07:00 (Wave 25 & PHASE-03 Sign-Off: nu-303203 Stage 9–10 (Lab 8 ThingSpeak & Lab 9 Blynk), 11-Stage Rail & Full Phase 3 Closeout)
+
+- **Record ID:** `CR-20261227-1800`
+- **Phase:** Phase 3 (PHASE-03) / Wave 25 Final (nu-303203 Stage 9–10 & PHASE-03 Closeout)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-27-1800-wave-25-nu-303203-stage9-10-and-phase03-signoff.md`
+
+ปิด Wave 25 และ PHASE-03 ครบ 100% (DR-W25-002 · 6/6 Requirements Verified): ส่งมอบ nu-303203 Stage 9 (Lab 8 ThingSpeak Cloud, secrets.h, 8 แบบฝึก, 9 errata, ปลดล็อก CARD-PROTO-HTTP-IDEMPOTENT และ CARD-PROTO-TLS-8883) และ Stage 10 (Lab 9 Blynk IoT, BLYNK_WRITE/BlynkTimer, แก้ errata Lab 9-3 ENA PWM และ Lab 9-4 pinMode/Flood 10 ms, 8 แบบฝึก, อ้างอิงบรรณานุกรม, ปลดล็อก CARD-FLOW-MILLIS-GUARD และ CARD-DEFENSE-ZERO-DEFECT), รวมครบ 29 บทเรียน (9 university-c + 9 iot + 11 nu-303203) และ 30 การ์ด (18 ใบใน nu-303203), ปรับ HomeEntry.tsx ราง 11 ด่านไม่ล้นขอบจอ 390×844 และ CTA เหนือเส้นพับ 900 px บน 1440×900: ผ่าน Local (verify:all 112 docs 0 errors, typecheck 7/7 + e2e, 1,991/1,991 Vitest x2 · worker chunk 36,057 B gzipped < 200 KB, 57/57 routes + 7/7 bundle, 568/568 E2E), Clean Public /tmp Clone (944 files Exit 0, 1,989 passed | 2 skipped) และ Live Visual QA (Desktop Light 1440×900 + Mobile Dark 390×844, 0 console errors, 0 overflow)
+
+---
+
+## [3.2.0] - 2026-12-27T09:26:08+07:00 (Wave 24 (PHASE-03): Cloud IoT Capstone (iot Stage 7–8), Interactive ProtocolFrame & 4 Protocol Cards)
+
+- **Record ID:** `CR-20261227-0926`
+- **Phase:** Phase 3 (PHASE-03) / Wave 24 (iot Stage 7–8 & 4 Protocol Cards)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-27-0926-wave-24-iot-stage7-8-and-protocol-cards.md`
+
+ปิด Wave 24 (PHASE-03, DR-W24-001 -> DR-W24-002) ส่งมอบบทเรียนปลายสาย iot Stage 7 (Networked IoT Protocols: secrets.h, Bench Tier 3, 8 แบบฝึก / 15 ไฟล์ .ino) และ Stage 8 (IoT Debug & Hardware-to-WAN Defense: Bench Tier 3, hardwareSafetyOverride บน MC-S8-01/02, 8 แบบฝึก / 15 ไฟล์ .ino), อัปเกรด ProtocolFrame.tsx เป็นสื่อโต้ตอบ 5 โหมด (INTERACTIVE 8 -> 9), การ์ดโพรโทคอล 4 ใบ (CARD-PROTO-MQTT-QOS, CARD-PROTO-HTTP-IDEMPOTENT, CARD-PROTO-ESPNOW-87B, CARD-PROTO-TLS-8883) พร้อม SVG เฉพาะใบไม่ซ้อนทับ (ระยะห่างต่ำสุด 23.55–38.17 px), ส่งต่อ httpRequests ใน Workbench.tsx และอัปเดต Bench Tier 3 ใน curriculum-solutions.test.mjs: ผ่าน Local (verify:all 109 docs 0 errors, typecheck 7/7 + e2e, 1,949/1,949 Vitest x2 · worker 37,036 B gzipped < 200 KB, 55/55 routes + 7/7 bundle, 548/548 E2E), Clean Public /tmp Clone (905 files Exit 0) และ Live Visual QA (Light Desktop 1440×900 + Dark Mobile 390×844, 0 console errors, 0 collision, 0 overflow)
+
+---
+
+## [3.1.0] - 2026-12-27T08:57:25+07:00 (Wave 23 (PHASE-03): Core C Capstone (university-c Stage 7–8) & CARD-DEFENSE-ZERO-DEFECT)
+
+- **Record ID:** `CR-20261227-0857`
+- **Phase:** Phase 3 (PHASE-03) / Wave 23 (university-c Stage 7–8 & Defense Card)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-27-0857-wave-23-university-c-stage7-8.md`
+
+ปิด Wave 23 (PHASE-03, DR-W23-001 -> DR-W23-002 -> DR-W23-003) ส่งมอบบทเรียนปลายสาย university-c Stage 7 (Multi-File C & Defensive C: 5 ตอนย่อย, 8 แบบฝึก, ledger.h/report.h/ledger.c) และ Stage 8 (Real-World Debug & Professor Defense: 5 ตอนย่อย, 8 แบบฝึก, audit.h/audit.c รวมการแก้ W23-P1-01 เปลี่ยน stddef.h เป็น stdio.h), การ์ด CARD-DEFENSE-ZERO-DEFECT พร้อม SVG เฉพาะใบที่แก้ช่องไฟไม่ทับกัน (W23-P1-02, ระยะห่างต่ำสุด 16.20 px ข้าม 3 ขนาดจอ), อัปเดต Workbench.tsx (filesState เสถียรสำหรับ FlowchartView + คืนค่าไฟล์ประกอบเมื่อกดคืนโค้ดตั้งต้น), HomeEntry.tsx (ราง 9 ด่าน), ชุดทดสอบนับจำนวนและ E2E phase3-university-c.spec.ts: ผ่าน Local (verify:all 106 docs 0 errors, typecheck 7/7 + e2e, 1,905/1,905 Vitest x2 · worker 37,036 B gzipped < 200 KB, 53/53 routes + 7/7 bundle, 522/522 E2E), Clean Public /tmp Clone (861 files Exit 0) และ Live Visual QA (Light Desktop 1440×900 + Dark Mobile 390×844, 0 console errors, 0 collision, 0 overflow)
+
+---
+
+## [3.0.0] - 2026-12-27T06:26:04+07:00 (Wave 22 (PHASE-03): Multi-File C Engine, Virtual Network/Protocol Simulator & Bench Tier 3)
+
+- **Record ID:** `CR-20261227-0626`
+- **Phase:** Phase 3 (PHASE-03) / Wave 22 (Multi-File C Engine & Bench Tier 3)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-27-0626-wave-22-multifile-c-and-bench-tier3.md`
+
+ปิด Wave 22 (PHASE-03, DR-W22-001 rev 1.1 -> DR-W22-002) ส่งมอบ Multi-File C Engine (รองรับไฟล์ประกอบ .h/.c, Include Guards #ifndef/#ifdef/#else/#endif/#undef, #pragma once, ตรวจ circular-include และ ODR duplicate-symbol, fgets() ทั้ง Batch และ Interactive, random()/randomSeed() deterministic, Arduino String(x) เฉพาะ arduino-esp32 โดยคง standard-c reject, และส่ง files เข้า Clang WASM), Virtual Network/Protocol Simulator แบบออฟไลน์ครบ 6 โพรโทคอล (WiFi/ESP8266WiFi.h, HTTPClient/WebServer, PubSubClient MQTT TLS 8883 เทียบ Plaintext 1883, esp_now Core 3.x 44 B, ThingSpeak Lab 8, Blynk IoT Lab 9 พร้อม BLYNK_WRITE V0..V15, Direct Pin 2/4, BlynkTimer, Flood rate-limit และ runtime ADC2+Wi-Fi hazard), แผง Bench Tier 3 Network Packet Inspector + แท็บสลับไฟล์ใน Workbench + สคีมา Stage 0..10 + ปิด LiveTerminal label notice: ผ่าน Local (verify:all 103 docs 0 errors, typecheck 7/7 + e2e, 1,865/1,865 Vitest x2 · worker 37,036 B gzipped < 200 KB, 51/51 routes + 7/7 bundle, 504/504 E2E), Clean Public /tmp Clone (821 files Exit 0) และ Live 3-Viewport QA (0 console errors, 0 DevTools issues, 0 overflow)
+
+---
 
 ## [2.7.0] - 2026-12-25T04:06:55+07:00 (Wave 21 (PHASE-02.7 Hotfix): Live Interactive Terminal (scanf/getchar/getch) & verify-docs AGENTS.md Guard)
 

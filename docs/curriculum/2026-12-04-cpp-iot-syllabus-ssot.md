@@ -1,9 +1,9 @@
 ---
 title: "Curriculum Syllabus SSOT (v1.0-ready): 1 Core Standard C + Multi-Track (University C & ESP32 IoT) · 3 Mastery Tiers (Stage 0–8)"
-timestamp: "2026-12-24T12:41:52+07:00"
+timestamp: "2026-12-27T09:26:08+07:00"
 created_at: "2026-12-04T23:50:33+07:00"
-updated_at: "2026-12-24T12:41:52+07:00"
-version: "2.0.0"
+updated_at: "2026-12-27T09:26:08+07:00"
+version: "3.0.0"
 status: "active"
 owner: "main-director"
 language_id: "c-cpp"
@@ -190,11 +190,11 @@ sources:
 
 | แทร็ก (`trackId`) | `workbenchMode` | กลุ่มผู้เรียนเป้าหมาย | ขอบเขต |
 | :--- | :---: | :--- | :--- |
-| **`nu-303203`** *(เรือธงใหม่)* | `"hybrid"` | นิสิตวิศวกรรมไฟฟ้า ม.น. ที่เรียนวิชา 303203 โดยตรง | Part 1 C (`Stage 0`–`4`, Lab 1–4 + Appendix ASCII) → Part 2 IoT (`Stage 5`–`8`, Lab 5–7 · Dual-Board Compat `NodeMCU V.3 ↔ ESP32`) |
-| **`university-c`** *(คง URL เดิม)* | `"code-and-memory"` | ผู้เรียน Core C Mastery ตั้งแต่ 0 ถึงโครงสร้างข้อมูล | `Stage 0`–`6` ปรับเป็น Atomic Sub-Lessons + `exercises[]` 4–8 ข้อ/บท |
-| **`iot`** *(คง URL เดิม)* | `"code-and-circuit"` | ผู้เรียน ESP32 IoT Engineering ต่อยอด `305432` | `Stage 0`–`6` ปรับเป็น Atomic Sub-Lessons + `exercises[]` 4–8 ข้อ/บท |
+| **`nu-303203`** *(เรือธงใหม่)* | `"hybrid"` | นิสิตวิศวกรรมไฟฟ้า ม.น. ที่เรียนวิชา 303203 โดยตรง | Part 1 C (`Stage 0`–`4`, Lab 1–4 + Appendix ASCII) → Part 2 IoT (`Stage 5`–`10`, Lab 5–9 + Bibliography · Dual-Board Compat `NodeMCU V.3 ↔ ESP32`) |
+| **`university-c`** *(คง URL เดิม)* | `"code-and-memory"` | ผู้เรียน Core C Mastery ตั้งแต่ 0 ถึง Capstone | `Stage 0`–`8` (Contract v2 · Atomic Sub-Lessons + `exercises[]` + Multi-File C & Defense) |
+| **`iot`** *(คง URL เดิม)* | `"code-and-circuit"` | ผู้เรียน ESP32 IoT Engineering ต่อยอด `305432` | `Stage 0`–`8` (Contract v2 · Atomic Sub-Lessons + `exercises[]` + Bench Tier 3 & Cloud Protocols) |
 
-### 5.2 แผนที่บทเรียน NU 303203 Hybrid Lab Track (`Stage 0`–`8`)
+### 5.2 แผนที่บทเรียน NU 303203 Hybrid Lab Track (`Stage 0`–`10`)
 
 | Stage | โหมดหลัก | เอกสารต้นทาง (`Manual_303203_LAB_md`) | หัวข้อและการทดลองย่อยบังคับ |
 | :---: | :---: | :--- | :--- |
@@ -207,6 +207,8 @@ sources:
 | **Stage 6** | `code-and-circuit` | `lab-05.md` | การทดลองที่ 5: `Lab05-1`..`Lab05-3` (รีเลย์ SPDT Active-Low, `PC617`, `1N4007` Flyback, Serial Control) + แบบฝึกท้ายบท |
 | **Stage 7** | `code-and-circuit` | `lab-06.md` | การทดลองที่ 6: `Lab06-1`..`Lab06-3` (DC Motor, PWM, ชุดเฟือง 4:1/80:1, H-Bridge, `L298N`, `I2C LCD` `0x27`) + แบบฝึกท้ายบท |
 | **Stage 8** | `code-and-circuit` | `lab-07.md` | การทดลองที่ 7: `Lab07-1`..`Lab07-2` (LDR, `LM393`, ADC 10-bit vs 12-bit, สมการ Lux + `I2C LCD`) + แบบฝึกท้ายบท |
+| **Stage 9** | `code-and-circuit` | `lab-08.md` | การทดลองที่ 8: ThingSpeak Cloud (`secrets.h`, `ESP8266WiFi.h`/`WiFi.h`, `WiFiClient`, `writeField`/`setField`/`writeFields`, LDR + Lamp, 3-field Exercise) · Bench Tier 3 |
+| **Stage 10** | `code-and-circuit` | `lab-09.md` + `bibliography.md` | การทดลองที่ 9: Blynk IoT (`BlynkSimpleEsp8266.h`/`BlynkSimpleEsp32.h`, `V0–V4`, Direct Digital Pin `2` Active-LOW vs ESP32 Active-HIGH, L298N `V3`/Slider Pin `4` + Errata `ENA` PWM, LDR Gauge `A0`, `BlynkTimer` แก้ flood `10 ms`, 3-field Exercise) · Bench Tier 3 |
 
 ### 5.3 เมทริกซ์พฤติกรรมจริง 4 แกนของโหมดความลึก (`พื้นฐาน / ลงลึก / มืออาชีพ`)
 
