@@ -1,19 +1,43 @@
 ---
 title: "CHANGELOG"
-timestamp: "2026-12-27T18:00:20+07:00"
+timestamp: "2026-12-28T05:37:36+07:00"
 created_at: "2026-12-04T03:40:27+07:00"
-updated_at: "2026-12-27T18:00:20+07:00"
-version: "3.3.0"
+updated_at: "2026-12-28T05:37:36+07:00"
+version: "3.5.0"
 status: "active"
 owner: "main-director"
 assembly_source: "docs/changelog/YYYY-MM/"
 generator: "tools/docs/assemble-changelog.mjs"
-source_sha256: "9e1fb57c9751488fdf35e7a62255d0c9e377d23c3358af47b6fa0654254d5de0"
+source_sha256: "0d36e336f1eef5ffc48ab360068e331a60baedd97475e17679c8323c9fd9e470"
 ---
 
 # Changelog
 
 บันทึกการเปลี่ยนแปลงระดับ Release / Milestone ของคลัง `computer-programming/` ประกอบอัตโนมัติด้วย `pnpm docs:sync` จาก Change Record ใน `docs/changelog/YYYY-MM/` (เรียงใหม่ → เก่าตาม `timestamp`, โซนเวลา `+07:00`) ห้ามแก้ไฟล์นี้ด้วยมือ ให้เพิ่ม Change Record ฉบับใหม่ตาม `docs/changelog/README.md` แทน (บันทึกฉบับเต็มเป็นเอกสารส่วนตัวใน `.gitignore` จึงแสดงเป็นพาธ ไม่ใช่ลิงก์)
+
+## [3.5.0] - 2026-12-28T05:37:36+07:00 (Wave 27 Sign-Off: Machine Theater, Build Pipeline, Thai Compiler Doctor, Progressive De-Scaffolding, 4 MDX Primitives & 13 Interactive Explorables)
+
+- **Record ID:** `CR-20261228-0537`
+- **Phase:** Phase 3.5 (PHASE-03.5) / Wave 27 (Machine Theater, Progressive De-Scaffolding & Data-Driven Media Primitives)
+- **Category:** `added`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-28-0537-wave-27-theater-doctor-descaffolding-media.md`
+
+ปิด Wave 27 ครบ 100% (DR-W27-004 · FR-P35-VIS-001, FR-P35-DESCAF-001 และ FR-P35-MEDIA-001 Verified): สร้าง MachineTheater และ BuildPipelineTheater ซิงก์ทุกขั้นจากโค้ดจริงใน Workbench, สร้าง Thai Compiler Doctor ครอบคลุม 143 รหัสจริงจากตัวแปลภาษา (MISSING 0 รายการ) พร้อม Progressive De-Scaffolding 3 ระดับและธง Clang -Wall -Wextra แบบ opt-in ใน Stage 6 ถึง 8, เพิ่ม 4 Data-Driven MDX Primitives (StepWalkthrough, CompareCode, CodeAnatomy, IpoPlanner) และอัปเกรดเป็น 13 Interactive Explorables (0 Preview, ลบ Preview.tsx ลด biome-ignore เหลือ 53), ปิดข้อสังเกต DR-W27-002 ครบ 5/5 และ DR-W27-003 (W27-V01, W27-V02) ครบ 2/2: ผ่าน Local (verify:all 116+ docs 0 errors, typecheck 7/7 + e2e, 2,048/2,048 Vitest x2, 57/57 routes + 7/7 bundle, 589/589 E2E, Next worker chunk 39,531 B gz < 200 KB, buildPreviewRegistry 84,729 B gz < 120 KB), Clean Public /tmp Clone (975 files, Exit 0) และ Live 3-Viewport Visual QA (0 console errors, 0 SVG overlaps, 0 overflow)
+
+---
+
+## [3.4.0] - 2026-12-28T02:29:01+07:00 (Wave 26 Sign-Off: Modular Refactor, Preview Registry 3x Budget, Systems C Engine (snprintf/union/goto/narration) & IoT Safety (EC1/Hysteresis/Fail-Safe))
+
+- **Record ID:** `CR-20261228-0229`
+- **Phase:** Phase 3.5 (PHASE-03.5) / Wave 26 (Architecture Refactor, Systems C Engine & IoT Safety)
+- **Category:** `changed`
+- **Status:** `completed`
+- **Change Record ฉบับเต็ม:** `docs/changelog/2026-12/2026-12-28-0229-wave-26-refactor-systems-c-iot-safety.md`
+
+ปิด Wave 26 ครบ 100% (DR-W26-003 · FR-P35-ARCH-001 และ FR-P35-ENG-001 Verified): แยกโมดูลไฟล์ใหญ่ครบ 3 ชุดโดยไม่เกิด regression (interpreter.ts 2,746 → 1,033 LOC + 5 โมดูล, Workbench.tsx 1,503 → 181 LOC + 4 โมดูล, SpecCard.tsx 1,460 → 84 LOC + 4 โมดูล SVG), ปรับ buildPreviewRegistry ลดขนาดจาก 97,874 → 84,729 B gzipped (165+ ศัพท์หลากหลาย 91,023 B gz, หน้าใหญ่สุด 5,935 B raw), เพิ่ม snprintf(), union แบบ Little-Endian, goto/label ปิด shortcut parser.ts:21 (8 → 7), StepNarration แบบ ASCII สำหรับ Machine Theater ใน Wave 27, ปิด EC1 ซ่อนแผง Blynk บนบทที่ไม่ใช้ Blynk, เพิ่ม analyzeRelayHysteresis() และ checkSensorSanity(), และปิดข้อสังเกต DR-W26-002 ครบทั้ง 5 รายการ (W26-P1-01..04, W26-P2-01): ผ่าน Local (verify:all 115 docs 0 errors, typecheck 7/7 + e2e, 2,014/2,014 Vitest x2, 57/57 routes + 7/7 bundle, 568/568 E2E · worker 40,258 B gz < 200 KB), Clean Public /tmp Clone (958 files, 2,012 passed | 2 skipped, Exit 0) และ Live 3-Viewport QA (0 console errors, 0 overflow)
+
+---
 
 ## [3.3.0] - 2026-12-27T18:00:20+07:00 (Wave 25 & PHASE-03 Sign-Off: nu-303203 Stage 9–10 (Lab 8 ThingSpeak & Lab 9 Blynk), 11-Stage Rail & Full Phase 3 Closeout)
 

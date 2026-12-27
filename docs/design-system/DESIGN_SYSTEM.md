@@ -1,9 +1,9 @@
 ---
 title: "ระบบการออกแบบและมาตรฐาน UI/UX มาตรฐาน /unslop (Design System)"
-timestamp: "2026-12-24T12:41:52+07:00"
+timestamp: "2026-12-28T03:37:04+07:00"
 created_at: "2026-12-04T03:31:58+07:00"
-updated_at: "2026-12-24T12:41:52+07:00"
-version: "2.0.0"
+updated_at: "2026-12-28T03:37:04+07:00"
+version: "3.0.0-ratified"
 status: "active"
 owner: "design-architect"
 sources:
@@ -377,3 +377,84 @@ sources:
 ### 6.6 Learner-Friendly Copy, Quiet Evidence Honesty & Calm Codex Toast
 - ล้างคำศัพท์ระบบภายใน (`executionProfile`, `Track ...`, `CARD-*`, `"ชิ้นส่วน cp-"`) ออกจากคอมเมนต์โค้ดตั้งต้นและป้ายหลักของผู้เรียน คงความซื่อสัตย์ของหลักฐาน `E1`–`E3` ไว้ใน tooltip, ผลตรวจ, สมุดบันทึกแล็บ และโหมด `ลงลึก`/`มืออาชีพ`
 - **Calm Codex Toast (Wave 16):** การแจ้งเตือนปลดล็อกความรู้ใหม่ใน `/codex` ใช้แถบนิ่งมุมล่างชั่วคราว ไม่มีเสียง ไม่มี confetti และเคารพ `prefers-reduced-motion`
+
+---
+
+## 7. ส่วนขยาย Design System v3: "Precision Instrument & Tactile Workbench" (`PHASE-03.5` · Wave 27.5 · `DR-P35-DS3-001 rev 1.1 · Owner Ratified`)
+
+ส่วนนี้ขยายมาตรฐาน §§1–6 (คงความเข้มงวดของ `/unslop`, `unslop.grit`, `unslop-css.grit` และ WCAG 2.1 AA/AAA ครบ 100%) เพื่อยกระดับแพลตฟอร์มจากความรู้สึกระนาบแบนของกระดาษแปะเว็บ ไปสู่ **เครื่องมือวัดวิศวกรรมที่จับต้องได้คู่สมุดบันทึกภาคสนาม** โดยกำหนดเป็น **Wave 27.5 (`FR-P35-DS3-001`)** คั่นหลังปิด Wave 27 และก่อนเข้า Wave 28
+
+### 7.1 ทิศทาง 5 บรรทัดฉบับ v3 และสถาปัตยกรรม 2 โซน (Dual-Zone Surface Model)
+
+1. **Product:** แพลตฟอร์มฝึกเขียนภาษา C และ Embedded IoT จากศูนย์สู่ระดับศาสตราจารย์สำหรับนิสิตวิศวกรรมไทย รวมบทเรียนสองภาษา, `<MachineTheater />`, ตัวแกะรอยหน่วยความจำ, บอร์ด ESP32 จำลอง และมาสคอตเจ้ากบไว้ในโต๊ะทดลองเดียว
+2. **Character (v3):** `แม่นยำแบบเครื่องวัด, กดติดมือ, อ่านสบายตา` (`instrument-grade, tactile, calm` · โทนวิศวกรจริงจัง ไม่ใช่เกมจ๋า)
+3. **World (Dual-Zone Separation):** แยกพื้นที่อย่างชัดเจน 2 โซนเพื่อไม่ทำลายความสงบของหน้าอ่านบทความ:
+   - **Reading Spine (สมุดบันทึกภาคสนาม):** พื้นหลัง `bgCanvas` (`#F7F4EE` Light / `#121417` Dark · ล็อกตรงกับ E2E เดิม), ข้อความ ตาราง และโค้ดบล็อกยังคงเรียบสงบ **ห้ามซ้อนเงาการ์ดหลายชั้น** และไม่มีลวดลายกริดใต้ย่อหน้า
+   - **Instrument Stage & Tactile Workbench (หน้าปัดเครื่องมือวัด):** การ์ดเลือกแทร็ก, โต๊ะทดลอง, `<MachineTheater />`, `<BuildPipelineTheater />`, `FlowchartView`, `PointerDiagram`, `Frame`, `Explorables` และ `Esp32Breadboard` ใช้ Surface Step ที่คมขึ้น + Neutral Physical Elevation ชั้นเดียว + ขอบ Bezel ละเอียด + พื้นผิวกริดจุดวิศวกรรมแบบ SVG (`16×16 px` pitch) เพื่อแยกส่วนอ่านกับส่วนทดลองได้ทันทีในพริบตา
+4. **Moments (3 จุดโฟกัสหลัก):** (1) โต๊ะทดลอง ESP32, Memory & `<MachineTheater />` Stage (สีมาจากสัญญาณไฟฟ้าและบัสข้อมูลจริง), (2) เวทีติวเตอร์เจ้ากบพร้อมลายเส้นบึงบัว, และ (3) **Expandable Instrument Canvas** ที่กดขยายแผนภาพ Flow/Circuit/Pointer เป็น Modal เต็มจอได้
+5. **Signature:** คงเอกลักษณ์เดียวเดิมคือ **เส้นสัญญาณ Logic Trace & Pin Tag ประจำจุด** (`GPIO 23` · `E1–E3` · เส้นขีดใต้คำศัพท์ IPA)
+
+### 7.2 แผนโทเคน v3: Surface Separation, Neutral Physical Elevation & Fine Bezel (แกน A · Option A Ratified)
+
+*(หมายเหตุ: ค่าใน §§2.1–2.5 ยังคงเป็น SSOT ที่ตรงกับ `packages/design-tokens/tokens.json` ปัจจุบันจนกว่า Worker Wave 27.5 จะอัปเดต `tokens.json`, `packages/design-tokens/src/index.ts`, `tools/docs/generate-tokens.mjs` และ §2 พร้อมกันในรอบเดียวเพื่อให้ `packages/design-tokens/src/index.test.ts` และ `/docs/design-system` ซิงก์ 100%)*
+
+| บทบาทโทเคน v3 | ปลายทาง CSS / Token Key | ค่าอนุมัติ Light (Paper Workbench) | ค่าอนุมัติ Dark (Oscilloscope) | เงื่อนไข `/unslop`, Zero-Bloat & E2E Lock |
+| :--- | :--- | :--- | :--- | :--- |
+| **Canvas (ล็อกคงเดิม)** | `bgCanvas` | `#F7F4EE` (คงเดิม) | `#121417` (คงเดิม) | ล็อกตรงกับ `tests/e2e/responsive.spec.ts` |
+| **Surface (Option A อนุมัติ)** | `bgSurface` | `#FFFFFF` (ปรับจาก `#FDFBF7`) | `#1B1F26` (ปรับจาก `#181B20`) | ตัดชัดบน `bgCanvas`, ตรวจ WCAG AA ≥ `4.5:1` / `textPrimary` AAA ≥ `7.0:1` |
+| **Raised (Option A อนุมัติ)** | `bgRaised` | `#EFE9DF` (คงเดิม) | `#252B35` (ปรับจาก `#22262D`) | แยกชั้นจาก `bgSurface` ชัดขึ้นในโหมดมืด |
+| **Fine Control Bezel Border** | `colorMix.borderBezel` (`--color-border-bezel`) | `textPrimary` `16%` | `textPrimary` `16%` | เส้นขอบคมละเอียด `1 px` (ไม่หนาเทอะทะ) แยกปุ่มจาก `borderHairline` `8%` |
+| **Instrument Grid Dot** | `colorMix.gridDot` (`--color-grid-dot`) | `textPrimary` `8%` | `textPrimary` `10%` | ใช้เฉพาะใน SVG `<pattern>` `16×16 px` **ห้ามใช้ CSS `radial-gradient` (`unslop-css.grit` บล็อก gradient ทุกชนิด)** |
+| **Card Elevation (Single Layer)** | `elevation.*.card` (`--elevation-card`) | `0 1px 2px rgba(28, 25, 21, 0.06)` | `inset 0 1px 0 rgba(236, 239, 244, 0.07)` | เงาชั้นเดียวคมชัด, ห้ามซ้อนเงาหลายชั้น, `0` glow (`0 0 blur`) |
+| **Tactile Control Bezel (`≤ 2 px`)** | `elevation.*.control` (`--elevation-control`) | `0 1px 0 rgba(28, 25, 21, 0.08), inset 0 -2px 0 rgba(28, 25, 21, 0.12)` | `inset 0 1px 0 rgba(236, 239, 244, 0.11), inset 0 -2px 0 rgba(0, 0, 0, 0.45)` | สันล่างกายภาพ **`≤ 2 px`** สไตล์สวิตช์ Braun/Oscilloscope, ห้ามปุ่มนูน `3–4 px` แบบเกมมือถือ |
+| **Pressed Control State** | `elevation.*.controlPressed` (`--elevation-control-pressed`) | `inset 0 1px 2px rgba(28, 25, 21, 0.14)` | `inset 0 1px 2px rgba(0, 0, 0, 0.50)` | ใช้คู่กับ `active:translate-y-px` และ `active:scale-[0.98]` |
+| **Recessed Stage Well** | `elevation.*.stage` (`--elevation-stage`) | `inset 0 1px 2px rgba(28, 25, 21, 0.06)` | `inset 0 1px 2px rgba(0, 0, 0, 0.35)` | บ่อลึกของ Instrument Canvas ไร้ blur หนัก |
+
+- **ความสอดคล้องของ `@cp/circuit-sim` (`DR-W2-002`):** `packages/circuit-sim/src/elements/styles.ts` คงรูปแบบ inline `CSSProperties` (ไม่เพิ่ม Tailwind เข้าแพ็กเกจ) แต่ดึง `var(--elevation-card)`, `var(--elevation-control)`, `var(--elevation-stage)` และ `var(--color-border-bezel)` จากชุดโทเคนเดียวกัน พร้อมจุดกริด SVG `16×16 px` ใน `BoardSvg`
+
+### 7.3 Shared Tactile UI Primitives & Button Ergonomics (แกน B · Option A Ratified)
+
+สกัดคอมโพเนนต์กลางขนาดกะทัดรัดใต้ `apps/web/components/ui/` เพื่อลดการคัดลอกสตริงคลาสปุ่มซ้ำกว่า 30 ไฟล์ และยกระดับความง่ายในการกด:
+
+1. **`Button` / `controlClass` (แยกน้ำหนัก Primary 2 บริบทชัดเจนตาม Option A + Bezel กายภาพ `≤ 2 px`):**
+   - **Hero CTA (`เริ่มเรียน Stage 0` หน้าแรก):** ใช้ **`bg-ink-primary text-canvas`** เพื่อบุคลิกสุขุมจริงจัง + `--elevation-control` (ขอบล่าง `≤ 2 px`) + `active:translate-y-px`, ความสูงขั้นต่ำ Mobile `44 px` (`min-h-11`), Desktop/Tablet **`44 px`**
+   - **Workbench Primary Action (`รันโค้ด`):** ใช้ **`bg-accent text-on-accent`** เป็นจุดสั่งงานหลักเพียงจุดเดียวของหน้าโต๊ะทดลอง + `--elevation-control` (ขอบล่าง `≤ 2 px`) + `active:translate-y-px`, ความสูงขั้นต่ำ Mobile `44 px`, Desktop/Tablet **`40–44 px`** (`min-h-10` / `min-h-11`)
+   - **Secondary (`ตรวจชุดทดสอบ`, `ถัดไป/ย้อนกลับ`, `ฟังเสียง`, `ขยายเต็มจอ`):** พื้น `bg-surface` / `bg-raised`, ขอบละเอียด `1 px` `border-bezel` (`16%`), มี `--elevation-control` (`≤ 2 px`), Hover เปลี่ยนขอบเป็น `border-accent`, ความสูงขั้นต่ำ Mobile `44 px`, Desktop/Tablet **`36–40 px`** (`min-h-9` / `min-h-10`)
+   - **Subtle (`คืนโค้ดตั้งต้น`, ลิงก์ TopBar, ปุ่มปิด Dialog):** ไร้เงาตอนนิ่งเพื่อคง Chrome เงียบสงบ, แสดง `bg-raised` เมื่อ Hover, ความสูงขั้นต่ำ Mobile `44 px`, Desktop/Tablet **`36 px`** (`min-h-9`)
+   - **ข้อห้ามสไตล์ปุ่ม:** ล็อกขอบล่างกายภาพไม่เกิน **`2 px`** สไตล์สวิตช์เครื่องมือวัด Braun / Oscilloscope **ห้ามทำปุ่มนูนหนา `3–4 px` แบบเกมมือถือ (เช่น Duolingo)** และยกเลิกปุ่มเตี้ย `32 px` บน Desktop (`FocusSwitch` และ `ThemeToggle` ปรับขึ้นเป็น `36 px` `min-h-9` / `size-9`)
+2. **`SegmentedControl`:** รางพื้นลึก `bg-deepest border-hairline` + ตัวเลือกที่ active ลอยด้วย `bg-surface text-ink-primary border-bezel shadow-[var(--elevation-card)]` (ใช้ร่วมกันใน `FocusSwitch`, `ThemeToggle`, `HomeEntry`, `WorkbenchEditorPane`, `WorkbenchResults`, `explorables/ui.tsx`, `CardDeck`)
+3. **`SurfaceCard`:** ใช้ `--elevation-card` ชั้นเดียวเฉพาะการ์ดหลักและแผงเครื่องมือ (ห้ามซ้อนการ์ดมีเงาใน Reading Spine) และเพิ่มขอบเลือก `border-accent ring-1 ring-accent` เมื่อการ์ดถูกเลือก
+4. **`HomeEntry` Stage Rail Ergonomics:** ขยายวงกลมด่านจาก `size-5` (`20 px` ชิด `gap-0`) เป็น **`size-6` (`24 px`) บน Mobile** (`11 × 24 = 264 px < 300 px` พอดีจอ `390 px` พร้อมเส้นเชื่อม `0` overflow) และ **`md:size-7` (`28 px`) บน Desktop/Tablet** (หรือ `size-6` บนการ์ดครึ่งแถว + `size-7` บนการ์ดเต็มแถว) โดยยังล็อกปุ่ม CTA บน `/` ให้อยู่เหนือเส้นพับ `< 900 px`
+
+### 7.4 Instrument Canvas Stage, Conditional Expand Full-View Modal & Visual Grammar Contract (แกน C & D · Conditional Option A Ratified)
+
+1. **`<InstrumentStage />` & `Dialog variant="stage"` (Conditional Option A เพื่อลดความรก):**
+   - ห่อหุ้มสื่อภาพและวงจรด้วยบ่อพื้นผิว `bg-deepest` + `--elevation-stage` + **SVG `<pattern>` จุดกริด `16×16 px` (`var(--color-grid-dot)`, `useId()` ป้องกัน ID ชนกัน)**
+   - ขยายความกว้างสูงสุดของแผนภาพที่ไม่ติดเพดาน `oneScreen`: `Frame.tsx` จาก `max-w-[560px]` → **`max-w-[680px]`** (คง `max-h-[520px]` เมื่อ `oneScreen={true}` เพื่อผ่าน `ergonomics.spec.ts`), `PointerDiagram` และ `FlowchartView` จาก `max-w-[440px]` → **`max-w-[600px]`**
+   - **เงื่อนไขการติดปุ่ม `ขยายเต็มจอ` (`Dialog variant="stage"`, `md:max-w-[1120px] md:max-h-[88dvh]`, APG focus-trap + `Escape` + return-focus):**
+     - **ติดถาวรบน 5 เวทีโต้ตอบหลัก:** `FlowchartView`, `PointerDiagram`, `<MachineTheater />`, `<BuildPipelineTheater />`, และ `Esp32Breadboard`
+     - **ใน `Frame.tsx` (แผนภาพในบทเรียน):** แสดงเป็น **ปุ่มไอคอนเงียบ ๆ** (`Maximize2Icon` `size={16}` `strokeWidth={1.5}` + `aria-label="ขยายแผนภาพเต็มจอ"`, ไม่ใส่ป้ายข้อความยาวซ้ำทุกภาพ) **เฉพาะแผนภาพที่สูงหรือแน่นจริง** (เช่น `height >= 260` หรือมี label ซับซ้อน) พร้อมคง hit-area **`≥ 44 px`** บนมือถือ
+     - **ไม่ติดบนวิดเจ็ตขนาดเล็ก:** ยกเว้น `IpoPlanner` และ `CompareCode` เพื่อลดความรกของปุ่ม
+2. **Visual Grammar Contract (ภาษาภาพเดียวสำหรับสื่อ Waves 27–32 ทั้งหมด รวมถึง `/map`, `/reference`, `Stage -1`, `/arena`, `18 Flat SVG Medals` และบทเรียน `Contract v3` ≥ 10 หน่วย/บท):**
+   - **Signal Color Semantics:** `paint.accent`/`paint.tint` = โฟกัส/เส้นทางกำลังรัน/ตัวชี้; `paint.high` = ลอจิก `HIGH` `3.3 V` / เงื่อนไข; `paint.low` = `LOW` `0 V` / `GND`; `paint.pass` = ผ่าน/`E1`; `paint.warn` = คำเตือน/`E3`/ISR; `paint.error` = อันตราย/Error/Dangling
+   - **Colorblind-Safe Dual Encoding:** ทุกสถานะต้องมีรูปทรง เส้นประ หรือป้ายข้อความกำกับคู่สีเสมอ (เส้นเดินจริงทึบ `2.5 px`, เส้นไม่เดินประ `3 4`, ลอจิกมีป้าย `1/0`, ผ่าน/พังมีไอคอนหรือคำกำกับ)
+   - **4-Level Stroke Scale:** `1 px` (กรอบรอง/ตาราง), `1.5 px` (กรอบอุปกรณ์/Lucide icons), `2 px` (สายวงจร/คลื่นสัญญาณ/บัส), `2.5 px` (เส้นทางที่กำลังรันจริง); วาดหัวลูกศรด้วย `<polygon>` เสมอ ห้าม `<marker id>`
+   - **Typography & Non-Collision:** ฐาน `fontSize={14}` บน `viewBox` `360–400` (`minFontPx ≥ 11 px` บน `390 px`), ตัดคำไทยผ่าน `wrap()`/`clip()` ใน `apps/web/lib/svg.ts`, เส้น marker ห้ามทับข้อความ, และทุกชิ้นเรียงลำดับ Header → Instrument Canvas → Status/Legend Footer เหมือนกันทั้งเว็บ
+   - **Flat SVG Medals (Wave 28):** ลายเส้น `strokeWidth={1.5}` สไตล์เดียวกับ `lotus-mark.svg`, โทนสีจากโทเคนเท่านั้น, ไม่มีสีรุ้ง ไม่มีเงาเรืองแสง ไม่มี 3D กาสิโน
+
+### 7.5 กฎน้ำหนักเบาไร้ Bloat (Zero-Bloat Performance Rule) และโทนวิศวกรจริงจังเชื่อมสู่ Wave 28 (Anti-Kiddie / Engineering-First Containment)
+
+1. **Zero-Bloat / เบาและลื่น (ห้ามโหลดเครื่อง):**
+   - **ห้ามใช้ `backdrop-filter: blur(...)` หนัก ๆ** (ฉากหลัง Modal ใช้ทึบโปร่งแสง `bg-deepest opacity-60` ตาม `Dialog.tsx` เดิม)
+   - **ห้ามซ้อน `box-shadow` ฟุ้งหลายชั้น** (ทุก elevation ใช้เงาชั้นเดียวคมชัดหรือ `inset` hairline)
+   - **ห้าม JS animation loop (`requestAnimationFrame` ที่วิ่งค้าง) หรือ particle effect** ใด ๆ; มิติและสัมผัสทั้งหมดต้องมาจาก surface step, SVG `<pattern>` `16×16 px` และ border/bezel token ล้วน ๆ
+2. **Anti-Kiddie / Engineering-First Containment (บังคับใช้ต่อเนื่องใน Wave 28 `FR-P35-GAME-001`):**
+   - **แยกพื้นที่เรียนออกจาก Gamification เด็ดขาด:** ในหน้าอ่านบทเรียน (`/learn/...`) และ Workbench หลัก **ห้ามวางตัวเลข XP, Daily Streak หรือเหรียญรางวัลปะปนเด็ดขาด** หน้าเรียนและ Workbench แสดงเฉพาะหลักฐานทางวิศวกรรมจริงเท่านั้น (`ผ่านชุดตรวจ`, ระดับหลักฐาน `E1–E3`, ตรา `Professor Defense`, และสถานะด่าน)
+   - **รวมศูนย์ความก้าวหน้าในหน้าเฉพาะทาง:** XP, 8 Engineering Ranks, 5-Axis Mastery Radar, 18 Flat SVG Medals และ Daily Streak + Freeze Shield ให้เก็บไว้เฉพาะในหน้าความก้าวหน้าเฉพาะ (`/map` หรือ `/progress`)
+   - **Quiet Study Mode & Sound Off by Default:** ผู้เรียนต้องเปิด **Quiet Study Mode** เพื่อซ่อนตัวเลข XP/Streak/Medals ทั้งหมดได้ตลอดเวลา และระบบเสียง feedback ต้อง **ปิดเป็นค่าเริ่มต้น (`soundEnabled: false`)**
+
+### 7.6 เกณฑ์ตรวจรับ Wave 27.5 (`FR-P35-DS3-001`)
+
+- **Above-the-Fold Lock (`1440×900`):** ปุ่ม CTA `"เริ่มเรียน Stage 0"` บน `/`, ผล `stdout` Stage 0 และ `LED1` ของ `IOT_STAGE0` (ใต้คำเตือน `floating-input`) ยังอยู่เหนือเส้นพับ `< 900 px` ทั้งหมด
+- **Side-by-Side Before/After Live Visual QA:** ตรวจจับภาพเปรียบเทียบ 3 ขนาดจอ (`1440×900`, `768×1024`, `390×844`) ครบ Light & Dark (และรองรับ Looped Thai / Colorblind-Safe ใน Wave 28): `0` console errors, `0` horizontal overflow, `>= 44 px` Mobile touch targets
+- **Guardrails:** `0` new npm dependencies, `0` `backdrop-filter: blur`, `0` Biome `unslop.grit` / `unslop-css.grit` diagnostics, WCAG `62+` pairs `0` failures (`≥ 4.5:1` AA, `textPrimary ≥ 7.0:1` AAA), worker `< 200 KB` gzipped, `buildPreviewRegistry` `< 120 KB` gzipped, max per-page raw JSON `< 120 KB`

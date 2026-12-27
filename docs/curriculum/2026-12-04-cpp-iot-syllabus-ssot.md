@@ -1,9 +1,9 @@
 ---
 title: "Curriculum Syllabus SSOT (v1.0-ready): 1 Core Standard C + Multi-Track (University C & ESP32 IoT) · 3 Mastery Tiers (Stage 0–8)"
-timestamp: "2026-12-27T09:26:08+07:00"
+timestamp: "2026-12-27T23:29:26+07:00"
 created_at: "2026-12-04T23:50:33+07:00"
-updated_at: "2026-12-27T09:26:08+07:00"
-version: "3.0.0"
+updated_at: "2026-12-27T23:29:26+07:00"
+version: "3.1.0"
 status: "active"
 owner: "main-director"
 language_id: "c-cpp"
@@ -221,3 +221,26 @@ sources:
 
 ### 5.4 มาตรฐานการเขียนและตรวจรับบทเรียน (Contract v2)
 รายละเอียดเช็กลิสต์บังคับ **`Lesson Authoring & QA Contract v2`** สำหรับ Wave 17–20 อยู่ใน [2026-12-24-hotfix-deep-overhaul-ssot.md](../sprints/2026-12-24-hotfix-deep-overhaul-ssot.md) §4
+
+---
+
+## 6. ส่วนขยายหลักสูตร v3 (`PHASE-03.5`): Zero-Barrier Pre-Flight, Progressive De-Scaffolding และ Industrial Systems C
+
+### 6.1 บทนำพิเศษสำหรับผู้เริ่มต้นจากศูนย์ (`Stage -1`)
+- เปิดทางเข้า **"ก่อนแตะคีย์บอร์ดครั้งแรกในชีวิต"** (`Stage -1` / Pre-Flight Onboarding) ปูพื้นฐานฮาร์ดแวร์คอมพิวเตอร์, ไฟล์, ข้อความเทียบกับโค้ด, การอ่านคำสั่ง C 15 คำหลักโดยไม่พึ่งทักษะภาษาอังกฤษ และกับดักการสลับคีย์บอร์ดไทย-อังกฤษ (`{ } ; & | ~` เทียบตัวอักษรไทย)
+
+### 6.2 แผนผังการถอดล้อช่วยพยุงตามด่าน (Progressive De-Scaffolding)
+
+| ช่วงด่าน | ตัวช่วยภาพและคำแปล Error | รูปแบบโจทย์และเกณฑ์ตัวแปลภาษา |
+| :---: | :--- | :--- |
+| **`Stage -1` ถึง `Stage 2`** | เปิด `<MachineTheater />`, `Thai Compiler Doctor` และ `<IpoPlanner />` เต็มรูปแบบ | PRIMM + Parsons + แบบฝึกมีโครงนำทางครบ |
+| **`Stage 3` ถึง `Stage 5`** | แสดง `ข้อความจากตัวแปลภาษา` ดิบขึ้นก่อน พับคำแปลภาษาไทยไว้ให้กดเปิดเมื่อติดจริง | แบบฝึกแก้และสร้างเองควบคู่การไล่หน่วยความจำ |
+| **`Stage 6` ถึง `Stage 8`** *(และ `nu-303203` `9-10` Tier 3)* | โหมดสนามจริง (Production Mode) | บังคับ Clang WASM `-Wall -Wextra` (`0` warnings ในสาย C) + โจทย์ **Legacy Debug** (อ่านซ่อมโค้ดเก่า) และ **Spec-Only Capstone** (ไร้คอมเมนต์ `// TODO`) |
+
+### 6.3 เสาหลัก Industrial & Systems C และความปลอดภัย IoT ระดับจริง (Tier 3 / Pro)
+- **IoT Memory & Control Safety:** ใช้ `snprintf()` คู่บัฟเฟอร์ `char[]` คงที่แทนการต่อ Arduino `String` ใน `loop()` (กัน Heap Fragmentation) พร้อม **Hysteresis (Deadband)** ป้องกันรีเลย์ดีดรัว, **Sensor Sanity Check** และ **Fail-Safe State**
+- **Systems C Foundations:** Binary Framing + Endianness + CRC-16 (`union`), Lock-Free Ring Buffer + Critical Section/Atomicity (ย้ำว่า `volatile` ไม่กัน Race Condition), Single-Exit `goto cleanup`, Fixed-Point Math (`mV` จำนวนเต็มเทียบกับกับดัก IEEE-754 `float`), และ Undefined Behavior ใต้ `-O0` เทียบ `-O2`
+
+### 6.4 มาตรฐานคลังศัพท์ v2 และ `Contract v3` (`Zero-Fluff 3x Standard`)
+- **คลังศัพท์ v2 (`160+` คำ):** ทุกคำที่มี `everydayAnalogyTh` ต้องระบุ `analogyLimitTh` ("จุดที่ภาพเปรียบเทียบจบลงและของจริงต่างออกไป") และ `readAloudThaiTipTh` โดยบังคับตรวจผ่าน JSON Schema
+- **`Contract v3`:** วัดความสมบูรณ์ของบทเรียนด้วยความหนาแน่นของสื่อภาพ/โต้ตอบที่พิสูจน์ได้ **`≥ 10` หน่วยต่อบทเรียน** (ผ่าน `<MachineTheater />`, `<BuildPipelineTheater />`, `<StepWalkthrough />`, `<CompareCode />`, `<CodeAnatomy />` และแผนภาพ SVG) คู่กับเนื้อหาที่กระชับไม่มีน้ำ ห้ามยืดจำนวนตัวอักษรโดยไม่เพิ่มความเข้าใจ
