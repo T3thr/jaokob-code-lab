@@ -2,7 +2,7 @@ import { NU_COMPAT, STRICT_REJECT } from "../core/nu-compat.ts";
 import type { DiagnosticItem } from "../core/port.ts";
 import type { Expr, Initializer, Param, Program, Stmt, VarDecl } from "./ast.ts";
 import type { Token } from "./lexer.ts";
-import { type CType, layoutStruct, NAMED_TYPES, type NetObjectKind, sizeOf, T, typeName } from "./types.ts";
+import { type CType, layoutStruct, layoutUnion, NAMED_TYPES, type NetObjectKind, sizeOf, T, typeName } from "./types.ts";
 
 const SPECIFIER_WORDS = new Set([
   "void",
@@ -18,8 +18,7 @@ const SPECIFIER_WORDS = new Set([
   "_Bool",
 ]);
 const QUALIFIERS = new Set(["const", "volatile"]);
-// shortcut: no union or goto (DR-W5-005: no Stage 4–6 lesson or NU 303203 lab uses them), add union with a Phase 3+ protocol-frame lesson and goto only if a lesson teaches single-exit cleanup (goto fail)
-const UNSUPPORTED = new Set(["union", "goto", "register", "auto", "inline"]);
+const UNSUPPORTED = new Set(["register", "auto", "inline"]);
 const NET_OBJECT_NAMES = new Set<NetObjectKind>([
   "WiFiClient",
   "WiFiClientSecure",
@@ -48,6 +47,8 @@ export const KEYWORDS: ReadonlySet<string> = new Set([
   "continue",
   "return",
   "struct",
+  "union",
+  "goto",
   "typedef",
   "sizeof",
   "true",
@@ -102,6 +103,7 @@ export function parse(
   let pos = 0;
   const typedefs = new Map<string, CType>();
   const structs = new Map<string, CType>();
+  const unions = new Map<string, CType>();
   const enums = new Map<string, CType>();
   if (cxx) {
     typedefs.set("byte", T.uint8);
@@ -222,6 +224,7 @@ export function parse(
     (SPECIFIER_WORDS.has(token.text) ||
       QUALIFIERS.has(token.text) ||
       token.text === "struct" ||
+      token.text === "union" ||
       token.text === "enum" ||
       token.text === "static" ||
       token.text === "extern" ||
@@ -304,7 +307,10 @@ export function parse(
         next();
       } else if (token.text === "struct" && !base && words.length === 0) {
         next();
-        base = parseStructSpec();
+        base = parseRecordSpec("struct");
+      } else if (token.text === "union" && !base && words.length === 0) {
+        next();
+        base = parseRecordSpec("union");
       } else if (token.text === "enum" && !base && words.length === 0) {
         next();
         base = parseEnumSpec();
@@ -342,29 +348,31 @@ export function parse(
     return { type: type as CType, isConst, isStatic, isExtern };
   }
 
-  function parseStructSpec(): CType {
-    return nested(parseStructBody);
+  function parseRecordSpec(kind: "struct" | "union"): CType {
+    return nested(() => parseRecordBody(kind));
   }
 
-  function parseStructBody(): CType {
+  function parseRecordBody(kind: "struct" | "union"): CType {
+    const table = kind === "struct" ? structs : unions;
+    const layout = kind === "struct" ? layoutStruct : layoutUnion;
     const tagToken =
-      peek().kind === "ident" && !isPunct("{") ? identifier("a struct name") : undefined;
+      peek().kind === "ident" && !isPunct("{") ? identifier(`a ${kind} name`) : undefined;
     const tag = tagToken?.text;
-    const known = tag ? structs.get(tag) : undefined;
+    const known = tag ? table.get(tag) : undefined;
     if (!accept("{")) {
       if (known) return known;
-      if (!tag) return fail("expected '{' after 'struct'");
-      const forward = layoutStruct(tag, []);
-      structs.set(tag, forward);
+      if (!tag) return fail(`expected '{' after '${kind}'`);
+      const forward = layout(tag, []);
+      table.set(tag, forward);
       incomplete.add(forward);
       return forward;
     }
-    // A forward-declared struct is completed in place, so earlier pointers to it see the fields.
-    const struct = known && incomplete.has(known) ? known : layoutStruct(tag ?? "", []);
-    if (tag) structs.set(tag, struct);
+    // A forward-declared struct or union is completed in place, so earlier pointers see the fields.
+    const record = known && incomplete.has(known) ? known : layout(tag ?? "", []);
+    if (tag) table.set(tag, record);
     // In C++ (Arduino sketches) the tag alone names the type: `Output OUTPUTS[]`.
-    if (tag && cxx) typedefs.set(tag, struct);
-    incomplete.add(struct);
+    if (tag && cxx) typedefs.set(tag, record);
+    incomplete.add(record);
     const members: Param[] = [];
     while (!accept("}")) {
       const { type } = parseTypeSpec();
@@ -375,9 +383,9 @@ export function parse(
       } while (accept(","));
       expect(";");
     }
-    Object.assign(struct, layoutStruct(tag ?? "struct <anonymous>", members));
-    incomplete.delete(struct);
-    return struct;
+    Object.assign(record, layout(tag ?? `${kind} <anonymous>`, members));
+    incomplete.delete(record);
+    return record;
   }
 
   function parseEnumSpec(): CType {
@@ -488,7 +496,7 @@ export function parse(
     let object = type;
     while (object.kind === "array") object = object.of;
     if (!allowIncomplete && incomplete.has(object))
-      fail(`unknown struct '${typeName(object)}' (define its fields before using it)`, nameToken);
+      fail(`unknown ${object.kind} '${typeName(object)}' (define its fields before using it)`, nameToken);
     const isConst = pointerConst ?? false;
     return {
       name,
@@ -829,6 +837,12 @@ export function parse(
           expect(";");
           return token.text === "break" ? { kind: "break", ...at } : { kind: "continue", ...at };
         }
+        case "goto": {
+          next();
+          const target = identifier("a label name");
+          expect(";");
+          return { kind: "goto", label: target.text, ...at };
+        }
         case "return": {
           next();
           if (accept(";")) return { kind: "return", ...at };
@@ -842,6 +856,14 @@ export function parse(
             token,
             "unsupported",
           );
+      }
+      if (!KEYWORDS.has(token.text) && isPunct(":", peek(1))) {
+        const name = next().text;
+        next();
+        const stmt: Stmt = isPunct("}")
+          ? { kind: "empty", line: peek().line, col: peek().col }
+          : parseStatement();
+        return { kind: "label", name, stmt, ...at };
       }
       if (isTypeStart()) {
         const base = parseTypeSpec();

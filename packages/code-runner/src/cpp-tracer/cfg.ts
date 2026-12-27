@@ -18,6 +18,8 @@ export type CfgNodeKind =
   | "case"
   | "break"
   | "continue"
+  | "label"
+  | "goto"
   | "return";
 
 export interface CfgNode {
@@ -86,6 +88,8 @@ function functionCfg(
   const nodes: CfgNode[] = [];
   const edges: CfgEdge[] = [];
   const ends: Exit[] = [];
+  const labelNodes = new Map<string, string>();
+  const pendingGotos: { from: string; label: string }[] = [];
 
   const add = (kind: CfgNodeKind, at: At, { text, endLine }: Text, stepped = true): string => {
     const id = `n${nodes.length}`;
@@ -184,6 +188,16 @@ function functionCfg(
         (s.kind === "break" ? jumps.breaks : jumps.continues).push({ from });
         return [];
       }
+      case "label": {
+        const id = follow(entry, "label", s, { text: `${s.name}:`, endLine: s.line }, false);
+        labelNodes.set(s.name, id);
+        return statement(s.stmt, [{ from: id }], jumps);
+      }
+      case "goto": {
+        const from = follow(entry, "goto", s, source.statement(s));
+        pendingGotos.push({ from, label: s.label });
+        return [];
+      }
       case "return":
         ends.push({ from: follow(entry, "return", s, source.statement(s)) });
         return [];
@@ -194,6 +208,10 @@ function functionCfg(
   // Outside any loop or switch `break` has nowhere to go; the tracer then just leaves the function.
   const loose: Jumps = { breaks: ends, continues: ends };
   const fallsOff = sequence(fn.body ?? [], [{ from: start }], loose);
+  for (const jump of pendingGotos) {
+    const target = labelNodes.get(jump.label);
+    if (target) edges.push({ from: jump.from, to: target });
+  }
   const closing = { line: fn.endLine, col: 1 };
   follow([...fallsOff, ...ends], "end", closing, { text: "}", endLine: fn.endLine }, false);
   return {

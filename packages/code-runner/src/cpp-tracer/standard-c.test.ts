@@ -411,7 +411,7 @@ describe("diagnostics", () => {
     ["unknown type", main(`  String name;`), "syntax", 5],
     ["stray character", main(`  int x = 5 @ 3;`), "syntax", 5],
     ["unterminated string", main(`  printf("oops);`), "syntax", 5],
-    ["goto (deferred to Phase 3+, DR-W5-005)", main(`  goto done;\n  done: ;`), "unsupported", 5],
+    ["register storage class", main(`  register int x = 1;`), "unsupported", 5],
     ["missing main", `#include <stdio.h>\nvoid helper(void) {}\n`, "missing-entry", 1],
     ["wrong profile", main(`  pinMode(23, 1);`), "wrong-profile", 5],
     [

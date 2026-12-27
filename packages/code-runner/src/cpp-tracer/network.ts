@@ -1,7 +1,7 @@
 // Deterministic offline virtual network & protocol simulator for Phase 3 IoT labs (FR-P3-NET-001).
 // Zero real network calls, zero banned Tier A globals.
 import type { BlynkInput, HttpRequestInput } from "@cp/curriculum-schema";
-import type { HardwareEvent, NetworkEvent, NetworkProtocol } from "../core/port.ts";
+import type { HardwareEvent, NetworkEvent, NetworkProtocol, StepNarration } from "../core/port.ts";
 import type { FunctionDef } from "./ast.ts";
 import { type Value, VOID } from "./memory.ts";
 import { T } from "./types.ts";
@@ -21,6 +21,7 @@ export interface NetHost {
   blynkHandler: (vpin: number) => FunctionDef | undefined;
   readBytesLen: (v: Value | undefined) => number;
   makeTxInfo: () => Value;
+  narrate?: (narration: StepNarration) => void;
 }
 
 const WL_CONNECTED = 3;
@@ -101,6 +102,15 @@ export class VirtualNetwork {
       action,
       target,
       ...extra,
+    });
+    const inbound = action.startsWith("inbound-") || action.startsWith("req-") || action === "subscribe";
+    const isWifi = protocol === "wifi";
+    host.narrate?.({
+      actorFrom: inbound ? "cloud" : isWifi ? "cpu" : "wifi",
+      actorTo: inbound ? "wifi" : isWifi ? "wifi" : "cloud",
+      busKind: isWifi ? "wifi" : "network",
+      op: inbound ? "net-rx" : "net-tx",
+      packetLabel: `${protocol}:${action}`,
     });
   }
 

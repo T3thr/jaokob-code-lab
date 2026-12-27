@@ -153,6 +153,13 @@ int add(int a, int *b) { return a + *b + LIMIT; }
     expect(analyzeCpp(`#include <time.h>\n${main("  return 0;")}`, "standard-c")?.cfg.functions).toHaveLength(1);
     expect(analyzeCpp("", "standard-c")?.cfg.functions).toEqual([]);
   });
+
+  it("wires goto edges to labeled statements inside the same function", () => {
+    const fn = cfgOf(main("  int x = 0;\n  if (x) goto cleanup;\n  x = 1;\ncleanup:\n  return x;"));
+    expect(fn.nodes.some((n) => n.kind === "goto" && n.label === "goto cleanup")).toBe(true);
+    expect(fn.nodes.some((n) => n.kind === "label" && n.label === "cleanup:")).toBe(true);
+    expect(arrows(fn)).toContain("goto cleanup --> cleanup:");
+  });
 });
 
 describe("a trace on its blueprint", () => {

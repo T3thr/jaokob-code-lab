@@ -57,6 +57,8 @@ export type Stmt = At &
     | { kind: "default" }
     | { kind: "break" }
     | { kind: "continue" }
+    | { kind: "label"; name: string; stmt: Stmt }
+    | { kind: "goto"; label: string }
     | { kind: "return"; value?: Expr }
     | { kind: "empty" }
   );

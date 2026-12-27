@@ -8,6 +8,7 @@ const CHAR_PTR: CType = { kind: "pointer", to: T.char };
 
 /** <string.h>, <stdlib.h> and <math.h>: Arduino.h pulls all three into every sketch. */
 const C_LIBRARY: Record<string, CType> = {
+  snprintf: T.int,
   strlen: T.sizeT,
   strcpy: CHAR_PTR,
   strncpy: CHAR_PTR,

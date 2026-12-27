@@ -223,7 +223,15 @@ export async function runClangCpp(
   if (nuCompat) files["conio.h"] = CONIO_H;
   // -I. lets #include <conio.h> and local headers resolve from the virtual project directory.
   const hasIncludes = nuCompat || Object.keys(request.files ?? {}).length > 0;
-  const args = ["-std=c11", ...(hasIncludes ? ["-I."] : []), "main.c", ...extraSources, "-o", "a.wasm"];
+  const args = [
+    "-std=c11",
+    ...(request.strictWarnings ? ["-Wall", "-Wextra"] : []),
+    ...(hasIncludes ? ["-I."] : []),
+    "main.c",
+    ...extraSources,
+    "-o",
+    "a.wasm",
+  ];
   let stderr = "";
   const decoder = new TextDecoder();
   const sink = (bytes: Uint8Array | null) => {

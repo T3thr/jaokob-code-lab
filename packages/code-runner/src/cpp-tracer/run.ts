@@ -6,7 +6,7 @@ import {
   type RunRequest,
   type RunResult,
 } from "../core/port.ts";
-import type { Program, VarDecl } from "./ast.ts";
+import type { Program, Stmt, VarDecl } from "./ast.ts";
 import { BUILTINS, LCD_METHODS, NET_OBJECT_METHODS, STRING_METHODS } from "./builtins.ts";
 import { Machine } from "./interpreter.ts";
 import { lex } from "./lexer.ts";
@@ -18,6 +18,7 @@ import { forEachScopedNode } from "./walk.ts";
 /** The header a standard-c program must include before calling each library function. */
 const HEADER_OF: Record<string, string> = {
   printf: "stdio.h",
+  snprintf: "stdio.h",
   scanf: "stdio.h",
   getchar: "stdio.h",
   fgets: "stdio.h",
@@ -248,7 +249,9 @@ function check(
         return;
       }
       const field =
-        variable.kind === "struct" ? variable.fields.find((f) => f.name === method) : undefined;
+        variable.kind === "struct" || variable.kind === "union"
+          ? variable.fields.find((f) => f.name === method)
+          : undefined;
       if (!isFunctionPointer(field?.type)) notFunction();
       return;
     }
@@ -359,6 +362,55 @@ function check(
       call.file,
     );
   });
+
+  // Function-scoped goto and label validation (ISO C11 6.8.1 / 6.8.6.1).
+  for (const fn of program.functions.values()) {
+    if (!fn.body) continue;
+    const labels = new Map<string, number>();
+    const gotos: Extract<Stmt, { kind: "goto" }>[] = [];
+    const scan = (stmt: Stmt): void => {
+      switch (stmt.kind) {
+        case "block":
+        case "switch":
+          for (const inner of stmt.body) scan(inner);
+          return;
+        case "if":
+          scan(stmt.then);
+          if (stmt.otherwise) scan(stmt.otherwise);
+          return;
+        case "while":
+        case "doWhile":
+        case "for":
+          scan(stmt.body);
+          return;
+        case "label":
+          if (labels.has(stmt.name)) {
+            error(
+              "duplicate-label",
+              `duplicate label '${stmt.name}' (first defined on line ${labels.get(stmt.name)})`,
+              stmt.line,
+              stmt.col,
+              stmt.file,
+            );
+          } else {
+            labels.set(stmt.name, stmt.line);
+          }
+          scan(stmt.stmt);
+          return;
+        case "goto":
+          gotos.push(stmt);
+          return;
+        default:
+          return;
+      }
+    };
+    for (const stmt of fn.body) scan(stmt);
+    for (const jump of gotos) {
+      if (!labels.has(jump.label)) {
+        error("undefined-label", `label '${jump.label}' used but not defined`, jump.line, jump.col, jump.file);
+      }
+    }
+  }
 }
 
 /** Synchronous Tier A run for headless Node/Vitest and the worker body: preprocess → lex → parse → link → check → trace. */

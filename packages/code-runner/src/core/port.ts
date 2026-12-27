@@ -82,6 +82,8 @@ export interface RunRequest {
   hardwareInputs?: HardwareInputs;
   /** Defaults to "strict". */
   compatMode?: CompatMode;
+  /** When true, Clang WASM appends "-Wall" and "-Wextra" (Stage 6+ production mode). */
+  strictWarnings?: boolean;
   /**
    * A live terminal (standard-c on the tracer; see runInteractive). A read that finds no input stops the
    * run with `inputRequest` instead of meeting end of input, unless `eof` closed stdin. `keys` feeds
@@ -96,6 +98,69 @@ export interface RunRequest {
  * "loop" is one evaluation of a loop condition.
  */
 export type StepKind = "statement" | "call" | "return" | "branch" | "loop" | "isr" | "end";
+
+export type NarrationActor =
+  | "cpu"
+  | "ram"
+  | "stack"
+  | "heap"
+  | "stdin"
+  | "stdout"
+  | "gpio"
+  | "adc"
+  | "pwm"
+  | "i2c"
+  | "lcd"
+  | "serial"
+  | "isr"
+  | "wifi"
+  | "cloud";
+
+export type NarrationBus =
+  | "internal"
+  | "memory"
+  | "io"
+  | "gpio"
+  | "pwm"
+  | "adc"
+  | "i2c"
+  | "uart"
+  | "wifi"
+  | "network";
+
+export type NarrationOp =
+  | "decl"
+  | "assign"
+  | "branch"
+  | "loop"
+  | "call"
+  | "return"
+  | "goto"
+  | "expr"
+  | "io-read"
+  | "io-write"
+  | "heap-alloc"
+  | "heap-free"
+  | "gpio-mode"
+  | "gpio-write"
+  | "gpio-read"
+  | "pwm-write"
+  | "adc-read"
+  | "i2c-tx"
+  | "lcd-write"
+  | "serial-io"
+  | "isr-enter"
+  | "net-tx"
+  | "net-rx";
+
+/** Compact ASCII actor-action metadata per ExecutionStep (zero Thai prose in Tier A worker). */
+export interface StepNarration {
+  actorFrom: NarrationActor;
+  actorTo: NarrationActor;
+  busKind: NarrationBus;
+  op: NarrationOp;
+  packetLabel?: string;
+}
 
 export interface ExecutionStep {
   index: number;
@@ -113,6 +178,8 @@ export interface ExecutionStep {
   returns?: string;
   /** UTF-16 length of the output on arrival here: `result.stdout.slice(0, stdoutLength)`. */
   stdoutLength?: number;
+  /** Structural actor-action metadata for Wave 27 Machine Theater (strictly ASCII). */
+  narration?: StepNarration;
 }
 
 /** One object in memory with its Xtensa ILP32 size; `bytes` is little-endian and null until written. */

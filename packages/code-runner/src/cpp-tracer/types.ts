@@ -12,6 +12,13 @@ export type StructType = {
   size: number;
   align: number;
 };
+export type UnionType = {
+  kind: "union";
+  name: string;
+  fields: { name: string; type: CType; offset: number }[];
+  size: number;
+  align: number;
+};
 export type NetObjectKind =
   | "WiFiClient"
   | "WiFiClientSecure"
@@ -28,6 +35,7 @@ export type CType =
   | ArrayType
   | { kind: "pointer"; to: CType }
   | StructType
+  | UnionType
   | FunctionType
   | { kind: "string" }
   | { kind: "object"; name: NetObjectKind };
@@ -106,13 +114,14 @@ export function sizeOf(t: CType): number {
     case "array":
       return sizeOf(t.of) * t.length;
     case "struct":
+    case "union":
       return t.size;
   }
 }
 
 export function alignOf(t: CType): number {
   if (t.kind === "array") return alignOf(t.of);
-  if (t.kind === "struct") return t.align;
+  if (t.kind === "struct" || t.kind === "union") return t.align;
   return sizeOf(t);
 }
 
@@ -129,6 +138,18 @@ export function layoutStruct(name: string, members: { name: string; type: CType 
     return field;
   });
   return { kind: "struct", name, fields, size: Math.ceil(offset / align) * align, align };
+}
+
+/** ISO C11 6.7.2.1: every union member starts at offset 0; size rounds max member up to max alignment. */
+export function layoutUnion(name: string, members: { name: string; type: CType }[]): UnionType {
+  let align = 1;
+  let raw = 0;
+  const fields = members.map((member) => {
+    align = Math.max(align, alignOf(member.type));
+    raw = Math.max(raw, sizeOf(member.type));
+    return { ...member, offset: 0 };
+  });
+  return { kind: "union", name, fields, size: Math.ceil(raw / align) * align, align };
 }
 
 export function typeName(t: CType): string {
@@ -149,6 +170,7 @@ export function typeName(t: CType): string {
     case "array":
       return `${typeName(t.of)}[${t.length}]`;
     case "struct":
+    case "union":
       return t.name;
     case "string":
       return "String";

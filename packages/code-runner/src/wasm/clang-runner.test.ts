@@ -111,6 +111,17 @@ describe("runClangCpp (real clang → wasm32-wasi → WASI host)", () => {
     expect(r.stdout).toBe("42\n");
     expect(r.exitCode).toBe(0);
   }, 60_000);
+
+  it("appends -Wall -Wextra only when strictWarnings is true", async () => {
+    const src = "int f(int unusedParam) {\n  int unusedVar = 1;\n  return 0;\n}\nint main(void) { return f(1); }\n";
+    const relaxed = await runClangCpp(c(src));
+    expect(relaxed.diagnostics).toEqual([]);
+    const strict = await runClangCpp({ ...c(src), strictWarnings: true });
+    expect(strict.diagnostics.map((d) => d.code)).toEqual(
+      expect.arrayContaining(["clang-unused-variable", "clang-unused-parameter"]),
+    );
+    expect(strict.exitCode).toBe(0);
+  }, 60_000);
 });
 
 const LAB04_5 = `#include "stdio.h"
