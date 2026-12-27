@@ -96,7 +96,7 @@ describe("<CardDeck /> filters (DR-W14-001)", () => {
     const { pick, shown, link } = await mount();
     pick("แล็บ ม.น. 303203");
     expect(shown()).toEqual(of("nu-303203"));
-    expect(shown()).toHaveLength(14);
+    expect(shown()).toHaveLength(18);
     for (const id of shown()) {
       const lesson = lessons.find((l) => l.cardId === id && l.trackId === "nu-303203");
       expect(lesson, id).toBeDefined();

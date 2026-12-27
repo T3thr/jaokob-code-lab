@@ -34,7 +34,14 @@ const PHASE_2 = [
   "CARD-PTR-CALLBACK",
   "CARD-STRUCT-TABLE",
 ];
-const CATALOG = [...PHASE_1, ...PHASE_2].sort();
+const PHASE_3 = [
+  "CARD-DEFENSE-ZERO-DEFECT",
+  "CARD-PROTO-ESPNOW-87B",
+  "CARD-PROTO-HTTP-IDEMPOTENT",
+  "CARD-PROTO-MQTT-QOS",
+  "CARD-PROTO-TLS-8883",
+];
+const CATALOG = [...PHASE_1, ...PHASE_2, ...PHASE_3].sort();
 
 const cards = loadCards("c-cpp");
 const render = (card: Card) => renderToStaticMarkup(<SpecCard card={card} unlocked />);
@@ -47,7 +54,7 @@ const byId = (id: string) => {
 };
 
 describe("<SpecCard /> per-card IC-datasheet diagrams (Batch 1.7.5)", () => {
-  it("the 25 Phase 1 and Phase 2 cards each draw their own diagram, never a shared placeholder", () => {
+  it("the 30 Phase 1, Phase 2 and Phase 3 cards each draw their own diagram, never a shared placeholder", () => {
     expect(cards.map((c) => c.id).sort()).toEqual(CATALOG);
     const drawn = cards.map((card) => svg(render(card)));
     expect(new Set(drawn).size).toBe(CATALOG.length);
@@ -110,6 +117,18 @@ describe("<SpecCard /> per-card IC-datasheet diagrams (Batch 1.7.5)", () => {
     expect((0x27).toString(2).padStart(7, "0")).toBe("0100111");
     expect(byId("CARD-BUS-I2C-LCD")).toContain("0x27");
     expect(byId("CARD-BUS-PWM-LEDC")).toContain("ledcAttach(18, 5000, 8)");
+    const defense = byId("CARD-DEFENSE-ZERO-DEFECT");
+    for (const piece of ["Why 4", "Edge 4", "Trace 2", "≥ 8/10"]) {
+      expect(defense).toContain(piece);
+    }
+    expect(byId("CARD-PROTO-MQTT-QOS")).toContain("PUB → ACK");
+    expect(byId("CARD-PROTO-MQTT-QOS")).toContain("QoS 1");
+    expect(byId("CARD-PROTO-HTTP-IDEMPOTENT")).toContain("Idempotent");
+    expect(byId("CARD-PROTO-HTTP-IDEMPOTENT")).toContain("POST/PUT");
+    expect(byId("CARD-PROTO-ESPNOW-87B")).toContain("87 B");
+    expect(byId("CARD-PROTO-ESPNOW-87B")).toContain("≤ 250 B");
+    expect(byId("CARD-PROTO-TLS-8883")).toContain("setCACert");
+    expect(byId("CARD-PROTO-TLS-8883")).toContain("TLS 1.3");
   });
 
   it("the SOS waveform follows SOS_PATTERN[18]: one level segment per step over 6800 ms", () => {

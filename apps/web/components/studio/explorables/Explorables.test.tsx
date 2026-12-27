@@ -9,7 +9,7 @@ import { MentalModelContext, MentalModelExplorer, MentalModelSlot, type Visualiz
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const KINDS = VisualizerKindSchema.options;
-const PREVIEWS: VisualizerKind[] = ["isr-latency", "protocol-frame"];
+const PREVIEWS: VisualizerKind[] = ["isr-latency"];
 const INTERACTIVE = KINDS.filter((kind) => !PREVIEWS.includes(kind));
 
 let root: Root | null = null;
@@ -51,8 +51,8 @@ const drawing = (i = 0) => document.querySelectorAll("svg[role=img] > title")[i]
 const page = () => document.body.textContent ?? "";
 
 describe("every explorable", () => {
-  it("covers all 8 interactive kinds and both previews", () => {
-    expect(INTERACTIVE).toHaveLength(8);
+  it("covers all 9 interactive kinds and the remaining preview", () => {
+    expect(INTERACTIVE).toHaveLength(9);
   });
 
   it.each(KINDS)("%s stays labelled, NaN-free and dash-free through every control", (kind) => {
@@ -286,6 +286,33 @@ describe("fsm-timeline", () => {
     expect(page()).toContain("50, 50");
     expect(page()).toContain("0 จริง (ถูก)");
     expect(page()).not.toContain("ผิด");
+  });
+});
+
+describe("protocol-frame", () => {
+  it("switches across MQTT TLS 8883, MQTT Plain 1883, HTTP REST, ESP-NOW 44 B, and Backoff 1->8 s", () => {
+    mount("protocol-frame");
+    expect(status()).toContain("8883");
+    expect(drawing()).toContain("TLS 8883");
+
+    press("MQTT Plain 1883");
+    expect(status()).toContain("1883");
+    expect(drawing()).toContain("NO ENC");
+
+    press("HTTP REST");
+    expect(status()).toContain("Idempotent");
+    expect(status()).toContain("POST");
+    expect(drawing()).toContain("POST");
+
+    press("ESP-NOW 44 B");
+    expect(status()).toContain("87 B");
+    expect(status()).toContain("44 B");
+    expect(drawing()).toContain("87 ไบต์");
+
+    press("Backoff 1->8 s");
+    expect(status()).toContain("1000UL << shift");
+    expect(status()).toContain("8,000");
+    expect(drawing()).toContain("Exponential Backoff");
   });
 });
 

@@ -87,6 +87,7 @@ export function HomeEntry({ tracks }: { tracks: EntryTrack[] }) {
             const here = t.stages[t.here];
             const passed = t.rows.filter((row) => row?.checksPassedAt).length;
             const seals = t.rows.filter((row) => row?.defenseSealedAt).length;
+            const compact = t.stages.length >= 10;
             return (
               <label
                 key={t.key}
@@ -109,7 +110,7 @@ export function HomeEntry({ tracks }: { tracks: EntryTrack[] }) {
                   {/* The stage rail: one node per stage on a hairline, its number inside so "○ 1" never reads as 01.
                       Green is passed, an accent ring is a Defense seal, and the filled neutral node is where you
                       start or continue. */}
-                  <span className="flex min-w-0 flex-1 items-center gap-1 md:group-last:group-odd:gap-0.5" aria-hidden="true">
+                  <span className={`flex min-w-0 flex-1 items-center ${compact ? "gap-0" : "gap-0.5"}`} aria-hidden="true">
                     {t.stages.map((stage, i) => (
                       <Fragment key={stage.stageNumber}>
                         {i > 0 && <span className="h-px flex-1 bg-ink-muted/40" />}

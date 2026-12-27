@@ -5,9 +5,9 @@ import type { LessonManifest } from "@cp/curriculum-schema";
  * one earned tier at a time, and the exercise solutions, which it never does.
  */
 export function toClientLesson(lesson: LessonManifest) {
-  const { fallbackHints: _hints, ...guidedLab } = lesson.layers.guidedLab;
+  const { fallbackHints: _hints, solutionFiles: _labSolFiles, ...guidedLab } = lesson.layers.guidedLab;
   const exercises = (lesson.exercises ?? []).map(
-    ({ solutionCode: _code, solutionCodePath: _path, ...exercise }) => exercise,
+    ({ solutionCode: _code, solutionCodePath: _path, solutionFiles: _solFiles, ...exercise }) => exercise,
   );
   return { ...lesson, layers: { ...lesson.layers, guidedLab }, exercises };
 }

@@ -20,9 +20,24 @@ describe("lesson checks shared by the Studio worker and the BFF (E3)", () => {
     "%s: the solution passes every check and the starter does not",
     async (_, bundle) => {
       const compat = compatOf(bundle.lesson);
-      const solved = await runChecks(inlineCppRunner, bundle.lesson, solutionOf(bundle), undefined, compat);
+      const lab = bundle.lesson.layers.guidedLab;
+      const solved = await runChecks(
+        inlineCppRunner,
+        bundle.lesson,
+        solutionOf(bundle),
+        undefined,
+        compat,
+        lab.solutionFiles ?? lab.files,
+      );
       expect(solved.outcomes.filter((o) => !o.passed).map((o) => o.id)).toEqual([]);
-      const starter = await runChecks(inlineCppRunner, bundle.lesson, bundle.starterCode, undefined, compat);
+      const starter = await runChecks(
+        inlineCppRunner,
+        bundle.lesson,
+        bundle.starterCode,
+        undefined,
+        compat,
+        lab.files,
+      );
       expect(starter.outcomes.some((o) => !o.passed)).toBe(true);
     },
   );
@@ -96,6 +111,62 @@ describe("lesson checks shared by the Studio worker and the BFF (E3)", () => {
 
     it("is the dialect of the nu-303203 track alone", () => {
       expect(["nu-303203", "university-c", "iot"].map((trackId) => compatOf({ trackId }))).toEqual(["nu-303203", undefined, undefined]);
+    });
+  });
+
+  describe("Wave 22 multi-file and networkExpect checks", () => {
+    it("forwards files, blynkInputs, and httpRequests in checkRequest and judges networkExpect rules", () => {
+      const netCheck = {
+        id: "ts-write-loops-1",
+        descriptionTh: "ส่ง ThingSpeak",
+        allowedEvidenceTiers: ["E3" as const],
+        expectedSerialLines: ["OK"],
+        expectedPinStates: {},
+        blynkInputs: [{ kind: "virtual" as const, pin: 0, value: 1 }],
+        httpRequests: [{ method: "GET" as const, path: "/on" }],
+        networkExpect: [
+          {
+            protocol: "thingspeak" as const,
+            action: "writeField",
+            field: 1,
+            status: 200,
+            forbidWarning: "thingspeak-rate-limit",
+          },
+        ],
+      };
+      const req = checkRequest("arduino-esp32", netCheck, "void setup(){}", undefined, {
+        "secrets.h": "#define X 1\n",
+      });
+      expect(req.files).toEqual({ "secrets.h": "#define X 1\n" });
+      expect(req.hardwareInputs?.blynkInputs).toEqual([{ kind: "virtual", pin: 0, value: 1 }]);
+      expect(req.hardwareInputs?.httpRequests).toEqual([{ method: "GET", path: "/on" }]);
+
+      const base = { ...emptyResult(req), stdout: "OK\r\n" };
+      expect(
+        judge(netCheck, {
+          ...base,
+          networkEvents: [
+            { atMs: 0, step: 1, protocol: "thingspeak", action: "writeField", target: "ch:1", field: 1, status: 200 },
+          ],
+        }).passed,
+      ).toBe(true);
+      expect(
+        judge(netCheck, {
+          ...base,
+          networkEvents: [
+            {
+              atMs: 0,
+              step: 1,
+              protocol: "thingspeak",
+              action: "writeField",
+              target: "ch:1",
+              field: 1,
+              status: 200,
+              warningCode: "thingspeak-rate-limit",
+            },
+          ],
+        }).passed,
+      ).toBe(false);
     });
   });
 });

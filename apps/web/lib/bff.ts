@@ -147,13 +147,18 @@ export const grantTier = (current: LessonProgress["unlockedHintTier"], requested
  * inline tracer (bounded by its step and loop guards) and, on a circuit lesson, replays every run's
  * pins and peripherals on its bench tier.
  */
-export async function trustedChecks(bundle: LessonBundle, code: string) {
+export async function trustedChecks(
+  bundle: LessonBundle,
+  code: string,
+  files?: Record<string, string>,
+) {
   const { outcomes, results } = await runChecks(
     inlineCppRunner,
     bundle.lesson,
     code,
     undefined,
     compatOf(bundle.lesson),
+    files ?? bundle.lesson.layers.guidedLab.files,
   );
   const alerts = new Map<string, CircuitAlert>();
   if (bundle.lesson.workbenchMode === "code-and-circuit") {

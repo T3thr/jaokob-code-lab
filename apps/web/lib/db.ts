@@ -17,6 +17,7 @@ const DraftSchema = z.object({
   key: z.string(),
   code: z.string(),
   stdin: z.string(),
+  files: z.record(z.string(), z.string()).optional(),
   updatedAt: z.number(),
 });
 const SandboxSchema = z.object({
@@ -25,6 +26,7 @@ const SandboxSchema = z.object({
   compatMode: z.enum(["strict", "nu-303203"]).optional(),
   code: z.string(),
   stdin: z.string(),
+  files: z.record(z.string(), z.string()).optional(),
   updatedAt: z.number(),
 });
 const LessonSchema = z.object({
@@ -150,9 +152,9 @@ export interface LearnerStore {
   /** "memory" once IndexedDB failed: the session keeps working, nothing survives a reload. */
   status(): "indexeddb" | "memory";
   loadDraft(key: string): Promise<Draft | undefined>;
-  saveDraft(key: string, code: string, stdin: string): Promise<void>;
+  saveDraft(key: string, code: string, stdin: string, files?: Record<string, string>): Promise<void>;
   loadTabDraft(key: string): Promise<TabDraft | undefined>;
-  saveTabDraft(key: string, code: string, stdin: string): Promise<void>;
+  saveTabDraft(key: string, code: string, stdin: string, files?: Record<string, string>): Promise<void>;
   loadSandbox(id: string): Promise<Sandbox | undefined>;
   saveSandbox(id: string, sandbox: Omit<Sandbox, "id" | "updatedAt">): Promise<void>;
   lessons(): Promise<LessonProgress[]>;
@@ -314,9 +316,23 @@ export function openLearnerStore(options: StoreOptions = {}): LearnerStore {
   return {
     status: () => (db ? "indexeddb" : "memory"),
     loadDraft: drafts.load,
-    saveDraft: (key, code, stdin) => drafts.save(key, { key, code, stdin, updatedAt: Date.now() }),
+    saveDraft: (key, code, stdin, files) =>
+      drafts.save(key, {
+        key,
+        code,
+        stdin,
+        ...(files && Object.keys(files).length > 0 && { files }),
+        updatedAt: Date.now(),
+      }),
     loadTabDraft: tabDrafts.load,
-    saveTabDraft: (key, code, stdin) => tabDrafts.save(key, { key, code, stdin, updatedAt: Date.now() }),
+    saveTabDraft: (key, code, stdin, files) =>
+      tabDrafts.save(key, {
+        key,
+        code,
+        stdin,
+        ...(files && Object.keys(files).length > 0 && { files }),
+        updatedAt: Date.now(),
+      }),
     loadSandbox: sandbox.load,
     saveSandbox: (id, row) => sandbox.save(id, { ...row, id, updatedAt: Date.now() }),
     async lessons() {

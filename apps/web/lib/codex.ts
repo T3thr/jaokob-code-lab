@@ -188,10 +188,11 @@ export function codexUnlocks(
   mode: RunRequest["executionProfile"],
   compatMode: CompatMode,
   lessonKey: string,
+  files?: Record<string, string>,
 ): CodexUnlock[] {
   const lines = code.split("\n");
   const unlocks = new Map<string, CodexUnlock>();
-  for (const { id, line } of analyzeCpp(code, mode, compatMode)?.symbols ?? []) {
+  for (const { id, line } of analyzeCpp(code, mode, compatMode, files)?.symbols ?? []) {
     const item = BY_SYMBOL.get(id);
     if (!item || unlocks.has(item.id)) continue;
     unlocks.set(item.id, {

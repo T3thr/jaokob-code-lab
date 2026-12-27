@@ -8,11 +8,6 @@ const PREVIEWS = {
     noteTh: "เมื่อขาเปลี่ยนระดับ ชิปต้องพักงานใน loop() ก่อนจึงเข้า ISR ได้ ช่วงรอสั้น ๆ นี้คือ latency",
     boxes: ["ขอบขา", "พัก", "ISR", "loop()"],
   },
-  "protocol-frame": {
-    title: "เฟรม I²C หนึ่งไบต์",
-    noteTh: "ผู้ส่งเริ่มด้วย START แล้วเรียกแอดเดรส ฝั่งรับตอบ ACK ก่อนรับข้อมูล ปิดท้ายด้วย STOP",
-    boxes: ["START", "ADDR", "ACK", "DATA", "ACK", "STOP"],
-  },
 };
 
 /** Stage 4+ kinds have no widget yet: a still diagram that says so, never an empty box. */

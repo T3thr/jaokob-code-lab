@@ -3,7 +3,7 @@
 import { type CompatMode, type InputReply, type RunRequest, type RunResult, runInteractive } from "@cp/code-runner";
 import { BENCH_TIER2_ANALOG } from "@cp/circuit-sim";
 import { Esp32Breadboard } from "@cp/circuit-sim/react";
-import { parseBenchScenario } from "@cp/curriculum-schema";
+import { type BlynkInput, type HttpRequestInput, parseBenchScenario } from "@cp/curriculum-schema";
 import { ChevronDownIcon, ListChecksIcon, PlayIcon } from "lucide-react";
 import {
   type KeyboardEvent,
@@ -116,7 +116,7 @@ function Diagnostics({ result }: { result: RunResult | null }) {
           key={i}
           className={d.severity === "error" ? "text-danger" : "text-warn"}
         >
-          {d.line > 0 ? `บรรทัด ${d.line}:${d.column} ` : ""}
+          {d.line > 0 ? `${d.file ? `${d.file}:` : ""}บรรทัด ${d.line}:${d.column} ` : ""}
           {d.severity} · {d.message}
         </li>
       ))}
@@ -188,7 +188,10 @@ interface Task {
   /** Always the lab manual's dialect: its track and its labs. */
   nuLab: boolean;
   starterCode: string;
+  starterFiles?: Readonly<Record<string, string>>;
   starterStdin: string;
+  blynkInputs?: readonly BlynkInput[];
+  httpRequests?: readonly HttpRequestInput[];
   checks: readonly Check[];
   benchTier: 1 | 2 | 3;
   requiredPins?: readonly number[];
@@ -204,6 +207,10 @@ function tasksOf(lesson: ClientLesson, starterCode: string): Task[] {
   /** What the program reads: stdin on standard-c, the Serial port on a board. */
   const inputOf = (check: Check | undefined) =>
     (check && ("stdin" in check ? check.stdin : check.serialInput)) ?? "";
+  const blynkOf = (check: Check | undefined) =>
+    check && "blynkInputs" in check ? check.blynkInputs : undefined;
+  const httpOf = (check: Check | undefined) =>
+    check && "httpRequests" in check ? check.httpRequests : undefined;
   const count = { ตัวอย่าง: 0, แบบฝึก: 0 };
   const checks = guidedLab.deterministicChecks;
   return [
@@ -213,7 +220,10 @@ function tasksOf(lesson: ClientLesson, starterCode: string): Task[] {
       mode,
       nuLab,
       starterCode,
+      starterFiles: guidedLab.files,
       starterStdin: inputOf(checks[0]),
+      blynkInputs: blynkOf(checks[0]),
+      httpRequests: httpOf(checks[0]),
       checks,
       benchTier,
       requiredPins,
@@ -230,9 +240,12 @@ function tasksOf(lesson: ClientLesson, starterCode: string): Task[] {
         mode,
         nuLab: nuLab || exercise.kind === "nu-lab",
         starterCode: exercise.starterCode ?? "",
+        starterFiles: exercise.files,
         starterStdin:
           ("stdin" in exercise ? exercise.stdin : "serialInput" in exercise ? exercise.serialInput : undefined) ??
           inputOf(own[0]),
+        blynkInputs: ("blynkInputs" in exercise ? exercise.blynkInputs : undefined) ?? blynkOf(own[0]),
+        httpRequests: httpOf(own[0]),
         checks: own,
         benchTier,
         requiredPins: ("requiredPins" in exercise ? exercise.requiredPins : undefined) ?? requiredPins,
@@ -270,9 +283,20 @@ interface Env {
 interface SavedCode {
   code: string;
   stdin: string;
+  files?: Record<string, string>;
   mode?: ExecutionProfile;
   compatMode?: CompatMode;
 }
+
+/** True when two companion file maps hold the exact same filenames and contents. */
+const sameFiles = (
+  a?: Readonly<Record<string, string>>,
+  b?: Readonly<Record<string, string>>,
+) => {
+  const ka = Object.keys(a ?? {});
+  const kb = Object.keys(b ?? {});
+  return ka.length === kb.length && ka.every((k) => a?.[k] === b?.[k]);
+};
 
 /** One tab's place in the learner store; `kept` is its second slot, the code it held before the last swap. */
 function codeSlot(lessonKey: string, id: string, kept = false) {
@@ -281,24 +305,31 @@ function codeSlot(lessonKey: string, id: string, kept = false) {
     const key = kept ? SANDBOX_KEPT : SANDBOX_NOW;
     return {
       load: (): Promise<SavedCode | undefined> => store.loadSandbox(key),
-      save: (code: string, stdin: string, env: Env) =>
+      save: (code: string, stdin: string, env: Env, files?: Record<string, string>) =>
         store.saveSandbox(key, {
           mode: env.mode,
           compatMode: env.nuCompat ? "nu-303203" : "strict",
           code,
           stdin,
+          ...(files && Object.keys(files).length > 0 && { files }),
         }),
     };
   }
   if (id === MAIN && !kept)
     return {
       load: (): Promise<SavedCode | undefined> => store.loadDraft(lessonKey),
-      save: (code: string, stdin: string) => store.saveDraft(lessonKey, code, stdin),
+      save: (code: string, stdin: string, _env?: Env, files?: Record<string, string>) =>
+        files && Object.keys(files).length > 0
+          ? store.saveDraft(lessonKey, code, stdin, files)
+          : store.saveDraft(lessonKey, code, stdin),
     };
   const key = `${lessonKey}::${id}${kept ? "~kept" : ""}`;
   return {
     load: (): Promise<SavedCode | undefined> => store.loadTabDraft(key),
-    save: (code: string, stdin: string) => store.saveTabDraft(key, code, stdin),
+    save: (code: string, stdin: string, _env?: Env, files?: Record<string, string>) =>
+      files && Object.keys(files).length > 0
+        ? store.saveTabDraft(key, code, stdin, files)
+        : store.saveTabDraft(key, code, stdin),
   };
 }
 
@@ -542,6 +573,18 @@ function Bench(props: BenchProps) {
   const inFlight = useRef<AbortController | null>(null);
   const code = useRef("");
   const stdin = useRef("");
+  const filesRef = useRef<Record<string, string>>({});
+  const mainFileName = circuit ? "sketch.ino" : "main.c";
+  const [activeFile, setActiveFile] = useState(mainFileName);
+  const [fileNames, setFileNames] = useState<string[]>([]);
+  const [filesState, setFilesState] = useState<Record<string, string> | undefined>(undefined);
+  const syncFiles = (next: Record<string, string>) => {
+    filesRef.current = next;
+    const names = Object.keys(next).sort();
+    setFileNames(names);
+    setFilesState(names.length > 0 ? { ...next } : undefined);
+  };
+  const currentFiles = () => (Object.keys(filesRef.current).length > 0 ? { ...filesRef.current } : undefined);
   const save = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** Edits the debounce has not written yet; leaving the lesson or the page writes them at once. */
   const dirty = useRef(false);
@@ -549,6 +592,8 @@ function Bench(props: BenchProps) {
   const pendingHeld = useRef<boolean | null>(null);
   /** Same for the Tier 2 sensor sliders. */
   const pendingAnalog = useRef<Readonly<Record<number, number>> | null>(null);
+  /** Same for the Tier 3 Blynk interactive controls. */
+  const pendingBlynk = useRef<BlynkInput[] | null>(null);
   const panels = useRef<HTMLDivElement>(null);
   const runButton = useRef<HTMLButtonElement>(null);
   const activeNow = useRef(active);
@@ -561,6 +606,7 @@ function Bench(props: BenchProps) {
     ...BENCH_TIER2_ANALOG,
     ...scenario?.analogLevels,
   });
+  const [blynkInputs, setBlynkInputs] = useState<BlynkInput[]>(() => [...(task.blynkInputs ?? [])]);
   /** Source line of the memory stepper's current step, for the editor; null marks nothing. */
   const [stepLine, setStepLine] = useState<number | null>(null);
   /** The code `result` came from: once the editor differs, the trace's line numbers mean nothing in it. */
@@ -588,9 +634,12 @@ function Bench(props: BenchProps) {
     ]).then(([draft, earlier]) => {
       if (!live) return;
       if (draft?.mode) setEnv({ mode: draft.mode, nuCompat: draft.compatMode === "nu-303203" });
-      if (earlier?.code) setKept(earlier);
+      if (earlier?.code || earlier?.files) setKept(earlier);
       code.current = draft?.code ?? starter;
       stdin.current = draft?.stdin ?? task.starterStdin;
+      const mergedFiles: Record<string, string> = { ...(task.starterFiles ?? {}), ...(draft?.files ?? {}) };
+      syncFiles(mergedFiles);
+      setActiveFile(envNow.current.mode === "arduino-esp32" ? "sketch.ino" : "main.c");
       setText(code.current);
       setDoc({ code: code.current, stdin: stdin.current, revision: 0 });
     });
@@ -627,6 +676,7 @@ function Bench(props: BenchProps) {
   function cancel() {
     pendingHeld.current = null;
     pendingAnalog.current = null;
+    pendingBlynk.current = null;
     inFlight.current?.abort();
   }
 
@@ -635,17 +685,30 @@ function Bench(props: BenchProps) {
    * well, so one press brings it back even after a reload.
    */
   function swapCode(next: SavedCode, restoring = false) {
-    const own = code.current.trim() !== "" && code.current !== starter && code.current !== next.code;
+    const filesChanged =
+      !sameFiles(filesRef.current, task.starterFiles) &&
+      !sameFiles(filesRef.current, next.files);
+    const own =
+      (code.current.trim() !== "" && code.current !== starter && code.current !== next.code) ||
+      filesChanged;
     if (own || restoring) {
-      const old = { code: own ? code.current : "", stdin: stdin.current };
+      const old = {
+        code: own ? code.current : "",
+        stdin: stdin.current,
+        ...(currentFiles() && { files: currentFiles() }),
+      };
       const { mode, nuCompat } = envNow.current;
       setKept(own ? { ...old, ...(sandbox && { mode, compatMode: nuCompat ? "nu-303203" : "strict" }) } : null);
-      void codeSlot(lessonKey, task.id, true).save(old.code, old.stdin, envNow.current);
+      void codeSlot(lessonKey, task.id, true).save(old.code, old.stdin, envNow.current, old.files);
     }
     cancel();
     if (next.mode && next.mode !== envNow.current.mode) changeMode(next.mode);
     if (next.compatMode) setEnv({ ...envNow.current, nuCompat: next.compatMode === "nu-303203" });
     code.current = next.code;
+    if (next.files) {
+      syncFiles({ ...next.files });
+    }
+    setActiveFile(envNow.current.mode === "arduino-esp32" ? "sketch.ino" : "main.c");
     setText(next.code);
     setDoc({ code: next.code, stdin: stdin.current, revision: (doc?.revision ?? 0) + 1 });
     setStepLine(null);
@@ -679,7 +742,7 @@ function Bench(props: BenchProps) {
     clearTimeout(save.current);
     if (!dirty.current) return;
     dirty.current = false;
-    void codeSlot(lessonKey, task.id).save(code.current, stdin.current, envNow.current);
+    void codeSlot(lessonKey, task.id).save(code.current, stdin.current, envNow.current, currentFiles());
   }
 
   const persist = () => {
@@ -688,14 +751,16 @@ function Bench(props: BenchProps) {
     save.current = setTimeout(flush, 400);
   };
 
-  /** Reruns once with the last BTN1 and slider values queued while the bench was busy, so it matches them. */
-  function drainInputs(usedHeld: boolean, usedAnalog: typeof analog) {
+  /** Reruns once with the last BTN1, slider and Blynk values queued while the bench was busy, so it matches them. */
+  function drainInputs(usedHeld: boolean, usedAnalog: typeof analog, usedBlynk: BlynkInput[]) {
     const held = pendingHeld.current;
     const levels = pendingAnalog.current;
-    if (held === null && levels === null) return;
+    const blynk = pendingBlynk.current;
+    if (held === null && levels === null && blynk === null) return;
     pendingHeld.current = null;
     pendingAnalog.current = null;
-    void run(held ?? usedHeld, levels ?? usedAnalog);
+    pendingBlynk.current = null;
+    void run(held ?? usedHeld, levels ?? usedAnalog, blynk ?? usedBlynk);
   }
 
   function changeAnalog(gpio: number, raw: number) {
@@ -704,7 +769,13 @@ function Bench(props: BenchProps) {
     setAnalog(levels);
     if (busy) pendingAnalog.current = levels;
     // A drag fires many changes; rerunning code that does not compile would only pile up errors.
-    else if (!result?.diagnostics.some((d) => d.severity === "error")) void run(buttonHeld, levels);
+    else if (!result?.diagnostics.some((d) => d.severity === "error")) void run(buttonHeld, levels, blynkInputs);
+  }
+
+  function changeBlynk(next: BlynkInput[]) {
+    setBlynkInputs(next);
+    if (busy) pendingBlynk.current = next;
+    else if (!result?.diagnostics.some((d) => d.severity === "error")) void run(buttonHeld, analog, next);
   }
 
   useEffect(() => {
@@ -734,8 +805,8 @@ function Bench(props: BenchProps) {
     setTraceStep(null);
   }
 
-  /** With arguments it is a rerun for a pressed button or a moved slider, not one the learner asked for. */
-  async function run(changed?: boolean, levels = analog) {
+  /** With arguments it is a rerun for a pressed button, moved slider, or Blynk control, not one the learner asked for. */
+  async function run(changed?: boolean, levels = analog, blynk = blynkInputs) {
     if (busy) return;
     const held = changed ?? buttonHeld;
     setBusy("run");
@@ -743,11 +814,13 @@ function Bench(props: BenchProps) {
     setEchoes([]);
     const { signal, current } = begin();
     const compat = nuCompat ? { compatMode: "nu-303203" as const } : {};
+    const extraFiles = currentFiles();
     const used: Engine = !circuit && engine === "clang" ? "clang" : "tracer";
     const request: RunRequest = circuit
       ? {
           executionProfile: "arduino-esp32",
           sourceCode: code.current,
+          ...(extraFiles && { files: extraFiles }),
           hardwareInputs: {
             maxLoopIterations: scenario?.maxLoopIterations ?? 5,
             loopTickMs: scenario?.loopTickMs,
@@ -755,12 +828,15 @@ function Bench(props: BenchProps) {
             pinLevels: held ? { 4: "LOW" } : undefined,
             analogLevels: benchTier > 1 ? levels : undefined,
             serialInput: stdin.current || undefined,
+            ...(blynk.length > 0 && { blynkInputs: blynk }),
+            ...(task.httpRequests && task.httpRequests.length > 0 && { httpRequests: [...task.httpRequests] }),
           },
           ...compat,
         }
       : {
           executionProfile: "standard-c",
           sourceCode: code.current,
+          ...(extraFiles && { files: extraFiles }),
           stdin: live ? "" : stdin.current,
           ...compat,
         };
@@ -807,15 +883,15 @@ function Bench(props: BenchProps) {
     );
     // Dragging a slider reruns the same code many times over: that counts as one use.
     if (!sandbox && !(changed !== undefined && credited.current === request.sourceCode)) void credit(request, next);
-    drainInputs(held, levels);
+    drainInputs(held, levels, blynk);
   }
 
   /** Counts what a clean run used towards the Codex. */
-  async function credit({ sourceCode, executionProfile, compatMode = "strict" }: RunRequest, next: RunResult) {
+  async function credit({ sourceCode, executionProfile, compatMode = "strict", files }: RunRequest, next: RunResult) {
     if (next.diagnostics.some((d) => d.severity === "error")) return;
     credited.current = sourceCode;
     const unlocked = await learnerStore().recordCodexUnlocks(
-      codexUnlocks(sourceCode, executionProfile, compatMode, lessonKey),
+      codexUnlocks(sourceCode, executionProfile, compatMode, lessonKey, files),
     );
     if (unlocked.length) props.onUnlock?.(unlocked);
   }
@@ -836,6 +912,7 @@ function Bench(props: BenchProps) {
       code.current,
       signal,
       compat ? "nu-303203" : undefined,
+      currentFiles(),
     );
     setBusy(null);
     if (!current()) return;
@@ -843,7 +920,7 @@ function Bench(props: BenchProps) {
     setTab("checks");
     if (task.id === MAIN) props.onChecked(next);
     setAnnounce(`ผ่าน ${next.filter((o) => o.passed).length} จาก ${next.length} กรณี`);
-    drainInputs(buttonHeld, analog);
+    drainInputs(buttonHeld, analog, blynkInputs);
   }
 
   // A deeper mode adds checks this code has not faced yet, so the old verdict no longer stands.
@@ -989,24 +1066,64 @@ function Bench(props: BenchProps) {
 
       {/* Heights that leave stdout, or LED1 under a safety warning, above a 900 px fold. */}
       <div className="min-w-0">
+        {fileNames.length > 0 && (() => {
+          const allFiles = [mainFileName, ...fileNames];
+          const selectedFile = allFiles.includes(activeFile) ? activeFile : mainFileName;
+          return (
+            <div role="tablist" aria-label="ไฟล์ในโปรเจกต์" className="mb-1 flex gap-1 overflow-x-auto border-b border-hairline">
+              {allFiles.map((name, i) => (
+                <button
+                  key={name}
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedFile === name}
+                  tabIndex={selectedFile === name ? 0 : -1}
+                  onClick={() => setActiveFile(name)}
+                  onKeyDown={(event) => {
+                    const next = tabAfter(event, allFiles, i);
+                    if (next) setActiveFile(next);
+                  }}
+                  className={TAB_CLASS}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          );
+        })()}
         <div className={circuit ? "h-[320px]" : "h-[360px]"}>
           {doc ? (
-            <CodeEditor
-              key={doc.revision}
-              initialCode={doc.code}
-              label={circuit ? "สเก็ตช์ ESP32 (.ino)" : "โปรแกรมภาษา C (main.c)"}
-              onChange={(value) => {
-                code.current = value;
-                startTransition(() => setText(value));
-                setStepLine(null);
-                if (active) props.onCodeChange(value);
-                persist();
-              }}
-              onRun={() => void run()}
-              activeLine={
-                tab === "memory" || tab === "trace" || (tab === "flow" && traceStep !== null) ? stepLine : null
-              }
-            />
+            (() => {
+              const isMainFile = activeFile === mainFileName || !fileNames.includes(activeFile);
+              const editorCode = isMainFile ? code.current : (filesRef.current[activeFile] ?? "");
+              return (
+                <CodeEditor
+                  key={`${doc.revision}:${isMainFile ? mainFileName : activeFile}`}
+                  initialCode={editorCode}
+                  label={isMainFile ? (circuit ? "สเก็ตช์ ESP32 (.ino)" : "โปรแกรมภาษา C (main.c)") : `ไฟล์ประกอบ (${activeFile})`}
+                  onChange={(value) => {
+                    if (isMainFile) {
+                      code.current = value;
+                      startTransition(() => setText(value));
+                      setStepLine(null);
+                      if (active) props.onCodeChange(value);
+                    } else {
+                      const nextFiles = { ...filesRef.current, [activeFile]: value };
+                      filesRef.current = nextFiles;
+                      startTransition(() => setFilesState(nextFiles));
+                      setStepLine(null);
+                    }
+                    persist();
+                  }}
+                  onRun={() => void run()}
+                  activeLine={
+                    isMainFile && (tab === "memory" || tab === "trace" || (tab === "flow" && traceStep !== null))
+                      ? stepLine
+                      : null
+                  }
+                />
+              );
+            })()
           ) : (
             <div className="h-full rounded-[8px] border border-hairline bg-surface" aria-busy="true" />
           )}
@@ -1048,7 +1165,18 @@ function Bench(props: BenchProps) {
           </button>
         )}
         {(tier === 3 || sandbox) && (
-          <button type="button" disabled={!doc} onClick={() => swap({ code: starter, stdin: "" })} className={quiet}>
+          <button
+            type="button"
+            disabled={!doc}
+            onClick={() =>
+              swap({
+                code: starter,
+                stdin: "",
+                ...(task.starterFiles && { files: { ...task.starterFiles } }),
+              })
+            }
+            className={quiet}
+          >
             คืนโค้ดตั้งต้น
           </button>
         )}
@@ -1141,6 +1269,9 @@ function Bench(props: BenchProps) {
                   benchTier={benchTier}
                   requiredPins={task.requiredPins}
                   hardwareEvents={result?.hardwareEvents}
+                  networkEvents={result?.networkEvents}
+                  blynkInputs={blynkInputs}
+                  onBlynkInputsChange={changeBlynk}
                   analogLevels={benchTier > 1 ? analog : undefined}
                   onAnalogChange={changeAnalog}
                   onButtonChange={(pressed) => {
@@ -1307,6 +1438,7 @@ function Bench(props: BenchProps) {
                 code={text}
                 mode={env.mode}
                 compatMode={nuCompat ? "nu-303203" : "strict"}
+                files={filesState}
                 result={resultEngine === "tracer" ? result : null}
                 resultCode={tracedCode.current}
                 step={traceStep}

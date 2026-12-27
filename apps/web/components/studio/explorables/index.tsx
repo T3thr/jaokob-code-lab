@@ -9,6 +9,7 @@ import { BranchPath } from "./BranchPath";
 import { CallStack } from "./CallStack";
 import { FsmTimeline } from "./FsmTimeline";
 import { Preview } from "./Preview";
+import { ProtocolFrame } from "./ProtocolFrame";
 import { StackHeap } from "./StackHeap";
 import { StdinBuffer } from "./StdinBuffer";
 
@@ -25,7 +26,7 @@ const EXPLORABLES: Record<VisualizerKind, ComponentType> = {
   "bitwise-leds": BitwiseLeds,
   "fsm-timeline": FsmTimeline,
   "isr-latency": () => <Preview kind="isr-latency" />,
-  "protocol-frame": () => <Preview kind="protocol-frame" />,
+  "protocol-frame": ProtocolFrame,
 };
 
 /** The interactive mental model a lesson names in layers.mentalModel.visualizerKind. */

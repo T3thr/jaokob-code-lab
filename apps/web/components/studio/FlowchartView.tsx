@@ -26,6 +26,7 @@ export interface FlowchartViewProps {
   code: string;
   mode: RunRequest["executionProfile"];
   compatMode: CompatMode;
+  files?: Record<string, string>;
   result: RunResult | null;
   /** The text `result` came from. */
   resultCode: string | null;
@@ -39,9 +40,9 @@ export interface FlowchartViewProps {
  * run the same drawing shows the way each call took through it. Code that does not parse for the moment
  * never takes the drawing away: the last one that did stays, dimmed.
  */
-export function FlowchartView({ code, mode, compatMode, result, resultCode, step, onSelectStep }: FlowchartViewProps) {
+export function FlowchartView({ code, mode, compatMode, files, result, resultCode, step, onSelectStep }: FlowchartViewProps) {
   const read = () => {
-    const functions = analyzeCpp(code, mode, compatMode)?.cfg.functions;
+    const functions = analyzeCpp(code, mode, compatMode, files)?.cfg.functions;
     // A file with no function yet is a program being retyped, so it does not clear the drawing either.
     return functions?.length ? { functions, code, stale: false } : null;
   };
@@ -49,14 +50,14 @@ export function FlowchartView({ code, mode, compatMode, result, resultCode, step
   /** The function the learner picked; until then the drawing follows the trace. */
   const [picked, setPicked] = useState<string>();
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `read` is only these three
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `read` is only these inputs
   useEffect(() => {
     const timer = setTimeout(() => {
       const next = read();
       setDrawn((last) => next ?? { ...last, stale: true });
     }, FLOW_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [code, mode, compatMode]);
+  }, [code, mode, compatMode, files]);
 
   const { functions, stale } = drawn;
   const clean = result !== null && !result.diagnostics.some((d) => d.severity === "error");

@@ -13,7 +13,7 @@ import { Workbench, type WorkbenchProps } from "./Workbench";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const store = vi.hoisted(() => {
-  type Row = { code: string; stdin: string; updatedAt: number };
+  type Row = { code: string; stdin: string; files?: Record<string, string>; updatedAt: number };
   type SandboxRow = Row & { id: string; mode: "standard-c" | "arduino-esp32"; compatMode?: "strict" | "nu-303203" };
   const tabs = new Map<string, Row>();
   const sandboxes = new Map<string, SandboxRow>();
@@ -21,10 +21,10 @@ const store = vi.hoisted(() => {
     tabs,
     sandboxes,
     loadDraft: vi.fn(async (_key: string): Promise<Row | undefined> => undefined),
-    saveDraft: vi.fn(async (_key: string, _code: string, _stdin: string) => {}),
+    saveDraft: vi.fn(async (_key: string, _code: string, _stdin: string, _files?: Record<string, string>) => {}),
     loadTabDraft: vi.fn(async (key: string) => tabs.get(key)),
-    saveTabDraft: vi.fn(async (key: string, code: string, stdin: string) => {
-      tabs.set(key, { code, stdin, updatedAt: 1 });
+    saveTabDraft: vi.fn(async (key: string, code: string, stdin: string, files?: Record<string, string>) => {
+      tabs.set(key, { code, stdin, ...(files && { files }), updatedAt: 1 });
     }),
     loadSandbox: vi.fn(async (id: string) => sandboxes.get(id)),
     recordCodexUnlocks: vi.fn(async (entries: readonly { id: string }[]) => entries.map(({ id }) => id)),
@@ -1092,5 +1092,193 @@ describe("<Workbench /> tabs, exercises and the Sandbox (FR-P26-WB-001)", () => 
     expect(code(host)).toBe("// my draft");
     expect(store.saveDraft).toHaveBeenLastCalledWith(KEY, "// my draft", expect.any(String));
     expect(button(host, /^เอาโค้ดเดิมกลับมา/)).toBeUndefined();
+  });
+});
+
+describe("<Workbench /> multi-file tabs & LiveTerminal label fix (Wave 22)", () => {
+  it("renders zero file tabs for single-file lessons and shows APG tabs when task.files exist", async () => {
+    const single = await mount("university-c", "stage-00-binary-ascii-stdio");
+    expect(single.querySelector('[role="tablist"][aria-label="ไฟล์ในโปรเจกต์"]')).toBeNull();
+    act(() => root?.unmount());
+    root = null;
+
+    const { lesson, starterCode } = loadLesson("c-cpp", "iot", "stage-00-silicon-and-binary");
+    const client = toClientLesson(lesson);
+    const multi = {
+      ...client,
+      layers: {
+        ...client.layers,
+        guidedLab: {
+          ...client.layers.guidedLab,
+          files: { "secrets.h": '#define SECRET_SSID "LabWiFi"\n' },
+        },
+      },
+    };
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () =>
+      root?.render(
+        <Workbench
+          lessonKey="c-cpp/iot/multi"
+          lesson={multi}
+          starterCode={starterCode}
+          onCodeChange={() => {}}
+          onResult={() => {}}
+          onChecked={() => {}}
+          focusPin={null}
+        />,
+      ),
+    );
+    const fileTabs = host.querySelector('[role="tablist"][aria-label="ไฟล์ในโปรเจกต์"]') as HTMLElement;
+    expect(fileTabs).not.toBeNull();
+    const secretsTab = [...fileTabs.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+      (b) => b.textContent === "secrets.h",
+    ) as HTMLButtonElement;
+    await act(async () => secretsTab.click());
+    expect((host.querySelector('textarea[aria-label="code"]') as HTMLTextAreaElement).value).toContain("LabWiFi");
+    type(host, '#define SECRET_SSID "Updated"\n');
+    runner.run.mockImplementationOnce(async (req) => emptyResult(req));
+    await act(async () => button(host, /^รัน/).click());
+    expect(runner.run.mock.calls[0]?.[0].files).toEqual({
+      "secrets.h": '#define SECRET_SSID "Updated"\n',
+    });
+  });
+
+  it("omits htmlFor on LiveTerminal label while not running", async () => {
+    const host = await mount("university-c", "stage-00-binary-ascii-stdio");
+    const liveRadio = [...host.querySelectorAll("label")].find((l) => /โต้ตอบสด/.test(l.textContent ?? "")) as HTMLLabelElement;
+    await act(async () => liveRadio.click());
+    const terminalLabel = host.querySelector('[data-slot="live-terminal"] label');
+    expect(terminalLabel?.getAttribute("for")).toBeNull();
+  });
+
+  it("restores companion files on คืนโค้ดตั้งต้น and brings learner edits back via เอาโค้ดเดิมกลับมา", async () => {
+    const { lesson, starterCode } = loadLesson("c-cpp", "university-c", "stage-00-binary-ascii-stdio");
+    const client = {
+      ...toClientLesson(lesson),
+      layers: {
+        ...toClientLesson(lesson).layers,
+        guidedLab: {
+          ...toClientLesson(lesson).layers.guidedLab,
+          files: { "helper.h": "#define LIMIT 10\n" },
+        },
+      },
+    };
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () =>
+      root?.render(
+        <DepthContext value={3}>
+          <Workbench
+            lessonKey="c-cpp/university-c/multi-reset"
+            lesson={client}
+            starterCode={starterCode}
+            onCodeChange={() => {}}
+            onResult={() => {}}
+            onChecked={() => {}}
+            focusPin={null}
+          />
+        </DepthContext>,
+      ),
+    );
+    const fileTabs = () => host.querySelector('[role="tablist"][aria-label="ไฟล์ในโปรเจกต์"]') as HTMLElement;
+    const helperTab = () =>
+      [...fileTabs().querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+        (b) => b.textContent === "helper.h",
+      ) as HTMLButtonElement;
+    const editorValue = () => (host.querySelector('textarea[aria-label="code"]') as HTMLTextAreaElement).value;
+
+    await act(async () => helperTab().click());
+    expect(editorValue()).toBe("#define LIMIT 10\n");
+    type(host, "#define LIMIT 99\n");
+
+    await act(async () => button(host, /^คืนโค้ดตั้งต้น/).click());
+    expect(store.saveDraft).toHaveBeenLastCalledWith(
+      "c-cpp/university-c/multi-reset",
+      starterCode,
+      expect.any(String),
+      { "helper.h": "#define LIMIT 10\n" },
+    );
+    await act(async () => helperTab().click());
+    expect(editorValue()).toBe("#define LIMIT 10\n");
+
+    await act(async () => button(host, /^เอาโค้ดเดิมกลับมา/).click());
+    await act(async () => helperTab().click());
+    expect(editorValue()).toBe("#define LIMIT 99\n");
+  });
+
+  it("keeps FlowchartView debounce intact across unrelated re-renders of a multi-file lesson", async () => {
+    vi.useFakeTimers();
+    try {
+      const { lesson, starterCode } = loadLesson("c-cpp", "university-c", "stage-00-binary-ascii-stdio");
+      const client = {
+        ...toClientLesson(lesson),
+        layers: {
+          ...toClientLesson(lesson).layers,
+          guidedLab: {
+            ...toClientLesson(lesson).layers.guidedLab,
+            files: { "helper.h": "#define GREET 1\n" },
+          },
+        },
+      };
+      const host = document.createElement("div");
+      document.body.append(host);
+      root = createRoot(host);
+      const renderWith = (tier: MasteryTier) =>
+        act(async () =>
+          root?.render(
+            <DepthContext value={tier}>
+              <Workbench
+                lessonKey="c-cpp/university-c/multi-flow"
+                lesson={client}
+                starterCode={starterCode}
+                onCodeChange={() => {}}
+                onResult={() => {}}
+                onChecked={() => {}}
+                focusPin={null}
+              />
+            </DepthContext>,
+          ),
+        );
+      await renderWith(1);
+      await act(async () => button(host, /^แผนผังการทำงาน$/).click());
+      type(host, '#include "helper.h"\nint main(void) {\n  int marker = GREET;\n  return marker;\n}\n');
+      await act(async () => vi.advanceTimersByTime(200));
+      // Unrelated re-render (depth change) must not pass a fresh files object and reset the 300 ms timer.
+      await renderWith(2);
+      await act(async () => vi.advanceTimersByTime(100));
+      expect(host.querySelector('[data-slot="flowchart"] svg desc')?.textContent).toContain("int marker = GREET");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("forwards httpRequests from checks[0] into hardwareInputs when running in arduino-esp32 mode", async () => {
+    const { lesson, starterCode } = loadLesson("c-cpp", "iot", "stage-02-operators-and-bitwise");
+    if (lesson.workbenchMode !== "code-and-circuit") throw new Error("not a circuit lesson");
+    const httpRequests = [{ method: "GET" as const, path: "/26/on", atMs: 0 }];
+    const [first] = lesson.layers.guidedLab.deterministicChecks;
+    if (first) first.httpRequests = httpRequests;
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () =>
+      root?.render(
+        <Workbench
+          lessonKey="c-cpp/iot/http-forward"
+          lesson={toClientLesson(lesson)}
+          starterCode={starterCode}
+          onCodeChange={() => {}}
+          onResult={() => {}}
+          onChecked={() => {}}
+          focusPin={null}
+        />,
+      ),
+    );
+    runner.run.mockImplementationOnce(async (req) => emptyResult(req));
+    await act(async () => button(host, /^รัน/).click());
+    expect(runner.run.mock.calls[0]?.[0].hardwareInputs?.httpRequests).toEqual(httpRequests);
   });
 });

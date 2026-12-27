@@ -418,6 +418,10 @@ function callText(entry: PinCommand | HardwareEvent): string {
         : entry.op === "setCursor"
           ? `lcd.setCursor(${entry.column}, ${entry.row})`
           : `lcd.${entry.op}()`;
+    case "wifi":
+      return entry.active ? "WiFi active" : "WiFi inactive";
+    case "adc":
+      return `analogRead(${entry.pin})`;
   }
 }
 

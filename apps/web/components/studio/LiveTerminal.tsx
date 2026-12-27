@@ -138,7 +138,7 @@ export function LiveTerminal({
       </div>
       {/* A label, so a tap anywhere on the screen puts the caret back in the field. */}
       <label
-        htmlFor={`${id}-input`}
+        htmlFor={running ? `${id}-input` : undefined}
         className="block max-h-96 min-h-32 cursor-text overflow-y-auto rounded-[8px] bg-deepest p-3 font-mono leading-6 wrap-anywhere whitespace-pre-wrap"
       >
         <span role="log" aria-label="จอของโปรแกรม" data-slot="live-screen">

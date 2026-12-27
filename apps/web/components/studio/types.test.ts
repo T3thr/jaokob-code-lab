@@ -34,4 +34,33 @@ describe("toClientLesson()", () => {
     expect(exercises).not.toHaveLength(0);
     expect(toClientLesson(LessonManifestSchema.parse(bare)).exercises).toEqual([]);
   });
+
+  it("strips solutionFiles from guidedLab and exercises while preserving files", () => {
+    const { lesson } = loadLesson("c-cpp", "iot", "stage-00-silicon-and-binary");
+    const withFiles = LessonManifestSchema.parse({
+      ...lesson,
+      layers: {
+        ...lesson.layers,
+        guidedLab: {
+          ...lesson.layers.guidedLab,
+          files: { "secrets.h": "// STARTER-HEADER" },
+          solutionFiles: { "secrets.h": "// SECRET-LAB-HEADER" },
+        },
+      },
+      exercises: [
+        {
+          id: "multi",
+          titleTh: "หลายไฟล์",
+          kind: "nu-lab",
+          starterCode: "void setup() {}",
+          files: { "helper.h": "// EX-STARTER-HEADER" },
+          solutionFiles: { "helper.h": "// SECRET-EX-HEADER" },
+        },
+      ],
+    });
+    const client = toClientLesson(withFiles);
+    expect(client.layers.guidedLab.files).toEqual({ "secrets.h": "// STARTER-HEADER" });
+    expect(client.exercises[0]?.files).toEqual({ "helper.h": "// EX-STARTER-HEADER" });
+    expect(JSON.stringify(client)).not.toMatch(/solutionFiles|SECRET-LAB-HEADER|SECRET-EX-HEADER/);
+  });
 });
