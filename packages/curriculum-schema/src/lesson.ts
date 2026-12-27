@@ -84,12 +84,15 @@ export const VisualizerKindSchema = z.enum([
   "stdin-buffer",
   "branch-path",
   "call-stack",
+  "multifile-linker",
   // code-and-circuit (iot)
   "bits-and-ohms",
   "stack-heap",
   "bitwise-leds",
   "fsm-timeline",
   "isr-latency",
+  "l298n-hbridge",
+  "adc-pwm-i2c",
   "protocol-frame",
 ]);
 
@@ -194,10 +197,14 @@ export const CircuitGuidedLabSchema = z.strictObject({
   deterministicChecks: z.array(CircuitCheckSchema).min(1),
 });
 
+export const ExerciseTagSchema = z.enum(["legacy-debug", "spec-only"]);
+export type ExerciseTag = z.infer<typeof ExerciseTagSchema>;
+
 const exerciseBase = {
   id: KebabSlugSchema,
   titleTh: NonEmptyTextSchema,
   kind: z.enum(["example", "modify", "drill", "challenge", "nu-lab"]),
+  exerciseTag: ExerciseTagSchema.optional(),
   minTier: DepthTierSchema.default(1),
   descriptionTh: NonEmptyTextSchema.optional(),
   starterCodePath: RelativePathSchema.optional(),

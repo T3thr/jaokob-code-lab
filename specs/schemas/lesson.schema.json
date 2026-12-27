@@ -311,11 +311,14 @@
                     "stdin-buffer",
                     "branch-path",
                     "call-stack",
+                    "multifile-linker",
                     "bits-and-ohms",
                     "stack-heap",
                     "bitwise-leds",
                     "fsm-timeline",
                     "isr-latency",
+                    "l298n-hbridge",
+                    "adc-pwm-i2c",
                     "protocol-frame"
                   ]
                 },
@@ -563,6 +566,13 @@
                   "drill",
                   "challenge",
                   "nu-lab"
+                ]
+              },
+              "exerciseTag": {
+                "type": "string",
+                "enum": [
+                  "legacy-debug",
+                  "spec-only"
                 ]
               },
               "minTier": {
@@ -1027,11 +1037,14 @@
                     "stdin-buffer",
                     "branch-path",
                     "call-stack",
+                    "multifile-linker",
                     "bits-and-ohms",
                     "stack-heap",
                     "bitwise-leds",
                     "fsm-timeline",
                     "isr-latency",
+                    "l298n-hbridge",
+                    "adc-pwm-i2c",
                     "protocol-frame"
                   ]
                 },
@@ -1455,6 +1468,13 @@
                   "drill",
                   "challenge",
                   "nu-lab"
+                ]
+              },
+              "exerciseTag": {
+                "type": "string",
+                "enum": [
+                  "legacy-debug",
+                  "spec-only"
                 ]
               },
               "minTier": {

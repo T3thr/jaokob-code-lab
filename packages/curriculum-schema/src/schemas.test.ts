@@ -367,6 +367,15 @@ describe("LessonManifestSchema exercises[]", () => {
     ),
   );
 
+  it("accepts exerciseTag on both memory and circuit exercises and rejects unknown tags", () => {
+    for (const tag of ["legacy-debug", "spec-only"] as const) {
+      ok(LessonManifestSchema, variant(memory, (l) => (l.exercises[0].exerciseTag = tag)));
+      ok(LessonManifestSchema, variant(circuit, (l) => (l.exercises[0].exerciseTag = tag)));
+    }
+    bad(LessonManifestSchema, variant(memory, (l) => (l.exercises[0].exerciseTag = "hint-free")));
+    bad(LessonManifestSchema, variant(circuit, (l) => (l.exercises[0].exerciseTag = "bonus")));
+  });
+
   it("names a duplicate exercise id at its own path", () => {
     const twice = variant(memory, (l) => (l.exercises[1].id = "hello"));
     expect(LessonManifestSchema.safeParse(twice).error?.issues).toEqual([
