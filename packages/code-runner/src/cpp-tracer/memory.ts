@@ -12,6 +12,8 @@ export interface Slot {
   fields: Map<string, Slot> | null;
   /** Target of a pointer object; null with `init` set is a NULL pointer, without it a wild one. */
   ref: { base: Slot; index: number | null } | null;
+  /** Value held by an Arduino String slot. */
+  str?: string;
 }
 
 /**
@@ -22,6 +24,7 @@ export type Value =
   | { k: "num"; type: CType; n: number }
   | { k: "ptr"; type: CType; base: Slot | null; index: number | null }
   | { k: "agg"; type: CType; slot: Slot }
+  | { k: "strval"; type: CType; value: string }
   | { k: "void" };
 
 export const VOID: Value = { k: "void" };
@@ -55,6 +58,7 @@ export function copyInto(target: Slot, source: Slot): void {
   target.n = source.n;
   target.init = source.init;
   target.ref = source.ref;
+  if (source.str !== undefined) target.str = source.str;
   target.items?.forEach((item, i) => {
     const from = source.items?.[i];
     if (from) copyInto(item, from);
@@ -149,6 +153,12 @@ export function snapshotSlot(name: string, slot: Slot, offset?: number): Variabl
         : `${ref.base.label}[${ref.index}]`
       : "";
     return { ...base, value: ref ? `&${target}` : slot.init ? "NULL" : "?", bytes: null };
+  }
+  if (type.kind === "string") {
+    return { ...base, value: slot.init ? JSON.stringify(slot.str ?? "") : "?", bytes: null };
+  }
+  if (type.kind === "object") {
+    return { ...base, value: `<${type.name}>`, bytes: null };
   }
   if (!slot.init) return { ...base, value: "?", bytes: null };
   return { ...base, value: formatNumber(type, slot.n), bytes: encode(type, slot.n) };

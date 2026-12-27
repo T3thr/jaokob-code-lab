@@ -317,6 +317,7 @@ export function arduinoPrint(
   warn: Warn,
   read: ReadString,
 ): string {
+  if (v.k === "strval") return v.value;
   if (v.k === "ptr" || v.k === "agg")
     return read(v.k === "ptr" ? v : { k: "ptr", type: v.type, base: v.slot, index: 0 });
   if (v.k === "void") {

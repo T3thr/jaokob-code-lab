@@ -35,7 +35,7 @@
         "stageNumber": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 8
+          "maximum": 10
         },
         "titleTh": {
           "type": "string",
@@ -199,7 +199,7 @@
             "properties": {
               "id": {
                 "type": "string",
-                "pattern": "^MC-S[0-8]-\\d{2}$"
+                "pattern": "^MC-S(?:[0-9]|10)-\\d{2}$"
               },
               "wrongBeliefTh": {
                 "type": "string",
@@ -405,6 +405,26 @@
                   "type": "string",
                   "pattern": "^(?!\\/)(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\]+$"
                 },
+                "files": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^(?!.*\\.\\.)[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:c|h)$"
+                  },
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "solutionFiles": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^(?!.*\\.\\.)[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:c|h)$"
+                  },
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
                 "unlockCardIds": {
                   "type": "array",
                   "items": {
@@ -574,6 +594,16 @@
                 "type": "string",
                 "pattern": "\\S"
               },
+              "files": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^(?!.*\\.\\.)[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:c|h)$"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
               "solutionCodePath": {
                 "type": "string",
                 "pattern": "^(?!\\/)(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\]+$"
@@ -581,6 +611,16 @@
               "solutionCode": {
                 "type": "string",
                 "pattern": "\\S"
+              },
+              "solutionFiles": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^(?!.*\\.\\.)[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:c|h)$"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
               },
               "stdin": {
                 "type": "string"
@@ -711,7 +751,7 @@
         "stageNumber": {
           "type": "integer",
           "minimum": 0,
-          "maximum": 8
+          "maximum": 10
         },
         "titleTh": {
           "type": "string",
@@ -875,7 +915,7 @@
             "properties": {
               "id": {
                 "type": "string",
-                "pattern": "^MC-S[0-8]-\\d{2}$"
+                "pattern": "^MC-S(?:[0-9]|10)-\\d{2}$"
               },
               "wrongBeliefTh": {
                 "type": "string",
@@ -1081,6 +1121,26 @@
                   "type": "string",
                   "pattern": "^(?!\\/)(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\]+$"
                 },
+                "files": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^(?!.*\\.\\.)[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:c|h)$"
+                  },
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "solutionFiles": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "pattern": "^(?!.*\\.\\.)[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:c|h)$"
+                  },
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
                 "unlockCardIds": {
                   "type": "array",
                   "items": {
@@ -1187,6 +1247,135 @@
                       },
                       "serialInput": {
                         "type": "string"
+                      },
+                      "blynkInputs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "virtual",
+                                "digital",
+                                "analog"
+                              ]
+                            },
+                            "pin": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 39
+                            },
+                            "value": {
+                              "type": [
+                                "number",
+                                "string"
+                              ]
+                            },
+                            "atMs": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "pin",
+                            "value"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "httpRequests": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "method": {
+                              "type": "string",
+                              "enum": [
+                                "GET",
+                                "POST",
+                                "PUT",
+                                "DELETE"
+                              ]
+                            },
+                            "path": {
+                              "type": "string",
+                              "pattern": "\\S"
+                            },
+                            "body": {
+                              "type": "string"
+                            },
+                            "atMs": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "method",
+                            "path"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "networkExpect": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "protocol": {
+                              "type": "string",
+                              "enum": [
+                                "wifi",
+                                "http",
+                                "mqtt",
+                                "espnow",
+                                "thingspeak",
+                                "blynk"
+                              ]
+                            },
+                            "action": {
+                              "type": "string",
+                              "pattern": "\\S"
+                            },
+                            "target": {
+                              "type": "string"
+                            },
+                            "valueContains": {
+                              "type": "string"
+                            },
+                            "field": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 8
+                            },
+                            "status": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "minCount": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "maxCount": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            "forbidWarning": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "protocol",
+                            "action"
+                          ],
+                          "additionalProperties": false
+                        }
                       },
                       "expectedSerialLines": {
                         "type": "array",
@@ -1297,6 +1486,16 @@
                 "type": "string",
                 "pattern": "\\S"
               },
+              "files": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^(?!.*\\.\\.)[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:c|h)$"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
               "solutionCodePath": {
                 "type": "string",
                 "pattern": "^(?!\\/)(?![A-Za-z][A-Za-z0-9+.-]*:)[^\\\\]+$"
@@ -1305,8 +1504,56 @@
                 "type": "string",
                 "pattern": "\\S"
               },
+              "solutionFiles": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^(?!.*\\.\\.)[A-Za-z0-9][A-Za-z0-9._-]*\\.(?:c|h)$"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
               "serialInput": {
                 "type": "string"
+              },
+              "blynkInputs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "virtual",
+                        "digital",
+                        "analog"
+                      ]
+                    },
+                    "pin": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 39
+                    },
+                    "value": {
+                      "type": [
+                        "number",
+                        "string"
+                      ]
+                    },
+                    "atMs": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "pin",
+                    "value"
+                  ],
+                  "additionalProperties": false
+                }
               },
               "requiredPins": {
                 "minItems": 1,
@@ -1364,6 +1611,135 @@
                     },
                     "serialInput": {
                       "type": "string"
+                    },
+                    "blynkInputs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "virtual",
+                              "digital",
+                              "analog"
+                            ]
+                          },
+                          "pin": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 39
+                          },
+                          "value": {
+                            "type": [
+                              "number",
+                              "string"
+                            ]
+                          },
+                          "atMs": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "pin",
+                          "value"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "httpRequests": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "method": {
+                            "type": "string",
+                            "enum": [
+                              "GET",
+                              "POST",
+                              "PUT",
+                              "DELETE"
+                            ]
+                          },
+                          "path": {
+                            "type": "string",
+                            "pattern": "\\S"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "atMs": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "method",
+                          "path"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "networkExpect": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "protocol": {
+                            "type": "string",
+                            "enum": [
+                              "wifi",
+                              "http",
+                              "mqtt",
+                              "espnow",
+                              "thingspeak",
+                              "blynk"
+                            ]
+                          },
+                          "action": {
+                            "type": "string",
+                            "pattern": "\\S"
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "valueContains": {
+                            "type": "string"
+                          },
+                          "field": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 8
+                          },
+                          "status": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          },
+                          "minCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "maxCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          },
+                          "forbidWarning": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "protocol",
+                          "action"
+                        ],
+                        "additionalProperties": false
+                      }
                     },
                     "expectedSerialLines": {
                       "type": "array",

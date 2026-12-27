@@ -79,10 +79,10 @@ describe("runClangCpp (real clang → wasm32-wasi → WASI host)", () => {
     ]);
   });
 
-  it("parses fatal errors, warnings with their flag, and wasm-ld errors", () => {
+  it("parses fatal errors, warnings with their flag, companion files, and wasm-ld errors", () => {
     expect(
       parseClangDiagnostics(
-        "main.c:1:10: fatal error: 'x.h' file not found\n    1 | #include \"x.h\"\nmain.c:4:7: warning: unused variable 'v' [-Wunused-variable]\nwasm-ld: error: undefined symbol: f\n",
+        "main.c:1:10: fatal error: 'x.h' file not found\n    1 | #include \"x.h\"\nhelper.c:4:7: warning: unused variable 'v' [-Wunused-variable]\nwasm-ld: error: undefined symbol: f\n",
       ),
     ).toEqual([
       { severity: "error", code: "clang", message: "'x.h' file not found", line: 1, column: 10 },
@@ -92,10 +92,25 @@ describe("runClangCpp (real clang → wasm32-wasi → WASI host)", () => {
         message: "unused variable 'v'",
         line: 4,
         column: 7,
+        file: "helper.c",
       },
       { severity: "error", code: "link", message: "undefined symbol: f", line: 0, column: 0 },
     ]);
   });
+
+  it("compiles companion .h/.c files in request.files with -I.", async () => {
+    const r = await runClangCpp({
+      executionProfile: "standard-c",
+      sourceCode: '#include <stdio.h>\n#include "add.h"\nint main(void) { printf("%d\\n", add(20, 22)); return 0; }\n',
+      files: {
+        "add.h": "#pragma once\nint add(int a, int b);\n",
+        "add.c": '#include "add.h"\nint add(int a, int b) { return a + b; }\n',
+      },
+    });
+    expect(r.diagnostics).toEqual([]);
+    expect(r.stdout).toBe("42\n");
+    expect(r.exitCode).toBe(0);
+  }, 60_000);
 });
 
 const LAB04_5 = `#include "stdio.h"

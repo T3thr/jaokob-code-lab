@@ -12,6 +12,14 @@ export type StructType = {
   size: number;
   align: number;
 };
+export type NetObjectKind =
+  | "WiFiClient"
+  | "WiFiClientSecure"
+  | "HTTPClient"
+  | "WebServer"
+  | "PubSubClient"
+  | "BlynkTimer"
+  | "BlynkParam";
 export type CType =
   | { kind: "void" }
   | { kind: "bool" }
@@ -20,7 +28,9 @@ export type CType =
   | ArrayType
   | { kind: "pointer"; to: CType }
   | StructType
-  | FunctionType;
+  | FunctionType
+  | { kind: "string" }
+  | { kind: "object"; name: NetObjectKind };
 
 const int = (name: string, size: 1 | 2 | 4, signed: boolean): IntType => ({
   kind: "int",
@@ -43,6 +53,7 @@ export const T = {
   sizeT: int("size_t", 4, false),
   float: { kind: "float", name: "float", size: 4 } as FloatType,
   double: { kind: "float", name: "double", size: 8 } as FloatType,
+  arduinoString: { kind: "string" } as CType,
 };
 
 /** Type spellings resolved from specifier words (sorted, joined by a space) and <stdint.h> names. */
@@ -88,7 +99,10 @@ export function sizeOf(t: CType): number {
     case "float":
       return t.size;
     case "pointer":
+    case "object":
       return 4;
+    case "string":
+      return 12;
     case "array":
       return sizeOf(t.of) * t.length;
     case "struct":
@@ -135,6 +149,10 @@ export function typeName(t: CType): string {
     case "array":
       return `${typeName(t.of)}[${t.length}]`;
     case "struct":
+      return t.name;
+    case "string":
+      return "String";
+    case "object":
       return t.name;
   }
 }

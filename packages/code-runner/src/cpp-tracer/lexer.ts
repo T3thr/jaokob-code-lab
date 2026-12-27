@@ -3,14 +3,23 @@ import { type CType, convert, T } from "./types.ts";
 
 export const UTF8 = new TextEncoder();
 
-export type Token =
-  | { kind: "ident"; text: string; line: number; col: number }
-  | { kind: "number"; text: string; value: number; type: CType; line: number; col: number }
-  | { kind: "char"; text: string; value: number; line: number; col: number }
-  /** `value` is a byte string: one JS char per stored byte, UTF-8 for non-ASCII text. */
-  | { kind: "string"; text: string; value: string; line: number; col: number }
-  | { kind: "punct"; text: string; line: number; col: number }
-  | { kind: "eof"; text: ""; line: number; col: number };
+interface Loc {
+  line: number;
+  col: number;
+  file?: string;
+  includeLine?: number;
+}
+
+export type Token = Loc &
+  (
+    | { kind: "ident"; text: string }
+    | { kind: "number"; text: string; value: number; type: CType }
+    | { kind: "char"; text: string; value: number }
+    /** `value` is a byte string: one JS char per stored byte, UTF-8 for non-ASCII text. */
+    | { kind: "string"; text: string; value: string }
+    | { kind: "punct"; text: string }
+    | { kind: "eof"; text: "" }
+  );
 
 const PUNCTUATORS = [
   "<<=",
@@ -61,14 +70,20 @@ const isSpace = (c: string) =>
   c === " " || c === "\t" || c === "\r" || c === "\n" || c === "\f" || c === "\v";
 
 /** Scans C source into tokens; positions are 1-based and survive blanked preprocessor lines. */
-export function lex(source: string, diagnostics: DiagnosticItem[], firstLine = 1): Token[] {
+export function lex(
+  source: string,
+  diagnostics: DiagnosticItem[],
+  firstLine = 1,
+  file?: string,
+): Token[] {
   const tokens: Token[] = [];
+  const tag = file ? { file } : {};
   let i = 0;
   let line = firstLine;
   let lineStart = 0;
   const col = (at: number) => at - lineStart + 1;
   const error = (message: string, at: number, code = "syntax") =>
-    diagnostics.push({ severity: "error", code, message, line, column: col(at) });
+    diagnostics.push({ severity: "error", code, message, line, column: col(at), ...tag });
   const newline = (at: number) => {
     line++;
     lineStart = at + 1;
@@ -140,6 +155,7 @@ export function lex(source: string, diagnostics: DiagnosticItem[], firstLine = 1
           message: "unterminated comment",
           line: openLine,
           column: openCol,
+          ...tag,
         });
         break;
       }
@@ -148,13 +164,13 @@ export function lex(source: string, diagnostics: DiagnosticItem[], firstLine = 1
     }
     if (isIdentStart(c)) {
       while (i < source.length && isIdentPart(source[i] ?? "")) i++;
-      tokens.push({ kind: "ident", text: source.slice(start, i), line, col: col(start) });
+      tokens.push({ kind: "ident", text: source.slice(start, i), line, col: col(start), ...tag });
       continue;
     }
     if (isDigit(c) || (c === "." && isDigit(source[i + 1] ?? ""))) {
       const token = readNumber(source, start, line, col(start), error);
       i = start + token.text.length;
-      tokens.push(token);
+      tokens.push({ ...token, ...tag });
       continue;
     }
     if (c === "'") {
@@ -177,6 +193,7 @@ export function lex(source: string, diagnostics: DiagnosticItem[], firstLine = 1
           message: "multi-character character constant (a char holds 1 byte; use a string)",
           line,
           column: col(start),
+          ...tag,
         });
       }
       // A one-byte constant is a (signed) char widened to int, so '\xff' == -1 as on GCC.
@@ -187,7 +204,14 @@ export function lex(source: string, diagnostics: DiagnosticItem[], firstLine = 1
               bytes.reduce((acc, byte) => acc * 256 + byte, 0),
               T.int,
             );
-      tokens.push({ kind: "char", text: source.slice(start, i), value, line, col: col(start) });
+      tokens.push({
+        kind: "char",
+        text: source.slice(start, i),
+        value,
+        line,
+        col: col(start),
+        ...tag,
+      });
       continue;
     }
     if (c === '"') {
@@ -201,19 +225,26 @@ export function lex(source: string, diagnostics: DiagnosticItem[], firstLine = 1
         continue;
       }
       i++;
-      tokens.push({ kind: "string", text: source.slice(start, i), value, line, col: col(start) });
+      tokens.push({
+        kind: "string",
+        text: source.slice(start, i),
+        value,
+        line,
+        col: col(start),
+        ...tag,
+      });
       continue;
     }
     const punct = PUNCTUATORS.find((p) => source.startsWith(p, i));
     if (punct) {
       i += punct.length;
-      tokens.push({ kind: "punct", text: punct, line, col: col(start) });
+      tokens.push({ kind: "punct", text: punct, line, col: col(start), ...tag });
       continue;
     }
     error(`stray '${c}' in program`, start);
     i++;
   }
-  tokens.push({ kind: "eof", text: "", line, col: col(i) });
+  tokens.push({ kind: "eof", text: "", line, col: col(i), ...tag });
   return tokens;
 }
 

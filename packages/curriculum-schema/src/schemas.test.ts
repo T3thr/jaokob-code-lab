@@ -188,7 +188,7 @@ describe("LessonManifestSchema", () => {
     ],
     ["UTC createdAt", (l: Draft) => (l.createdAt = "2026-12-09T15:44:45Z")],
     ["impossible date", (l: Draft) => (l.updatedAt = "2026-02-30T10:00:00+07:00")],
-    ["stage 9", (l: Draft) => (l.stageNumber = 9)],
+    ["stage 11", (l: Draft) => (l.stageNumber = 11)],
     [
       "absolute starterCodePath",
       (l: Draft) => (l.layers.guidedLab.starterCodePath = "/Users/x/starter.c"),
@@ -199,6 +199,72 @@ describe("LessonManifestSchema", () => {
   ])("rejects a memory lesson with %s", (_, edit) =>
     bad(LessonManifestSchema, variant(memoryLesson, edit)),
   );
+
+  it("accepts stages 9 and 10 with matching MC-S9/MC-S10 ids", () => {
+    for (const stage of [9, 10]) {
+      ok(
+        LessonManifestSchema,
+        variant(memoryLesson, (l) => {
+          l.stageNumber = stage;
+          l.misconceptions[0].id = `MC-S${stage}-01`;
+        }),
+      );
+    }
+  });
+
+  it("accepts flat .c/.h companion files and network checks on lessons and exercises", () => {
+    ok(
+      LessonManifestSchema,
+      variant(circuitLesson, (l) => {
+        l.layers.guidedLab.files = { "secrets.h": "#define X 1\n", "math_utils.c": "int f(){return 1;}" };
+        l.layers.guidedLab.solutionFiles = { "secrets.h": "#define X 2\n" };
+        l.layers.guidedLab.deterministicChecks[0].blynkInputs = [
+          { kind: "virtual", pin: 0, value: 1, atMs: 10 },
+          { kind: "digital", pin: 2, value: 0 },
+          { kind: "analog", pin: 4, value: "512" },
+        ];
+        l.layers.guidedLab.deterministicChecks[0].httpRequests = [
+          { method: "GET", path: "/26/on", atMs: 0 },
+        ];
+        l.layers.guidedLab.deterministicChecks[0].networkExpect = [
+          {
+            protocol: "thingspeak",
+            action: "writeField",
+            field: 1,
+            status: 200,
+            minCount: 1,
+            maxCount: 3,
+            forbidWarning: "thingspeak-rate-limit",
+          },
+        ];
+        l.exercises = [
+          {
+            id: "net-ex",
+            titleTh: "เครือข่าย",
+            kind: "nu-lab",
+            starterCode: "void setup() {}",
+            files: { "secrets.h": "" },
+            solutionFiles: { "secrets.h": "// sol" },
+            blynkInputs: [{ kind: "virtual", pin: 3, value: 1 }],
+          },
+        ];
+      }),
+    );
+    for (const badName of ["../x.h", ".hidden.h", "dir/a.h", "notes.txt"]) {
+      bad(
+        LessonManifestSchema,
+        variant(memoryLesson, (l) => (l.layers.guidedLab.files = { [badName]: "" })),
+      );
+    }
+    bad(
+      LessonManifestSchema,
+      variant(circuitLesson, (l) => {
+        l.layers.guidedLab.deterministicChecks[0].networkExpect = [
+          { protocol: "thingspeak", action: "writeField", field: 9 },
+        ];
+      }),
+    );
+  });
 
   it.each([
     ["missing diagramPath", (l: Draft) => delete l.layers.guidedLab.diagramPath],

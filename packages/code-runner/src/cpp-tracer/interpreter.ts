@@ -20,7 +20,7 @@ import {
 } from "../core/port.ts";
 import { NU_A0_GPIO, NU_COMPAT, NU_PWM, STRICT_REJECT } from "../core/nu-compat.ts";
 import type { Expr, FunctionDef, Initializer, LcdDevice, Program, Stmt, VarDecl } from "./ast.ts";
-import { BUILTINS, LCD_METHODS, VOID_PTR } from "./builtins.ts";
+import { BUILTINS, LCD_METHODS, NET_OBJECT_METHODS, STRING_METHODS, VOID_PTR } from "./builtins.ts";
 import {
   copyInto,
   decodeBytes,
@@ -30,6 +30,7 @@ import {
   type Value,
   VOID,
 } from "./memory.ts";
+import { type NetHost, VirtualNetwork } from "./network.ts";
 import {
   arduinoPrint,
   formatPrintf,
@@ -75,6 +76,7 @@ const INPUT_ONLY_PINS: readonly number[] = [34, 35, 36, 37, 38, 39];
 const ADC_PINS: readonly number[] = [
   0, 2, 4, 12, 13, 14, 15, 25, 26, 27, 32, 33, 34, 35, 36, 37, 38, 39,
 ];
+const ADC2_PINS: readonly number[] = [0, 2, 4, 12, 13, 14, 15, 25, 26, 27];
 const INTERRUPT_MODES: Record<number, InterruptMode> = {
   1: "RISING",
   2: "FALLING",
@@ -188,6 +190,7 @@ export interface MachineOptions {
   /** NU 303203 Compat: getch() on standard-c; the 10-bit A0 and analogWrite() on arduino-esp32. */
   nuCompat: boolean;
   live?: RunRequest["live"];
+  headers?: Set<string>;
 }
 
 /** Deterministic tree-walking interpreter: one step + memory snapshot per executed statement. */
@@ -236,6 +239,9 @@ export class Machine {
   private readonly lcdsBegun = new Set<string>();
   private wireAddress: number | null = null;
   private readonly events: HardwareEvent[] = [];
+  private readonly network: VirtualNetwork;
+  private readonly stdinStreamSlot: Slot;
+  private prngState = 1;
 
   constructor(program: Program, options: MachineOptions, result: RunResult) {
     this.program = program;
@@ -244,6 +250,12 @@ export class Machine {
     this.stdin = { text: toBytes(options.stdin), pos: 0 };
     this.keys = { text: toBytes(options.live?.keys ?? ""), pos: 0 };
     this.serialIn = { text: toBytes(options.hardware.serialInput ?? ""), pos: 0 };
+    this.network = new VirtualNetwork(
+      options.hardware.blynkInputs ?? [],
+      options.hardware.httpRequests ?? [],
+    );
+    this.stdinStreamSlot = makeSlot(VOID_PTR, "stdin", true, true);
+    this.stdinStreamSlot.ref = { base: this.stdinStreamSlot, index: null };
     this.pinEvents = [...(options.hardware.pinEvents ?? [])].sort((a, b) => a.atMs - b.atMs);
     for (const [pin, level] of Object.entries(options.hardware.pinLevels ?? {}))
       this.externalLevels.set(Number(pin), level);
@@ -297,6 +309,7 @@ export class Machine {
       else throw error;
     }
     if (this.events.length) this.result.hardwareEvents = this.events;
+    if (this.network.events.length) this.result.networkEvents = this.network.events;
     this.result.stdout = decodeBytes(this.stdout);
     // A UTF-8 character the program left unfinished only shows (as U+FFFD) once the output is complete.
     const last = this.result.steps.at(-1);
@@ -479,9 +492,14 @@ export class Machine {
       if (length < 0) this.fail("array-size", `array size missing in '${decl.name}'`, decl);
       type = { ...type, length };
     }
-    const slot = makeSlot(type, decl.name, zeroed, decl.isConst);
+    const slot = makeSlot(type, decl.name, zeroed || type.kind === "object" || type.kind === "string", decl.isConst);
     if (decl.isStatic) this.staticSlots.add(slot);
+    if (type.kind === "string") slot.str = "";
     scope.set(decl.name, slot);
+    if (type.kind === "object") {
+      const ctorValues = (decl.ctorArgs ?? []).map((arg) => this.eval(arg));
+      this.network.registerObject(decl.name, type.name, ctorValues);
+    }
     if (decl.init) this.initialize(slot, decl.init);
     return slot;
   }
@@ -673,6 +691,13 @@ export class Machine {
     }
     const global = this.globals.get(name);
     if (global) return global;
+    if (
+      name === "stdin" &&
+      this.options.profile === "standard-c" &&
+      this.options.headers?.has("stdio.h")
+    ) {
+      return this.stdinStreamSlot;
+    }
     const fn = this.program.functions.get(name);
     if (fn) return this.functionSlot(fn);
     return this.fail("undeclared", `'${name}' undeclared (first use in this function)`, at);
@@ -705,6 +730,8 @@ export class Machine {
   private rvalue(slot: Slot, at: At): Value {
     this.live(slot, at);
     const { type } = slot;
+    if (type.kind === "string") return { k: "strval", type, value: slot.str ?? "" };
+    if (type.kind === "object") return { k: "agg", type, slot };
     if (type.kind === "array" || type.kind === "struct") return { k: "agg", type, slot };
     if (type.kind === "fn")
       return { k: "ptr", type: { kind: "pointer", to: type }, base: slot, index: null };
@@ -887,6 +914,17 @@ export class Machine {
     if (slot.isConst && !initializing)
       this.fail("read-only", `assignment of read-only variable '${slot.label}'`, at);
     const { type } = slot;
+    if (type.kind === "object") {
+      slot.init = true;
+      return;
+    }
+    if (type.kind === "string") {
+      if (v.k === "strval") slot.str = v.value;
+      else if (v.k === "agg" || v.k === "ptr") slot.str = decodeBytes(this.cString(v, at, "String"));
+      else if (v.k === "num") slot.str = String(v.n);
+      slot.init = true;
+      return;
+    }
     if (type.kind === "array")
       this.fail("assign-array", `assignment to expression with array type '${typeName(type)}'`, at);
     if (type.kind === "struct") {
@@ -1078,6 +1116,24 @@ export class Machine {
   }
 
   private binary(op: string, a: Value, b: Value, at: At): Value {
+    if (
+      this.options.profile === "arduino-esp32" &&
+      (a.k === "strval" || b.k === "strval")
+    ) {
+      const toText = (v: Value): string =>
+        v.k === "strval"
+          ? v.value
+          : v.k === "ptr" || v.k === "agg"
+            ? decodeBytes(this.cString(v, at, "String"))
+            : v.k === "num"
+              ? String(v.n)
+              : "";
+      const ls = toText(a);
+      const rs = toText(b);
+      if (op === "+") return { k: "strval", type: T.arduinoString, value: ls + rs };
+      if (op === "==") return { k: "num", type: T.bool, n: Number(ls === rs) };
+      if (op === "!=") return { k: "num", type: T.bool, n: Number(ls !== rs) };
+    }
     const pa = this.decay(a);
     const pb = this.decay(b);
     if (pa.k === "ptr" || pb.k === "ptr") return this.pointerBinary(op, pa, pb, at);
@@ -1307,11 +1363,16 @@ export class Machine {
         }
         const fnType = this.calleeType(e);
         if (fnType) return fnType.ret;
-        const method = e.callee.split(".")[1] ?? "";
+        const [objName = "", method = ""] = e.callee.split(".");
+        const objSlot = this.findVar(objName);
+        if (objSlot?.type.kind === "object")
+          return NET_OBJECT_METHODS[objSlot.type.name]?.[method] ?? T.int;
+        if (objSlot?.type.kind === "string" && this.options.profile === "arduino-esp32")
+          return STRING_METHODS[method] ?? T.int;
         return (
           this.program.functions.get(e.callee)?.returnType ??
           BUILTINS[this.options.profile][e.callee] ??
-          (this.program.lcds.has(e.callee.split(".")[0] ?? "") ? LCD_METHODS[method] : undefined) ??
+          (this.program.lcds.has(objName) ? LCD_METHODS[method] : undefined) ??
           T.int
         );
       }
@@ -1333,7 +1394,97 @@ export class Machine {
 
   // ── calls ──────────────────────────────────────────────────────────────────
 
+  private netHost(): NetHost {
+    return {
+      clockMs: () => this.clockMs,
+      stepIndex: () => Math.max(0, this.result.steps.length - 1),
+      warn: (code, message, at) => this.warn(code, message, at),
+      pushHardwareEvent: (event) => this.events.push(event),
+      cStringOf: (v, at, fn) => decodeBytes(this.cString(v, at, fn)),
+      integerOf: (v, at) => this.integer(v ?? VOID, at),
+      numberOf: (v, at, fn) => this.num(v ?? VOID, at, fn).n,
+      callByName: (name, args, at) => {
+        const fn = this.program.functions.get(name);
+        if (fn?.body) return this.callUser(fn, args, at);
+        return VOID;
+      },
+      callPointer: (v, args, at) => {
+        if (v?.k !== "ptr" || !v.base) return;
+        const fn = this.program.functions.get(v.base.label);
+        if (fn?.body) this.callUser(fn, args, at);
+      },
+      driveDigitalPin: (pin, level) => {
+        const state = this.pins.get(pin);
+        this.pins.set(pin, { mode: state?.mode ?? "OUTPUT", level });
+        this.result.pinCommands.push({
+          op: "pinMode",
+          pin,
+          mode: "OUTPUT",
+          atMs: this.clockMs,
+          step: Math.max(0, this.result.steps.length - 1),
+        });
+        this.result.pinCommands.push({
+          op: "digitalWrite",
+          pin,
+          level,
+          atMs: this.clockMs,
+          step: Math.max(0, this.result.steps.length - 1),
+        });
+      },
+      driveAnalogPin: (pin, duty10) => {
+        this.attachPwm(pin, NU_PWM.frequency, NU_PWM.resolutionBits, { line: 0, col: 0 });
+        this.events.push({ device: "ledc", op: "write", pin, duty: duty10, ...this.when() });
+      },
+      blynkHandler: (vpin) => {
+        const name = this.program.blynkHandlers.get(vpin);
+        return name ? this.program.functions.get(name) : undefined;
+      },
+      readBytesLen: (v) => {
+        if (!v) return 0;
+        if (v.k === "agg") return sizeOf(v.type);
+        if (v.k === "ptr" && v.base) return sizeOf(v.base.type);
+        return 0;
+      },
+      makeTxInfo: () => {
+        const slot = makeSlot({ kind: "array", of: T.uint8, length: 6 }, "tx_info", true, true);
+        return { k: "ptr", type: VOID_PTR, base: slot, index: 0 };
+      },
+    };
+  }
+
+  private stringMethod(slot: Slot, method: string, e: At): Value {
+    const value = slot.str ?? "";
+    if (method === "length") return { k: "num", type: T.uint, n: value.length };
+    if (method === "toInt") return { k: "num", type: T.long, n: Math.trunc(Number.parseInt(value, 10) || 0) };
+    if (method === "toFloat") return { k: "num", type: T.float, n: Math.fround(Number.parseFloat(value) || 0) };
+    if (method === "c_str") {
+      const bytes = toBytes(value);
+      const buf = makeSlot({ kind: "array", of: T.char, length: bytes.length + 1 }, "c_str", true, true);
+      buf.items?.forEach((cell, i) => {
+        cell.n = convert(bytes.charCodeAt(i) || 0, T.char);
+        cell.init = true;
+      });
+      return { k: "ptr", type: { kind: "pointer", to: T.char }, base: buf, index: 0 };
+    }
+    return this.fail("no-member", `'class String' has no member named '${method}'`, e);
+  }
+
   private call(e: Extract<Expr, { kind: "call" }>): Value {
+    const [objName = "", method = ""] = e.callee.split(".");
+    const objSlot = objName && method ? this.findVar(objName) : undefined;
+    if (objSlot?.type.kind === "object") {
+      return this.network.callMethod(
+        objName,
+        objSlot.type.name,
+        method,
+        e.args.map((a) => this.eval(a)),
+        e,
+        this.netHost(),
+      );
+    }
+    if (objSlot?.type.kind === "string" && this.options.profile === "arduino-esp32") {
+      return this.stringMethod(objSlot, method, e);
+    }
     const fn = this.pointedFunction(e) ?? this.program.functions.get(e.callee);
     if (fn)
       return this.callUser(
@@ -1536,6 +1687,73 @@ export class Machine {
         this.recordStdin("getchar", before, e);
         return int(c);
       }
+      case "fgets": {
+        const [bufVal, sizeVal, streamVal] = args();
+        if (
+          streamVal?.k !== "ptr" ||
+          streamVal.base !== this.stdinStreamSlot
+        ) {
+          return this.fail("fgets-stream", "fgets() only supports 'stdin' in the Tier A tracer", e);
+        }
+        const size = this.integer(sizeVal ?? VOID, e);
+        const nullPtr: Value = { k: "ptr", type: { kind: "pointer", to: T.char }, base: null, index: null };
+        if (size <= 0) return nullPtr;
+        const { p, cells } = this.destination(bufVal, e);
+        if (size > cells.length) {
+          this.fail(
+            "buffer-overflow",
+            `fgets() size ${size} exceeds capacity ${cells.length} of '${p.base?.label}'`,
+            e,
+          );
+        }
+        if (size === 1) {
+          this.writeChars(bufVal, 0, "\0", e);
+          return p;
+        }
+        const before = this.stdin.pos;
+        if (this.stdinEnded()) {
+          this.recordStdin("fgets", before, e);
+          return nullPtr;
+        }
+        let chunk = "";
+        while (chunk.length < size - 1) {
+          if (this.stdin.pos >= this.stdin.text.length) {
+            if (this.options.live && !this.options.live.eof) throw new InputWait("line");
+            break;
+          }
+          const ch = this.stdin.text[this.stdin.pos++] ?? "";
+          chunk += ch;
+          if (ch === "\n") break;
+        }
+        this.writeChars(bufVal, 0, `${chunk}\0`, e);
+        this.recordStdin("fgets", before, e);
+        return p;
+      }
+      case "randomSeed": {
+        const [seedVal] = args();
+        this.prngState = convert(number(seedVal), T.uint) >>> 0 || 1;
+        return VOID;
+      }
+      case "random": {
+        const vals = args();
+        if (vals.length < 1 || vals.length > 2)
+          return this.fail("argument-count", "random() takes 1 or 2 arguments (max) or (min, max)", e);
+        const min = vals.length === 2 ? this.integer(vals[0] ?? VOID, e) : 0;
+        const max = this.integer((vals.length === 2 ? vals[1] : vals[0]) ?? VOID, e);
+        if (min >= max) return { k: "num", type: T.long, n: min };
+        this.prngState = (Math.imul(this.prngState, 1664525) + 1013904223) >>> 0;
+        return { k: "num", type: T.long, n: min + (this.prngState % (max - min)) };
+      }
+      case "String": {
+        const [v] = args();
+        if (!v || v.k === "void") return { k: "strval", type: T.arduinoString, value: "" };
+        if (v.k === "strval") return v;
+        if (v.k === "num") {
+          const text = v.type.kind === "float" ? String(Number.parseFloat(v.n.toPrecision(6))) : String(v.n);
+          return { k: "strval", type: T.arduinoString, value: text };
+        }
+        return { k: "strval", type: T.arduinoString, value: decodeBytes(this.cString(v, e, "String")) };
+      }
       case "pinMode": {
         const [pinValue, modeValue] = args();
         const pin = this.pin(pinValue, e);
@@ -1714,6 +1932,15 @@ export class Machine {
       case "analogRead": {
         const pin = this.pin(args()[0], e);
         const u16 = (n: number): Value => ({ k: "num", type: T.uint16, n });
+        this.events.push({ device: "adc", op: "read", pin, ...this.when() });
+        if (this.network.wifiActive && ADC2_PINS.includes(pin)) {
+          this.warn(
+            "adc2-wifi-conflict",
+            `analogRead() on GPIO ${pin} (ADC2) conflicts with active Wi-Fi radio: move the sensor to ADC1 (GPIO 32 to 39, e.g. GPIO 34)`,
+            e,
+          );
+          return u16(0);
+        }
         if (!ADC_PINS.includes(pin)) {
           this.warn(
             "not-adc-pin",
@@ -1851,6 +2078,13 @@ export class Machine {
     const [object = "", method = ""] = e.callee.split(".");
     const lcd = this.program.lcds.get(object);
     if (lcd) return this.lcdCall(e, object, method, lcd);
+    const netVal = this.network.callGlobal(
+      e.callee,
+      e.args.map((a) => this.eval(a)),
+      e,
+      this.netHost(),
+    );
+    if (netVal !== undefined) return netVal;
     return this.fail("implicit-declaration", `implicit declaration of function '${e.callee}'`, e);
   }
 
@@ -2064,6 +2298,7 @@ export class Machine {
     fn: string,
     limit = Number.POSITIVE_INFINITY,
   ): string {
+    if (v?.k === "strval") return toBytes(v.value).slice(0, limit);
     const p = this.decay(v ?? VOID);
     if (p.k !== "ptr") return this.fail("not-string", `${fn}() needs a char pointer or array`, at);
     if (!p.base)
@@ -2313,7 +2548,7 @@ export class Machine {
   }
 
   private recordStdin(
-    call: "scanf" | "getchar" | "getch",
+    call: "scanf" | "getchar" | "getch" | "fgets",
     before: number,
     at: At,
     queue = this.stdin,

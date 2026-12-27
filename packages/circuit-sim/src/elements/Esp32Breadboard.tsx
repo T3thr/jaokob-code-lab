@@ -1,5 +1,6 @@
 "use client";
 
+import type { BlynkInput } from "@cp/curriculum-schema";
 import { type KeyboardEvent, useEffect, useId, useMemo, useState } from "react";
 import { simulateBench } from "../bench.ts";
 import { exportBenchDiagram, serializeDiagram } from "../export/wokwi-exporter.ts";
@@ -16,6 +17,7 @@ import {
 } from "../hal/esp32-hal.ts";
 import { mono, styles } from "./styles.ts";
 import { TIER2_DEVICE_PINS, Tier2Devices } from "./Tier2Devices.tsx";
+import { type BenchNetworkEvent, Tier3Network } from "./Tier3Network.tsx";
 import "./wokwi-jsx.ts";
 
 export interface Esp32BreadboardProps {
@@ -41,6 +43,12 @@ export interface Esp32BreadboardProps {
    * left out, every device shows.
    */
   requiredPins?: readonly number[];
+  /** Simulated Phase 3 network events (Wi-Fi, HTTP, MQTT, ESP-NOW, ThingSpeak, Blynk). */
+  networkEvents?: readonly BenchNetworkEvent[];
+  /** Current Blynk dashboard test inputs shown in Tier 3 controls. */
+  blynkInputs?: readonly BlynkInput[];
+  /** Fires when the learner toggles a Blynk control in Tier 3 inspector. */
+  onBlynkInputsChange?: (next: BlynkInput[]) => void;
 }
 
 // The board draws at 1:1 (360 user units = 360 px, scrolling on narrow screens) so 11-unit labels render at 11 px.
@@ -191,6 +199,9 @@ export function Esp32Breadboard({
   analogLevels,
   onAnalogChange,
   requiredPins,
+  networkEvents,
+  blynkInputs,
+  onBlynkInputsChange,
 }: Esp32BreadboardProps) {
   const tier2 = benchTier > 1;
   const inLesson = (...gpios: number[]) =>
@@ -401,6 +412,14 @@ export function Esp32Breadboard({
             )}
           </div>
         </details>
+      )}
+
+      {(benchTier === 3 || (networkEvents !== undefined && networkEvents.length > 0)) && (
+        <Tier3Network
+          events={networkEvents ?? []}
+          blynkInputs={blynkInputs}
+          onBlynkInputsChange={onBlynkInputsChange}
+        />
       )}
 
       <div style={{ overflowX: "auto" }}>

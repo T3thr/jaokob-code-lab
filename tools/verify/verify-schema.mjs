@@ -99,7 +99,7 @@ function checkLesson(root, ctx, lessonRel, lesson) {
     fail(`workbenchMode "${lesson.workbenchMode}" must match track.yaml "${track.workbenchMode}"`);
   }
   lesson.misconceptions.forEach((misconception, i) => {
-    if (misconception.id[4] !== String(lesson.stageNumber)) {
+    if (!misconception.id.startsWith(`MC-S${lesson.stageNumber}-`)) {
       fail(`misconceptions.${i}.id "${misconception.id}" is not a Stage ${lesson.stageNumber} id`);
     }
   });

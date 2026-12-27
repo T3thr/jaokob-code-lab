@@ -1,4 +1,12 @@
-import type { ExecutionProfile, PinState } from "@cp/curriculum-schema";
+import type {
+  BlynkInput,
+  ExecutionProfile,
+  HttpRequestInput,
+  NetworkProtocol,
+  PinState,
+} from "@cp/curriculum-schema";
+
+export type { NetworkProtocol };
 
 /** gcc-style finding on a 1-based source line; line 0 means no line applies (e.g. a worker timeout). */
 export interface DiagnosticItem {
@@ -7,6 +15,8 @@ export interface DiagnosticItem {
   message: string;
   line: number;
   column: number;
+  /** Companion file name when the diagnostic came from a file other than main.c / sketch.ino. */
+  file?: string;
 }
 
 export type ArduinoPinMode = "INPUT" | "OUTPUT" | "INPUT_PULLUP";
@@ -47,6 +57,10 @@ export interface HardwareInputs {
   analogLevels?: Record<number, number>;
   /** Bytes waiting on the Serial port for Serial.available() and Serial.read(). */
   serialInput?: string;
+  /** Simulated Blynk dashboard datastream inputs (virtual, digital, analog) replayed on Blynk.run(). */
+  blynkInputs?: BlynkInput[];
+  /** Simulated inbound HTTP requests replayed by WebServer.handleClient(). */
+  httpRequests?: HttpRequestInput[];
 }
 
 /**
@@ -61,6 +75,8 @@ export type InputKind = "line" | "key";
 
 export interface RunRequest {
   sourceCode: string;
+  /** Companion .h/.c files in the same flat folder (e.g. secrets.h, math_utils.c). */
+  files?: Record<string, string>;
   executionProfile: ExecutionProfile;
   stdin?: string;
   hardwareInputs?: HardwareInputs;
@@ -144,9 +160,23 @@ export interface MemorySnapshot {
 export interface StdinBufferSnapshot {
   step: number;
   line: number;
-  call: "scanf" | "getchar" | "getch";
+  call: "scanf" | "getchar" | "getch" | "fgets";
   before: string;
   after: string;
+}
+
+export interface NetworkEvent {
+  atMs: number;
+  step: number;
+  protocol: NetworkProtocol;
+  action: string;
+  target: string;
+  payload?: string;
+  field?: number;
+  status?: number;
+  secure?: boolean;
+  warningCode?: string;
+  bytes?: number;
 }
 
 export type RunGuard = "maxSteps" | "timeout";
@@ -166,6 +196,8 @@ export type HardwareEvent = { atMs: number; step: number } & (
   | { device: "lcd"; op: "init" | "begin" | "backlight" | "clear"; address: number }
   | { device: "lcd"; op: "setCursor"; address: number; column: number; row: number }
   | { device: "lcd"; op: "print"; address: number; text: string }
+  | { device: "wifi"; op: "active"; active: boolean }
+  | { device: "adc"; op: "read"; pin: number }
 );
 
 export interface RunResult {
@@ -183,6 +215,7 @@ export interface RunResult {
   /** Set when a live program stopped to wait for input; everything else is its state up to that read. */
   inputRequest?: { kind: InputKind };
   hardwareEvents?: HardwareEvent[];
+  networkEvents?: NetworkEvent[];
 }
 
 /** Adapter contract a language track plugs into (ADR-002); `id` matches language.yaml runnerAdapterId. */

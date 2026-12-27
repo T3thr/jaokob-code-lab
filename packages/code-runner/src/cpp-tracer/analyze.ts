@@ -3,7 +3,7 @@ import type { CompatMode, DiagnosticItem } from "../core/port.ts";
 import { buildProgramCfg, type ProgramCfg } from "./cfg.ts";
 import { lex } from "./lexer.ts";
 import { parse } from "./parser.ts";
-import { expandMacros, preprocess } from "./preprocessor.ts";
+import { expandMacros, preprocess, spliceTokens } from "./preprocessor.ts";
 import { type CodeSymbol, extractSymbols } from "./symbols.ts";
 
 export interface CppAnalysis {
@@ -20,13 +20,14 @@ export function analyzeCpp(
   sourceCode: string,
   executionProfile: ExecutionProfile,
   compatMode: CompatMode = "strict",
+  files?: Record<string, string>,
 ): CppAnalysis | null {
   const diagnostics: DiagnosticItem[] = [];
   const nuCompat = compatMode === "nu-303203";
   const sketch = executionProfile === "arduino-esp32";
-  const pre = preprocess(sourceCode, executionProfile, diagnostics, nuCompat);
+  const pre = preprocess(sourceCode, executionProfile, diagnostics, nuCompat, { files });
   const tokens = lex(pre.text, diagnostics);
-  const expanded = expandMacros(tokens, pre.macros, diagnostics);
+  const expanded = spliceTokens(expandMacros(tokens, pre.macros, diagnostics), pre.headerChunks);
   const broken = () =>
     diagnostics.some((d) => d.severity === "error" && d.code !== "unsupported-header");
   // Before parsing, not only after: an expansion cut short has no end token for the parser to stop at.

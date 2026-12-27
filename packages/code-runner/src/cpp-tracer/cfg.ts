@@ -72,7 +72,7 @@ export function buildProgramCfg(program: Program, tokens: readonly Token[]): Pro
   const source = sourceText(tokens);
   return {
     functions: [...program.functions.values()]
-      .filter((fn) => fn.body)
+      .filter((fn) => fn.body && !fn.file && !fn.name.startsWith("__blynk_write_"))
       .sort((a, b) => a.line - b.line || a.col - b.col)
       .map((fn) => functionCfg(fn, source, !program.functions.has("exit"))),
   };

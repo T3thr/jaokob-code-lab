@@ -42,7 +42,7 @@ export const PrimmWarmupSchema = z.strictObject({
 
 /** Canonical Misconception Bank entry (syllabus §4.2). */
 export const MisconceptionSchema = z.strictObject({
-  id: z.string().regex(/^MC-S[0-8]-\d{2}$/, "must look like MC-S0-01"),
+  id: z.string().regex(/^MC-S(?:[0-9]|10)-\d{2}$/, "must look like MC-S0-01"),
   wrongBeliefTh: NonEmptyTextSchema,
   detectionSignal: NonEmptyTextSchema,
   socraticCounterQuestionTh: NonEmptyTextSchema,
@@ -115,16 +115,66 @@ export const MemoryCheckSchema = z.strictObject({
   expectedStdout: z.string(),
 });
 
+/** Flat companion C/header filename inside a lesson or exercise (`secrets.h`, `math_utils.c`). */
+const CompanionFileNameSchema = z
+  .string()
+  .regex(/^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]*\.(?:c|h)$/, "must be a flat .c or .h filename");
+export const CompanionFilesSchema = z.record(CompanionFileNameSchema, z.string());
+
+export const NetworkProtocolSchema = z.enum([
+  "wifi",
+  "http",
+  "mqtt",
+  "espnow",
+  "thingspeak",
+  "blynk",
+]);
+export type NetworkProtocol = z.infer<typeof NetworkProtocolSchema>;
+
+export const BlynkInputSchema = z.strictObject({
+  kind: z.enum(["virtual", "digital", "analog"]),
+  pin: GpioSchema,
+  value: z.union([z.number(), z.string()]),
+  atMs: z.int().min(0).optional(),
+});
+export type BlynkInput = z.infer<typeof BlynkInputSchema>;
+
+export const HttpRequestInputSchema = z.strictObject({
+  method: z.enum(["GET", "POST", "PUT", "DELETE"]),
+  path: NonEmptyTextSchema,
+  body: z.string().optional(),
+  atMs: z.int().min(0).optional(),
+});
+export type HttpRequestInput = z.infer<typeof HttpRequestInputSchema>;
+
+export const NetworkExpectSchema = z.strictObject({
+  protocol: NetworkProtocolSchema,
+  action: NonEmptyTextSchema,
+  target: z.string().optional(),
+  valueContains: z.string().optional(),
+  field: z.int().min(1).max(8).optional(),
+  status: z.int().optional(),
+  minCount: z.int().min(0).optional(),
+  maxCount: z.int().min(0).optional(),
+  forbidWarning: z.string().optional(),
+});
+export type NetworkExpect = z.infer<typeof NetworkExpectSchema>;
+
 export const CircuitCheckSchema = z.strictObject({
   ...checkBase,
   /** Bytes waiting on the Serial port at reset, for Serial.available() and Serial.read(). */
   serialInput: z.string().optional(),
+  blynkInputs: z.array(BlynkInputSchema).optional(),
+  httpRequests: z.array(HttpRequestInputSchema).optional(),
+  networkExpect: z.array(NetworkExpectSchema).optional(),
   expectedSerialLines: z.array(z.string()),
   expectedPinStates: z.record(z.string().regex(/^(?:[0-9]|[1-3][0-9])$/), PinStateSchema),
 });
 
 const guidedLabBase = {
   starterCodePath: RelativePathSchema,
+  files: CompanionFilesSchema.optional(),
+  solutionFiles: CompanionFilesSchema.optional(),
   unlockCardIds: z.array(CardIdSchema),
   fallbackHints: FallbackHintsSchema,
 };
@@ -152,8 +202,10 @@ const exerciseBase = {
   descriptionTh: NonEmptyTextSchema.optional(),
   starterCodePath: RelativePathSchema.optional(),
   starterCode: NonEmptyTextSchema.optional(),
+  files: CompanionFilesSchema.optional(),
   solutionCodePath: RelativePathSchema.optional(),
   solutionCode: NonEmptyTextSchema.optional(),
+  solutionFiles: CompanionFilesSchema.optional(),
 };
 const hasStarter = (exercise: { starterCodePath?: string; starterCode?: string }) =>
   exercise.starterCodePath !== undefined || exercise.starterCode !== undefined;
@@ -175,6 +227,8 @@ export const CircuitExerciseSchema = z
     ...exerciseBase,
     /** What the bench's Serial input starts with; absent, the first check's. */
     serialInput: z.string().optional(),
+    /** Initial Blynk datastream inputs for the bench; absent, the first check's. */
+    blynkInputs: z.array(BlynkInputSchema).optional(),
     /** Absent: the exercise uses the guidedLab's requiredPins. */
     requiredPins: z.array(GpioSchema).min(1).optional(),
     deterministicChecks: z.array(CircuitCheckSchema).min(1).optional(),

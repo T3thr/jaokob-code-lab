@@ -27,7 +27,7 @@ export const RelativePathSchema = z
 export const EvidenceTierSchema = z.enum(["E1", "E2", "E3", "E4"]);
 export type EvidenceTier = z.infer<typeof EvidenceTierSchema>;
 
-export const StageNumberSchema = z.int().min(0).max(8);
+export const StageNumberSchema = z.int().min(0).max(10);
 
 /** Adds a "duplicate id" issue for every repeated `id` in an array of objects. */
 export function uniqueIds<T extends { id: string }>(

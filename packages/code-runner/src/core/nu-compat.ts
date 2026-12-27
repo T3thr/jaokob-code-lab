@@ -11,6 +11,10 @@ export const NU_COMPAT = {
     "NU 303203 Compat: A0 on the ESP8266 is a 10-bit ADC (0 to 1023), so this reading of GPIO 34 is scaled down from the ESP32's 12-bit ADC1 (0 to 4095). In an ESP32 sketch, analogRead(34) has a full scale of 4095",
   analogWrite:
     "NU 303203 Compat: analogWrite(pin, 0 to 1023) is the manual's 10-bit ESP8266 PWM call. On Arduino-ESP32 core 3.x, call ledcAttach(pin, 5000, 10) once in setup(), then ledcWrite(pin, duty)",
+  esp8266Wifi:
+    "NU 303203 Compat: <ESP8266WiFi.h> targets NodeMCU V.3 (ESP8266). On Arduino-ESP32 core 3.x, replace it with #include <WiFi.h>",
+  blynkEsp8266:
+    "NU 303203 Compat: <BlynkSimpleEsp8266.h> targets NodeMCU V.3 (ESP8266). On Arduino-ESP32 core 3.x, replace it with #include <BlynkSimpleEsp32.h>",
 } as const;
 
 /** ADC1 pin that stands in for the NodeMCU's only analog input, A0. */
@@ -53,6 +57,10 @@ export const STRICT_REJECT = {
     "'conio.h' is a Windows-only console header and an ESP32 has no console keyboard: read keys sent over USB with Serial.available() and Serial.read()",
   analogWrite:
     "analogWrite() is off in strict mode: call ledcAttach(pin, 5000, 10) once, then ledcWrite(pin, duty), as Arduino-ESP32 core 3.x does, or turn on NU 303203 Compat Mode for lab-manual code",
+  esp8266Wifi:
+    "'ESP8266WiFi.h' is an ESP8266 header: on Arduino-ESP32 core 3.x use #include <WiFi.h>, or turn on NU 303203 Compat Mode for lab-manual code",
+  blynkEsp8266:
+    "'BlynkSimpleEsp8266.h' is an ESP8266 header: on Arduino-ESP32 core 3.x use #include <BlynkSimpleEsp32.h>, or turn on NU 303203 Compat Mode for lab-manual code",
 } as const;
 
 /** Headers the NU 303203 manual writes in quotes although they ship with the compiler. */

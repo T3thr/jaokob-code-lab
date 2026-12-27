@@ -3,6 +3,7 @@ import type { CType } from "./types.ts";
 interface At {
   line: number;
   col: number;
+  file?: string;
 }
 
 export type Expr = At &
@@ -31,8 +32,12 @@ export interface VarDecl extends At {
   name: string;
   type: CType;
   isConst: boolean;
-  /** A `static` local keeps one zero-initialized object across calls. */
+  /** A `static` local keeps one zero-initialized object across calls; file-scope static stays TU-local. */
   isStatic?: boolean;
+  /** An `extern` declaration refers to a definition in another translation unit. */
+  isExtern?: boolean;
+  /** Optional constructor arguments on Arduino/IoT objects, e.g. `WebServer server(80);`. */
+  ctorArgs?: Expr[];
   /** Array length written as an expression (`int a[N]`); resolved when the declaration runs. */
   lengthExpr?: Expr;
   init?: Initializer;
@@ -65,6 +70,7 @@ export interface FunctionDef extends At {
   name: string;
   returnType: CType;
   params: Param[];
+  isStatic?: boolean;
   /** null for a prototype that was never defined. */
   body: Stmt[] | null;
   endLine: number;
@@ -83,4 +89,6 @@ export interface Program {
   functions: Map<string, FunctionDef>;
   globals: VarDecl[];
   lcds: Map<string, LcdDevice>;
+  /** Virtual pin (0..15) → synthetic function name registered via BLYNK_WRITE(Vx). */
+  blynkHandlers: Map<number, string>;
 }

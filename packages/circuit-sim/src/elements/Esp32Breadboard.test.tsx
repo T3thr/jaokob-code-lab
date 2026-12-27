@@ -267,3 +267,45 @@ describe("<Esp32Breadboard requiredPins /> (DR-W14-001)", () => {
     expect(html).toContain("รีเลย์, L298N และมอเตอร์เป็นอุปกรณ์เฉพาะของโต๊ะทดลองนี้");
   });
 });
+
+describe("<Esp32Breadboard benchTier={3} /> Network Inspector (FR-P3-NET-001)", () => {
+  it("renders packet table, TLS/Plaintext badges, flood warning, and interactive Blynk controls without hex colors", () => {
+    const html = renderToStaticMarkup(
+      <Esp32Breadboard
+        benchTier={3}
+        networkEvents={[
+          { atMs: 0, step: 1, protocol: "mqtt", action: "setServer", target: "tls.example:8883", secure: true },
+          {
+            atMs: 10,
+            step: 2,
+            protocol: "mqtt",
+            action: "publish",
+            target: "plain.example:1883",
+            payload: "1",
+            secure: false,
+            warningCode: "mqtt-plaintext-1883",
+          },
+          {
+            atMs: 20,
+            step: 3,
+            protocol: "blynk",
+            action: "virtualWrite",
+            target: "V4",
+            payload: "1",
+            warningCode: "blynk-flood-rate-limit",
+          },
+        ]}
+        blynkInputs={[{ kind: "virtual", pin: 0, value: 1 }]}
+        onBlynkInputsChange={() => {}}
+      />,
+    );
+    expect(html).toContain('aria-label="Virtual ESP32 Bench Tier 3"');
+    expect(html).toContain("ตัวตรวจแพ็กเก็ตเครือข่าย");
+    expect(html).toContain("TLS 8883");
+    expect(html).toContain("Plaintext 1883");
+    expect(html).toContain("blynk-flood-rate-limit");
+    expect(html).toContain("Blynk V0: ON");
+    expect(html).toContain("Analog Pin 4");
+    expect(html).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|[Gg]radient|box-shadow|\u2014/);
+  });
+});

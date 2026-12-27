@@ -23,7 +23,7 @@ export interface ClangRunOptions {
 }
 
 const DIAGNOSTIC =
-  /^main\.c:(\d+):(\d+): (fatal error|error|warning): (.*?)(?: \[-W([\w-]+)[^\]]*\])?$/;
+  /^([^:\n]+):(\d+):(\d+): (fatal error|error|warning): (.*?)(?: \[-W([\w-]+)[^\]]*\])?$/;
 const TOOL_ERROR = /^(?:wasm-ld|clang): error: (.*)$/;
 
 /** clang's gcc-style lines; notes and source excerpts are dropped, link errors have no line. */
@@ -32,13 +32,14 @@ export function parseClangDiagnostics(stderr: string): DiagnosticItem[] {
   for (const line of stderr.split("\n")) {
     const found = DIAGNOSTIC.exec(line);
     if (found) {
-      const [, row, column, level, message = "", flag] = found;
+      const [, file, row, column, level, message = "", flag] = found;
       items.push({
         severity: level === "warning" ? "warning" : "error",
         code: flag ? `clang-${flag}` : "clang",
         message,
         line: Number(row),
         column: Number(column),
+        ...(file && file !== "main.c" && { file }),
       });
       continue;
     }
@@ -210,12 +211,19 @@ export async function runClangCpp(
   }
   options.onReady?.();
 
-  const files: Record<string, string> = {
-    "main.c": nuCompat ? withExplicitMain(request.sourceCode) : request.sourceCode,
-  };
+  const files: Record<string, string> = {};
+  const extraSources: string[] = [];
+  for (const [name, content] of Object.entries(request.files ?? {})) {
+    if (name === "main.c") continue;
+    files[name] = content;
+    if (name.endsWith(".c")) extraSources.push(name);
+  }
+  extraSources.sort();
+  files["main.c"] = nuCompat ? withExplicitMain(request.sourceCode) : request.sourceCode;
   if (nuCompat) files["conio.h"] = CONIO_H;
-  // -I. lets #include <conio.h> find the shim too, not only #include "conio.h".
-  const args = ["-std=c11", ...(nuCompat ? ["-I."] : []), "main.c", "-o", "a.wasm"];
+  // -I. lets #include <conio.h> and local headers resolve from the virtual project directory.
+  const hasIncludes = nuCompat || Object.keys(request.files ?? {}).length > 0;
+  const args = ["-std=c11", ...(hasIncludes ? ["-I."] : []), "main.c", ...extraSources, "-o", "a.wasm"];
   let stderr = "";
   const decoder = new TextDecoder();
   const sink = (bytes: Uint8Array | null) => {

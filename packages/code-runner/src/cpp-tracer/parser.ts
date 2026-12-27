@@ -2,7 +2,7 @@ import { NU_COMPAT, STRICT_REJECT } from "../core/nu-compat.ts";
 import type { DiagnosticItem } from "../core/port.ts";
 import type { Expr, Initializer, Param, Program, Stmt, VarDecl } from "./ast.ts";
 import type { Token } from "./lexer.ts";
-import { type CType, layoutStruct, NAMED_TYPES, sizeOf, T, typeName } from "./types.ts";
+import { type CType, layoutStruct, NAMED_TYPES, type NetObjectKind, sizeOf, T, typeName } from "./types.ts";
 
 const SPECIFIER_WORDS = new Set([
   "void",
@@ -19,12 +19,22 @@ const SPECIFIER_WORDS = new Set([
 ]);
 const QUALIFIERS = new Set(["const", "volatile"]);
 // shortcut: no union or goto (DR-W5-005: no Stage 4–6 lesson or NU 303203 lab uses them), add union with a Phase 3+ protocol-frame lesson and goto only if a lesson teaches single-exit cleanup (goto fail)
-const UNSUPPORTED = new Set(["extern", "union", "goto", "register", "auto", "inline"]);
+const UNSUPPORTED = new Set(["union", "goto", "register", "auto", "inline"]);
+const NET_OBJECT_NAMES = new Set<NetObjectKind>([
+  "WiFiClient",
+  "WiFiClientSecure",
+  "HTTPClient",
+  "WebServer",
+  "PubSubClient",
+  "BlynkTimer",
+  "BlynkParam",
+]);
 export const KEYWORDS: ReadonlySet<string> = new Set([
   ...SPECIFIER_WORDS,
   ...QUALIFIERS,
   ...UNSUPPORTED,
   "static",
+  "extern",
   "enum",
   "if",
   "else",
@@ -93,6 +103,32 @@ export function parse(
   const typedefs = new Map<string, CType>();
   const structs = new Map<string, CType>();
   const enums = new Map<string, CType>();
+  if (cxx) {
+    typedefs.set("byte", T.uint8);
+    typedefs.set("esp_err_t", T.int);
+    typedefs.set("esp_now_send_status_t", T.int);
+    const macArr: CType = { kind: "array", of: T.uint8, length: 6 };
+    typedefs.set(
+      "esp_now_peer_info_t",
+      layoutStruct("esp_now_peer_info_t", [
+        { name: "peer_addr", type: macArr },
+        { name: "channel", type: T.uint8 },
+        { name: "encrypt", type: T.bool },
+      ]),
+    );
+    typedefs.set(
+      "wifi_tx_info_t",
+      layoutStruct("wifi_tx_info_t", [{ name: "des_addr", type: macArr }]),
+    );
+    typedefs.set(
+      "esp_now_recv_info_t",
+      layoutStruct("esp_now_recv_info_t", [
+        { name: "src_addr", type: macArr },
+        { name: "des_addr", type: macArr },
+      ]),
+    );
+    for (const name of NET_OBJECT_NAMES) typedefs.set(name, { kind: "object", name });
+  }
   /** Ordinary identifiers per block: an enumerator's value, or null for a variable that shadows one. */
   const scopes: Map<string, number | null>[] = [new Map()];
   const declare = (name: string, value: number | null) => scopes.at(-1)?.set(name, value);
@@ -113,7 +149,12 @@ export function parse(
   };
   /** Structs named before their body, so `struct Node *next;` can point at the struct being defined. */
   const incomplete = new Set<CType>();
-  const program: Program = { functions: new Map(), globals: [], lcds: new Map() };
+  const program: Program = {
+    functions: new Map(),
+    globals: [],
+    lcds: new Map(),
+    blynkHandlers: new Map(),
+  };
 
   const peek = (offset = 0): Token => tokens[Math.min(pos + offset, tokens.length - 1)] as Token;
   const next = (): Token => {
@@ -124,7 +165,14 @@ export function parse(
   const isPunct = (text: string, token = peek()) => token.kind === "punct" && token.text === text;
   const isWord = (text: string, token = peek()) => token.kind === "ident" && token.text === text;
   const fail = (message: string, token = peek(), code = "syntax"): never => {
-    throw new ParseError({ severity: "error", code, message, line: token.line, column: token.col });
+    throw new ParseError({
+      severity: "error",
+      code,
+      message,
+      line: token.line,
+      column: token.col,
+      ...(token.file && { file: token.file }),
+    });
   };
   // Nesting depth bounds the JS recursion of this parser, the interpreter and the AST walkers alike.
   let depth = 0;
@@ -176,6 +224,8 @@ export function parse(
       token.text === "struct" ||
       token.text === "enum" ||
       token.text === "static" ||
+      token.text === "extern" ||
+      (cxx && token.text === "String" && !isPunct("(", peek(1))) ||
       typedefs.has(token.text) ||
       (NAMED_TYPES.has(token.text) && !KEYWORDS.has(token.text)));
 
@@ -227,9 +277,15 @@ export function parse(
     }
   };
 
-  function parseTypeSpec(): { type: CType; isConst: boolean; isStatic: boolean } {
+  function parseTypeSpec(): {
+    type: CType;
+    isConst: boolean;
+    isStatic: boolean;
+    isExtern: boolean;
+  } {
     let isConst = false;
     let isStatic = false;
+    let isExtern = false;
     const words: string[] = [];
     let base: CType | undefined;
     const start = peek();
@@ -243,6 +299,9 @@ export function parse(
       } else if (token.text === "static") {
         isStatic = true;
         next();
+      } else if (token.text === "extern") {
+        isExtern = true;
+        next();
       } else if (token.text === "struct" && !base && words.length === 0) {
         next();
         base = parseStructSpec();
@@ -252,6 +311,15 @@ export function parse(
       } else if (SPECIFIER_WORDS.has(token.text) && !base) {
         words.push(next().text);
       } else if (
+        cxx &&
+        token.text === "String" &&
+        !base &&
+        words.length === 0 &&
+        !isPunct("(", peek(1))
+      ) {
+        base = T.arduinoString;
+        next();
+      } else if (
         !base &&
         words.length === 0 &&
         (typedefs.has(token.text) || NAMED_TYPES.has(token.text))
@@ -260,7 +328,7 @@ export function parse(
         next();
       } else break;
     }
-    if (base) return { type: base, isConst, isStatic };
+    if (base) return { type: base, isConst, isStatic, isExtern };
     if (words.length === 0) fail(`expected a type before ${describe(start)}`, start);
     if (words.filter((w) => w === "long").length > 1) {
       fail(
@@ -271,7 +339,7 @@ export function parse(
     }
     const type = NAMED_TYPES.get([...words].sort().join(" "));
     if (!type) fail(`invalid type '${words.join(" ")}'`, start);
-    return { type: type as CType, isConst, isStatic };
+    return { type: type as CType, isConst, isStatic, isExtern };
   }
 
   function parseStructSpec(): CType {
@@ -454,6 +522,7 @@ export function parse(
     type: CType;
     isConst: boolean;
     isStatic: boolean;
+    isExtern: boolean;
   }): VarDecl[] {
     const decls: VarDecl[] = [];
     let declarator = parseDeclarator(base.type, false);
@@ -466,11 +535,21 @@ export function parse(
         isConst: declarator.pointer ? declarator.isConst : base.isConst,
         line: declarator.nameToken.line,
         col: declarator.nameToken.col,
+        ...(declarator.nameToken.file && { file: declarator.nameToken.file }),
       };
       if (base.isStatic) decl.isStatic = true;
+      if (base.isExtern) decl.isExtern = true;
       if (declarator.lengthExpr) decl.lengthExpr = declarator.lengthExpr;
       declare(decl.name, null);
-      if (accept("=")) decl.init = parseInitializer();
+      if (base.type.kind === "object" && accept("(")) {
+        const ctorArgs: Expr[] = [];
+        if (!accept(")")) {
+          do ctorArgs.push(parseAssignment());
+          while (accept(","));
+          expect(")");
+        }
+        decl.ctorArgs = ctorArgs;
+      } else if (accept("=")) decl.init = parseInitializer();
       decls.push(decl);
       if (!accept(",")) break;
       declarator = parseDeclarator(base.type, false);
@@ -503,19 +582,21 @@ export function parse(
     return params;
   }
 
-  function parseFunction(returnType: CType, nameToken: Token): void {
+  function parseFunction(returnType: CType, nameToken: Token, isStatic = false): void {
     const params = parseParams();
     const previous = program.functions.get(nameToken.text);
-    const declLine = previous?.declLine ?? nameToken.line;
+    const declLine = previous?.declLine ?? nameToken.includeLine ?? nameToken.line;
     if (accept(";")) {
       if (!previous) {
         program.functions.set(nameToken.text, {
           name: nameToken.text,
           returnType,
           params,
+          ...(isStatic && { isStatic: true }),
           body: null,
           line: nameToken.line,
           col: nameToken.col,
+          ...(nameToken.file && { file: nameToken.file }),
           endLine: nameToken.line,
           declLine,
         });
@@ -545,9 +626,11 @@ export function parse(
       name: nameToken.text,
       returnType,
       params,
+      ...(isStatic && { isStatic: true }),
       body,
       line: nameToken.line,
       col: nameToken.col,
+      ...(nameToken.file && { file: nameToken.file }),
       endLine: (tokens[pos - 1] as Token).line,
       declLine,
     });
@@ -569,6 +652,36 @@ export function parse(
       parseLcd();
       return;
     }
+    if (cxx && isWord("BLYNK_WRITE") && isPunct("(", peek(1))) {
+      const kw = next();
+      expect("(");
+      const pinTok = next();
+      let vpin = -1;
+      if (pinTok.kind === "number" && Number.isInteger(pinTok.value)) vpin = pinTok.value;
+      else if (pinTok.kind === "ident" && /^V\d+$/.test(pinTok.text))
+        vpin = Number(pinTok.text.slice(1));
+      if (vpin < 0 || vpin > 15) fail("BLYNK_WRITE expects a virtual pin V0 to V15", pinTok);
+      expect(")");
+      const fnName = `__blynk_write_V${vpin}`;
+      const paramType: CType = { kind: "object", name: "BlynkParam" };
+      const body = scoped(() => {
+        declare("param", null);
+        return parseBlock();
+      });
+      program.functions.set(fnName, {
+        name: fnName,
+        returnType: T.void,
+        params: [{ name: "param", type: paramType }],
+        body,
+        line: kw.line,
+        col: kw.col,
+        ...(kw.file && { file: kw.file }),
+        endLine: (tokens[pos - 1] as Token).line,
+        declLine: kw.line,
+      });
+      program.blynkHandlers.set(vpin, fnName);
+      return;
+    }
     if (isWord("main") && isPunct("(", peek(1))) {
       const token = next();
       if (!nuCompat) fail(STRICT_REJECT.implicitMain, token, "implicit-main");
@@ -587,8 +700,8 @@ export function parse(
     const declarators = pos;
     let returnType = base.type;
     while (accept("*")) returnType = { kind: "pointer", to: returnType };
-    if (peek().kind === "ident" && isPunct("(", peek(1))) {
-      parseFunction(returnType, identifier("an identifier"));
+    if (base.type.kind !== "object" && peek().kind === "ident" && isPunct("(", peek(1))) {
+      parseFunction(returnType, identifier("an identifier"), base.isStatic);
       return;
     }
     pos = declarators;
@@ -900,7 +1013,11 @@ export function parse(
             ? expr.name
             : expr.kind === "member" && expr.target.kind === "ident"
               ? `${expr.target.name}.${expr.field}`
-              : "";
+              : expr.kind === "member" &&
+                  expr.target.kind === "member" &&
+                  expr.target.target.kind === "ident"
+                ? `${expr.target.target.name}.${expr.target.field}.${expr.field}`
+                : "";
         next();
         const args: Expr[] = [];
         if (!accept(")")) {

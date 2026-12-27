@@ -104,6 +104,9 @@ export function simulateBench(
     const branch = branches.find((b) => b.gpio === pin.gpio);
     if (branch?.currentMa != null) pin.currentMa = Number(branch.currentMa.toFixed(2));
   }
-  const hasTier2 = tier > 1 || hardwareEvents.length > 0 || Object.keys(analogLevels).length > 0;
+  const hasTier2 =
+    tier > 1 ||
+    hardwareEvents.some((e) => e.device !== "adc" && e.device !== "wifi") ||
+    Object.keys(analogLevels).length > 0;
   return { snapshot, branches, alerts, ...(hasTier2 ? { tier2: hal.tier2() } : {}) };
 }

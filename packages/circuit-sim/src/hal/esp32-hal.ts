@@ -1,6 +1,7 @@
 import { type EvidenceTier, type PinState, wokwiPinForGpio } from "@cp/curriculum-schema";
 import {
   type CircuitAlert,
+  checkAnalogRead,
   checkLedcAttach,
   checkPinMode,
   siliconMode,
@@ -26,6 +27,8 @@ export type HalHardwareEvent = { atMs?: number; step?: number } & (
   | { device: "lcd"; op: "init" | "begin" | "backlight" | "clear"; address: number }
   | { device: "lcd"; op: "setCursor"; address: number; column: number; row: number }
   | { device: "lcd"; op: "print"; address: number; text: string }
+  | { device: "wifi"; op: "active"; active: boolean }
+  | { device: "adc"; op: "read"; pin: number }
 );
 
 export interface BoardPin {
@@ -256,6 +259,7 @@ export function createEsp32Hal(options: HalOptions = {}): Esp32Hal {
   const i2cAcks = new Set<number>();
   let i2cAddress: number | null = null;
   const interrupts = new Map<number, { gpio: number; handler: string; mode: string }>();
+  let wifiActive = false;
   let clockMs = 0;
 
   const read = (gpio: number): LogicLevel => {
@@ -357,6 +361,8 @@ export function createEsp32Hal(options: HalOptions = {}): Esp32Hal {
       for (const event of events) {
         tick(event.atMs);
         if (event.device === "lcd") applyLcd(event);
+        else if (event.device === "wifi") wifiActive = event.active;
+        else if (event.device === "adc") alerts.push(...checkAnalogRead(event.pin, wifiActive));
         else if (event.device === "interrupt")
           interrupts.set(event.pin, {
             gpio: event.pin,
