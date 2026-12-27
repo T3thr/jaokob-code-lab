@@ -106,6 +106,7 @@ test("Stage 9 secrets.h persists/resets, ThingSpeak writeFields renders, and 2 c
   await expect(inspector).toContainText("ThingSpeak");
   await expect(inspector).toContainText("writeFields");
   await expect(inspector).not.toContainText("thingspeak-rate-limit");
+  await expect(inspector.getByRole("group", { name: "แผงจำลองคำสั่ง Blynk" })).toHaveCount(0);
 
   await reloaded.getByRole("button", { name: "ตรวจชุดทดสอบ" }).click();
   await expect(reloaded.getByText("ผ่าน 4/4 กรณี · E3")).toBeVisible();
