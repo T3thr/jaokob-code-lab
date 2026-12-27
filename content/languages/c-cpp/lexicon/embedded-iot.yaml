@@ -396,3 +396,123 @@ entries:
     historyNoteTh: >-
       James Alfred Ewing ใช้คำนี้เรียกแม่เหล็กที่เปลี่ยนตามกระแสไม่ทันในช่วงทศวรรษ 1880 ส่วน Otto Schmitt
       ทำวงจรที่มีเส้นแบ่งสองเส้นในทศวรรษ 1930 ซึ่งวันนี้เรียกว่า Schmitt trigger
+  - id: mqtt
+    termEn: MQTT
+    partOfSpeech: acronym
+    stageNumber: 7
+    ipa: /ˌem.kjuː.tiːˈtiː/
+    thaiPhonetic: เอ็ม-คิว-ที-ที
+    literalRootTh: >-
+      เดิมย่อจาก Message Queuing Telemetry Transport แปลว่า "การขนส่งข้อมูลวัดระยะแบบคิวข้อความ"
+    csMeaningTh: >-
+      โพรโทคอลรับส่งข้อความแบบ Publish/Subscribe น้ำหนักเบาบน TCP ออกแบบให้ไมโครคอนโทรลเลอร์ที่แบนด์วิดท์จำกัด
+      สื่อสารผ่านตัวกลางที่เรียกว่า Broker โดยแยกผู้ส่ง (Publisher) กับผู้รับ (Subscriber) ออกจากกันผ่านชื่อ Topic
+      เช่น smartfarm/g1/soil บนพอร์ต 8883 (TLS) หรือ 1883 (ไม่เข้ารหัส)
+    historyNoteTh: >-
+      Andy Stanford-Clark (IBM) และ Arlen Nipper ร่วมออกแบบ MQTT ในปี 1999 เพื่ออ่านค่าท่อส่งน้ำมันผ่านดาวเทียมที่มีค่าใช้จ่ายสูง
+      ต่อมากลายเป็นมาตรฐานเปิดของ OASIS (MQTT v3.1.1 ปี 2014 และ v5.0 ปี 2019)
+  - id: qos
+    termEn: QoS
+    partOfSpeech: acronym
+    stageNumber: 7
+    ipa: /ˌkjuː.əʊˈes/
+    thaiPhonetic: คิว-โอ-เอส
+    literalRootTh: >-
+      ย่อจาก Quality of Service แปลตรงตัวว่า "คุณภาพของบริการส่งข้อมูล"
+    csMeaningTh: >-
+      ระดับการรับประกันการส่งข้อความใน MQTT มี 3 ระดับ คือ QoS 0 ส่งครั้งเดียวไม่รอตอบกลับ (At most once),
+      QoS 1 รอ PUBACK เพื่อรับประกันถึงอย่างน้อยหนึ่งครั้ง (At least once) และ QoS 2 แลก 4 ขั้นตอนให้ถึงพอดีหนึ่งครั้ง
+      (Exactly once) ใน LAB 1 ค่ามัธยฐาน RTT จริงบน CloudAMQP คือ QoS 0 151.2 ms และ QoS 1 149.4 ms (E2)
+    historyNoteTh: >-
+      แนวคิดระดับความเชื่อถือได้ของแพ็กเก็ตพัฒนาขึ้นตั้งแต่ยุคโทรคมนาคมและเครือข่ายดาวเทียม เพื่อให้ผู้พัฒนาเลือกสมดุล
+      ระหว่างแบนด์วิดท์กับความแน่นอนว่าคำสั่งสำคัญจะไม่สูญหายกลางทาง
+  - id: tls
+    termEn: TLS
+    partOfSpeech: acronym
+    stageNumber: 7
+    ipa: /ˌtiː.elˈes/
+    thaiPhonetic: ที-แอล-เอส
+    literalRootTh: >-
+      ย่อจาก Transport Layer Security แปลตรงตัวว่า "ความปลอดภัยในชั้นขนส่งข้อมูล"
+    csMeaningTh: >-
+      โพรโทคอลเข้ารหัสการเชื่อมต่อบน TCP เพื่อป้องกันการดักฟัง การดัดแปลง และการปลอมตัวเป็นเซิร์ฟเวอร์ (MITM)
+      บน ESP32 ใช้ WiFiClientSecure ร่วมกับ setCACert() เพื่อตรวจใบรับรอง CA และต้องตั้งเวลาด้วย configTime() ผ่าน NTP
+      ก่อนเช็กวันหมดอายุของใบรับรอง ห้ามใช้ setInsecure() ในงานจริง
+    historyNoteTh: >-
+      TLS พัฒนาต่อมาจาก SSL ของ Netscape โดย IETF ประกาศ TLS 1.0 ในปี 1999 และ TLS 1.3 (RFC 8446) ในปี 2018
+      ซึ่งลดขั้นตอนจับมือลงและเลิกใช้วิธีเข้ารหัสที่ล้าสมัย
+  - id: rest-api
+    termEn: REST API
+    partOfSpeech: acronym
+    stageNumber: 7
+    ipa: /rest ˌeɪ.piːˈaɪ/
+    thaiPhonetic: เรสต์ เอ-พี-ไอ
+    literalRootTh: >-
+      REST ย่อจาก Representational State Transfer ส่วน API คือ Application Programming Interface
+    csMeaningTh: >-
+      รูปแบบการออกแบบบริการเว็บบน HTTP ที่มองข้อมูลเป็นทรัพยากร (Resource) ผ่าน URI เช่น /items หรือ /26/on
+      และใช้กริยา HTTP มาตรฐาน ได้แก่ GET (อ่าน), POST (สร้างหรือสั่งงาน), PUT (แทนที่) และ DELETE (ลบ)
+      โดยแต่ละคำขอควรจบในตัวเอง (Stateless)
+    historyNoteTh: >-
+      Roy Fielding นิยามคำว่า REST ไว้ในวิทยานิพนธ์ปริญญาเอกปี 2000 จากสถาปัตยกรรมของ World Wide Web
+      จนกลายเป็นรูปแบบหลักของบริการคลาวด์และระบบ IoT สมัยใหม่
+  - id: idempotency
+    termEn: idempotency
+    partOfSpeech: noun
+    stageNumber: 7
+    ipa: /ˌaɪ.demˈpəʊ.tən.si/
+    thaiPhonetic: ไอ-เดม-โพ-เทน-ซี
+    literalRootTh: >-
+      มาจากละติน idem (เหมือนเดิม) + potentia (กำลัง) แปลว่า "ทำซ้ำแล้วให้ผลเหมือนเดิม"
+    csMeaningTh: >-
+      คุณสมบัติที่เรียกคำสั่งเดิมซ้ำกี่ครั้ง สถานะปลายทางก็ยังเหมือนเรียกครั้งเดียว ใน HTTP เมธอด GET, PUT และ DELETE
+      ต้องเป็น idempotent ส่วน POST ไม่จำเป็น จึงห้ามใช้ GET เปลี่ยนสถานะหลอดไฟหรือรีเลย์ เพราะเบราว์เซอร์หรือพร็อกซี
+      อาจเรียก GET ซ้ำเองได้
+    historyNoteTh: >-
+      Benjamin Peirce บัญญัติคำนี้ในพีชคณิตปี 1870 (เช่น x × x = x) ก่อนที่ RFC 9110 ของ HTTP จะนำมาใช้
+      กำหนดสัญญาการเรียกซ้ำอย่างปลอดภัยบนเครือข่ายที่อาจแพ็กเก็ตหล่นได้
+  - id: esp-now
+    termEn: ESP-NOW
+    partOfSpeech: acronym
+    stageNumber: 7
+    ipa: /ˌiː.es.piː ˈnaʊ/
+    thaiPhonetic: อี-เอส-พี นาว
+    literalRootTh: >-
+      ชื่อโพรโทคอลเฉพาะของ Espressif ที่เน้นการส่งข้อมูลระหว่างบอร์ดทันทีโดยไม่ต้องรอเชื่อมต่อเราเตอร์
+    csMeaningTh: >-
+      โพรโทคอลสื่อสารไร้สาย 2.4 GHz ระดับ Data-Link บน Vendor-Specific Action Frame ของ IEEE 802.11
+      ส่งตรงระหว่าง ESP32 ด้วย MAC Address รองรับสูงสุด 20 peers (เข้ารหัสได้ 7) ข้อมูลสูงสุด 250 B ใน v1.0
+      โครง struct_message 44 B รวมส่วนหัว 24+15+4 B เป็นเฟรม 87 B บน Core 3.x callback ใช้ wifi_tx_info_t
+    historyNoteTh: >-
+      Espressif ออกแบบ ESP-NOW เพื่อลดเวลาตื่น-ส่ง-หลับของโหนดเซนเซอร์ที่ใช้แบตเตอรี่
+      เพราะไม่ต้องเสียเวลาจับมือกับ Access Point และขอ IP ผ่าน DHCP ทุกครั้งที่ตื่น
+  - id: exponential-backoff
+    termEn: exponential backoff
+    partOfSpeech: noun
+    stageNumber: 7
+    ipa: /ˌek.spəˈnen.ʃəl ˈbæk.ɒf/
+    thaiPhonetic: เอ็กซ์-โพ-เนน-เชียล แบ็ก-ออฟ
+    literalRootTh: >-
+      exponential (เพิ่มขึ้นแบบเลขยกกำลัง) + backoff (ถอยร่นรอ) แปลว่า "เว้นจังหวะรอเพิ่มขึ้นทีละเท่าตัว"
+    csMeaningTh: >-
+      กลยุทธ์ลองเชื่อมต่อใหม่เมื่อเครือข่ายล่ม โดยทวีคูณเวลารอทุกรอบ เช่น 1000UL << shift (จำกัด shift ≤ 3)
+      จะได้ 1,000 → 2,000 → 4,000 → 8,000 ms ช่วยไม่ให้บอร์ดจำนวนมากกระหน่ำยิงคำขอใส่คลาวด์พร้อมกันตอนเน็ตกลับมา
+      (LAB 4 ฟื้นตัวใน 15.24 s)
+    historyNoteTh: >-
+      กลไก Binary Exponential Backoff มีชื่อเสียงจากมาตรฐาน Ethernet IEEE 802.3 (1980) ที่ Robert Metcalfe
+      และทีมออกแบบเพื่อลดการชนกันของสัญญาณบนสายร่วม
+  - id: wildcard
+    termEn: wildcard
+    partOfSpeech: noun
+    stageNumber: 7
+    ipa: /ˈwaɪld.kɑːd/
+    thaiPhonetic: ไวลด์-การ์ด
+    literalRootTh: >-
+      wild (อิสระ ใช้แทนได้ทุกใบ) + card (ไพ่) เหมือนไพ่โจ๊กเกอร์ที่ใช้แทนไพ่ใบไหนก็ได้
+    csMeaningTh: >-
+      อักขระพิเศษสำหรับจับคู่ Topic ของ MQTT ตอน subscribe ได้แก่ + แทนได้หนึ่งระดับ (เช่น smartfarm/+/soil_moisture)
+      และ # แทนได้หลายระดับตั้งแต่จุดนั้นลงไป ใช้ได้เฉพาะตอน subscribe และควรใส่รหัสเฉพาะนำหน้า (Topic Prefix)
+      เพื่อไม่ให้ชนกับกลุ่มอื่นบน Public Broker
+    historyNoteTh: >-
+      คำว่า wildcard มาจากเกมไพ่แล้วเข้าสู่ระบบไฟล์และเชลล์ของ Unix ช่วงทศวรรษ 1970 (* และ ?)
+      ก่อนจะถูกปรับใช้เป็นระบบลำดับชั้นด้วย / ใน MQTT และ AMQP

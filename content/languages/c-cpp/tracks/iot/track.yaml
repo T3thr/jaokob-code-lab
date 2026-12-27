@@ -1,5 +1,5 @@
 # Track 2: Embedded IoT บน ESP32 (อิงชุดปฏิบัติการ 305432 Sensor Networks LAB 1–7 ของ ม.นเรศวร)
-# workbenchMode code-and-circuit: CodeMirror 6 + Memory/Bitwise Tracer + Virtual ESP32 Bench (Tier 1 ใน Stage 0–4, Tier 2 ใน Stage 5–6) + DC Solver
+# workbenchMode code-and-circuit: CodeMirror 6 + Memory/Bitwise Tracer + Virtual ESP32 Bench (Tier 1 ใน Stage 0–4, Tier 2 ใน Stage 5–6, Tier 3 ใน Stage 7–8) + DC Solver
 # วงจรอ้างอิงอยู่ใน circuits/*.diagram.json ซึ่งสร้างจาก exportBenchDiagram() ของ packages/circuit-sim
 schemaVersion: "1.0.0"
 id: iot
@@ -16,3 +16,5 @@ moduleIds:
   - stage-04-struct-tables-callbacks
   - stage-05-isr-relay-motor
   - stage-06-adc1-pwm-lcd-serial
+  - stage-07-networked-iot-protocols
+  - stage-08-iot-debug-professor-defense

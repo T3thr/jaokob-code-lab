@@ -641,3 +641,106 @@ entries:
     historyNoteTh: >-
       Paul Bachmann ใช้สัญลักษณ์นี้ในหนังสือทฤษฎีจำนวนปี 1894 แล้ว Edmund Landau ทำให้แพร่หลาย ต่อมา Donald Knuth
       วางธรรมเนียมการใช้ในวิทยาการคอมพิวเตอร์ไว้ในบทความปี 1976
+  - id: translation-unit
+    termEn: translation unit
+    partOfSpeech: noun
+    stageNumber: 7
+    ipa: /trænsˈleɪ.ʃən ˈjuː.nɪt/
+    thaiPhonetic: แทรนส์-เล-ชัน ยู-นิต
+    literalRootTh: >-
+      translation (การแปล) + unit (หน่วย) แปลตรงตัวว่า "หน่วยที่คอมไพเลอร์แปลทีละก้อน"
+    csMeaningTh: >-
+      ไฟล์ .c หนึ่งไฟล์หลังผ่านตัวประมวลผลก่อนคอมไพล์แล้ว รวมเนื้อหาจากทุกไฟล์ที่ถูก #include เข้ามาเป็นก้อนเดียว
+      คอมไพเลอร์แปลทีละหน่วยแยกจากกันโดยไม่เห็นโค้ดในไฟล์ .c อื่น จากนั้นค่อยส่งไฟล์ออบเจ็กต์ไปให้ linker รวมกัน
+    historyNoteTh: >-
+      แนวคิดแยกแปลทีละไฟล์มีมาตั้งแต่ยุคคอมไพเลอร์ FORTRAN และ Unix รุ่นแรก (1972) ช่วยให้แก้เพียงไฟล์เดียวแล้วแปลใหม่
+      เฉพาะไฟล์นั้น แทนที่จะต้องแปลทั้งโครงการใหม่ทุกครั้ง (ISO/IEC 9899 §5.1.1.1)
+  - id: header-file
+    termEn: header file
+    partOfSpeech: noun
+    stageNumber: 7
+    ipa: /ˈhed.ər faɪl/
+    thaiPhonetic: เฮด-เดอะ ไฟล์
+    literalRootTh: >-
+      header (ส่วนหัว) + file (แฟ้ม) หมายถึงไฟล์ที่วางประกาศไว้บนหัวของไฟล์โค้ด
+    csMeaningTh: >-
+      ไฟล์นามสกุล .h ที่เก็บ "สัญญาหน้าบ้าน" เช่น prototype ของฟังก์ชัน ชนิด struct และ #define ค่าคงที่
+      เพื่อให้หลายไฟล์ .c รู้จักหน้าตาฟังก์ชันตรงกัน แต่ไม่ควรวางคำนิยามฟังก์ชันหรือตัวแปรธรรมดาลงในไฟล์ .h
+      เพราะจะถูกคัดลอกไปหลายหน่วยแปลจนชนกันตอนเชื่อม
+    historyNoteTh: >-
+      ไฟล์ .h ของไลบรารีมาตรฐานอย่าง stdio.h เกิดขึ้นพร้อมกับไลบรารี C บน Unix ช่วงทศวรรษ 1970 เพื่อให้โปรแกรมต่างไฟล์
+      ใช้ชื่อและชนิดพารามิเตอร์ชุดเดียวกันได้อย่างสม่ำเสมอ
+  - id: include-guard
+    termEn: include guard
+    partOfSpeech: noun
+    stageNumber: 7
+    ipa: /ɪnˈkluːd ɡɑːd/
+    thaiPhonetic: อิน-คลูด การ์ด
+    literalRootTh: >-
+      include (นำเข้า) + guard (ผู้เฝ้ายาม) แปลตรงตัวว่า "ตัวยามกันการนำเข้าซ้ำ"
+    csMeaningTh: >-
+      ชุดคำสั่ง #ifndef NAME_H / #define NAME_H ... #endif ที่ครอบเนื้อหาทั้งไฟล์ .h เมื่อหน่วยแปลหนึ่ง #include
+      ไฟล์เดิมซ้ำหลายครั้ง (ทางตรงหรือผ่านไฟล์อื่น) รอบแรก NAME_H ยังไม่ถูกนิยามจึงอ่านเนื้อหาและตั้งชื่อไว้ รอบถัดไป
+      ตัวประมวลผลจะข้ามทั้งไฟล์เพื่อกันข้อผิดพลาดประกาศซ้ำ หลายคอมไพเลอร์ยังรองรับ #pragma once เป็นทางเลือกที่สั้นกว่า
+    historyNoteTh: >-
+      Include guard เป็นมาตรฐานที่พกพาได้ทุกคอมไพเลอร์ตั้งแต่ ANSI C89 ส่วน #pragma once เริ่มจากคอมไพเลอร์ยุคทศวรรษ 1990
+      และใช้งานได้แพร่หลายใน GCC, Clang และ MSVC แต่ยังไม่ได้อยู่ในมาตรฐาน ISO C อย่างเป็นทางการ
+  - id: linkage
+    termEn: linkage
+    partOfSpeech: noun
+    stageNumber: 7
+    ipa: /ˈlɪŋ.kɪdʒ/
+    thaiPhonetic: ลิง-คิดจ์
+    literalRootTh: >-
+      link (เชื่อมโยง) + -age (สถานะหรือลักษณะ) แปลตรงตัวว่า "ขอบเขตการเชื่อมโยงชื่อ"
+    csMeaningTh: >-
+      กฎที่บอกว่าชื่อเดียวกันในคนละไฟล์หมายถึงตัวเดียวกันหรือไม่ ฟังก์ชันและตัวแปรระดับไฟล์ปกติเป็น external linkage
+      (ทุกไฟล์เห็นร่วมกันและซ้ำกันไม่ได้) คำว่า static ระดับไฟล์ทำให้เป็น internal linkage (ใช้ได้เฉพาะไฟล์นั้น) ส่วน extern
+      บอกว่าตัวแปรนี้ถูกประกาศไว้ที่อื่นให้ไปหาตอนเชื่อม
+    historyNoteTh: >-
+      มาตรฐาน ISO/IEC 9899 §6.2.2 แยก linkage เป็นสามแบบคือ external, internal และ none (ตัวแปรท้องถิ่นในฟังก์ชัน)
+      ซึ่งต่างจาก scope ที่บอกว่าโค้ดบรรทัดไหนมองเห็นชื่อนั้นได้
+  - id: linker
+    termEn: linker
+    partOfSpeech: noun
+    stageNumber: 7
+    ipa: /ˈlɪŋ.kər/
+    thaiPhonetic: ลิง-เกอะ
+    literalRootTh: >-
+      link (เชื่อมโยง) + -er (ผู้ทำ) แปลตรงตัวว่า "ตัวเชื่อมไฟล์ออบเจ็กต์"
+    csMeaningTh: >-
+      ขั้นตอนสุดท้ายหลังคอมไพเลอร์แปลแต่ละไฟล์ .c เสร็จ linker นำไฟล์ออบเจ็กต์ทั้งหมดมารวมเป็นโปรแกรมเดียว
+      ถ้าเรียกฟังก์ชันหรืออ้าง extern ที่ไม่มีคำนิยามจริงจะฟ้อง undefined reference ถ้ามีคำนิยามซ้ำกันสองไฟล์จะฟ้อง
+      multiple definition (duplicate-symbol)
+    historyNoteTh: >-
+      Unix ตั้งชื่อโปรแกรมเชื่อมไฟล์ว่า ld (ย่อจาก link editor หรือ loader) ตั้งแต่ต้นทศวรรษ 1970 และ GCC/Clang
+      ยังคงเรียก linker แบบเบื้องหลังให้อัตโนมัติทุกครั้งที่เราสั่งสร้างโปรแกรม
+  - id: undefined-behavior
+    termEn: undefined behavior
+    partOfSpeech: noun
+    stageNumber: 8
+    ipa: /ˌʌn.dɪˈfaɪnd bɪˈheɪ.vjər/
+    thaiPhonetic: อัน-ดิ-ไฟนด์ บิ-เฮ-เวีย
+    literalRootTh: >-
+      undefined (ไม่ได้นิยามไว้) + behavior (พฤติกรรม) แปลตรงตัวว่า "พฤติกรรมที่มาตรฐานไม่ได้รับประกัน"
+    csMeaningTh: >-
+      อาการที่มาตรฐานภาษา C ไม่กำหนดว่าโปรแกรมต้องทำอะไร ตัวอย่างเช่น signed integer overflow, อ่านหรือเขียนเกินขอบอาร์เรย์,
+      ใช้หน่วยความจำหลัง free หรือส่งชนิดไม่ตรงรหัสใน printf โปรแกรมอาจดูเหมือนทำงานได้ในรอบหนึ่ง แล้วพังหรือให้ผลเพี้ยนเมื่อเปลี่ยน
+      ระดับการปรับแต่งหรือย้ายเครื่อง
+    historyNoteTh: >-
+      คณะกรรมการ ANSI C (1989) แยก undefined behavior ออกจาก implementation-defined behavior เพื่อให้คอมไพเลอร์
+      บนฮาร์ดแวร์ต่างตระกูลทำงานได้เร็วโดยไม่ต้องแทรกตัวตรวจขอบทุกบรรทัด (ISO/IEC 9899 §3.4.3)
+  - id: defensive-programming
+    termEn: defensive programming
+    partOfSpeech: noun
+    stageNumber: 8
+    ipa: /dɪˈfen.sɪv ˈprəʊ.ɡræm.ɪŋ/
+    thaiPhonetic: ดิ-เฟน-ซิฟ โพร-แกรม-มิง
+    literalRootTh: >-
+      defensive (เชิงตั้งรับ/ป้องกัน) + programming (การเขียนโปรแกรม) แปลตรงตัวว่า "การเขียนโปรแกรมแบบตั้งรับ"
+    csMeaningTh: >-
+      แนวทางที่ถือว่าข้อมูลเข้า ไฟล์ และหน่วยความจำอาจผิดพลาดได้เสมอ จึงตรวจเงื่อนไขก่อนลงมือทำ เช่น ใช้ fgets แทนการอ่านไม่จำกัดความยาว
+      ตรวจค่าคืน NULL จาก malloc และ fgets ตรวจขอบก่อนบวกเลข signed และคืนหน่วยความจำทุกเส้นทางก่อนออกฟังก์ชัน
+    historyNoteTh: >-
+      บทเรียนจากช่องโหว่ Buffer Overflow ยุค Morris Worm (1988) และมาตรฐานความปลอดภัยอย่าง MISRA C และ CERT C
+      ผลักดันให้การตรวจขอบและสัญญาค่าคืนกลายเป็นนิสัยพื้นฐานของงานระบบและงานฝังตัว

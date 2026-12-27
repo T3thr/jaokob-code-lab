@@ -1,0 +1,138 @@
+---
+title: "Stage 8: ดีบักระบบ IoT จริงและสอบอธิบายจากขาพินถึงคลาวด์"
+description: "ปิดด่านสุดท้ายสาย IoT ใน 5 ตอน · Core 3.x Migration, ADC2+Wi-Fi และความปลอดภัยทางไฟฟ้า, แก้ Blocking delay()/Blynk flood, ความซื่อสัตย์ของหลักฐาน E1–E4 และสอบ Feynman จาก GPIO 34 ถึง WAN RTT พร้อมแบบฝึกรันได้ 8 ข้อ"
+timestamp: "2026-12-27T09:04:38+07:00"
+created_at: "2026-12-27T09:04:38+07:00"
+updated_at: "2026-12-27T09:04:38+07:00"
+status: "active"
+owner: "main-director"
+---
+
+# Stage 8: ดีบักระบบ IoT จริงและสอบอธิบายจากขาพินถึงคลาวด์
+
+ระบบ IoT ที่คอมไพล์ผ่านรอบแรกไม่ได้แปลว่าปลอดภัยหรือรันข้ามวันได้จริง บทนี้คือด่าน Capstone ที่รวมบั๊กยอดฮิตจาก `305432 Sensor Networks` ทั้ง 7 แล็บเข้าด้วยกัน เพื่อฝึกสายตาวิศวกรให้จับจุดพังก่อนบอร์ดจะไหม้ ข้อมูลจะรั่ว หรือระบบจะค้างกลางดึก
+
+เมื่อผ่านบทนี้ คุณจะได้ทักษะการไล่สาเหตุตั้งแต่ระดับแรงดัน `3.3 V` จนถึงแพ็กเก็ตบนอินเทอร์เน็ต และปลดล็อก <CardRef id="CARD-DEFENSE-ZERO-DEFECT">เช็กลิสต์ปิดบั๊กและสอบอธิบายกลับ</CardRef> บทนี้แบ่งเป็น 5 ตอนย่อยตามลำดับการตรวจจริงหน้างาน
+
+## แผนผังขาและจุดตรวจความปลอดภัย [#pin-ground-diagram]
+
+ตรวจตำแหน่งขาและกราวด์ร่วมก่อนจ่ายไฟทุกครั้ง โดยแยกสัญญาณลอจิก 3.3 V ออกจากคอยล์รีเลย์ 5 V และใส่ไดโอด 1N4007 คร่อมคอยล์เสมอ
+
+```text
+POT-1 (ADC1)   : 3V3 -> POT-1 -> GPIO 34 (ปลอดภัยกับ Wi-Fi)
+BTN1 (E-STOP)  : GPIO 4 (INPUT_PULLUP) -> Switch -> GND (Active-Low)
+LED1 (STATUS)  : GPIO 23 -> 220 Ω -> LED -> GND (≈ 5.91 mA, ไม่ใช่ Strapping pin)
+RELAY (Active-L): GPIO 16 -> Opto + 1N4007 Flyback Diode -> Coil 5 V
+L298N Motor    : GPIO 17 (IN1), GPIO 19 (IN2), GPIO 18 (ENA PWM)
+```
+
+<PinoutWiringDiagram
+  title="จุดตรวจฮาร์ดแวร์และกราวด์ของด่าน Capstone"
+  caption="แยกสัญญาณลอจิก 3.3 V ออกจากคอยล์รีเลย์ 5 V และใช้ GPIO 34 สำหรับ ADC1 เสมอ"
+  board="ESP32-DevKitC V4"
+  connections={[
+    { gpio: "GPIO 34", role: "ADC1_CH6", component: "POT-1 10 kΩ", detail: "อ่านได้ตอนเปิด Wi-Fi", caution: "safe" },
+    { gpio: "GPIO 23", role: "OUTPUT", component: "LED1 + 220 Ω", detail: "≈ 5.91 mA ปลอดภัย", caution: "safe" },
+    { gpio: "GPIO 4", role: "INPUT_PULLUP", component: "ปุ่ม BTN1", detail: "E-STOP Active-Low", caution: "safe" },
+    { gpio: "GPIO 16", role: "OUTPUT", component: "รีเลย์ + 1N4007", detail: "Active-Low LOW=ON", caution: "warn" },
+    { gpio: "GPIO 18", role: "LEDC PWM", component: "L298N ENA", detail: "ledcAttach Core 3.x", caution: "safe" },
+  ]}
+/>
+
+## ที่มา: บทเรียนจากบั๊กจริงสู่วินัยวิศวกรรม [#history-iot-defense]
+
+จากรายงานสอบสวนการระเบิดของจรวด Ariane 5 เที่ยวบิน 501 (ปี 1996) ไปจนถึงช่องโหว่คอมไพล์พังตอนย้ายจาก `Arduino-ESP32 Core 2.x` สู่ `Core 3.x` (ปี 2024) สาเหตุหลักเกือบทั้งหมดไม่ได้มาจากเรื่องลึกลับ แต่เกิดจากการข้ามการตรวจสอบขอบเขต สมมติว่าสภาพแวดล้อมเดิมไม่เปลี่ยน หรือรายงานผลจำลองราวกับวัดจากเครื่องจริง
+
+ในรายวิชา `305432 Sensor Networks` กฎป้องกันข้อผิดพลาดของห้องปฏิบัติการจึงวางกติกาความซื่อสัตย์ของหลักฐาน `E1–E4` และบังคับทดสอบทั้งกรณีปกติ กรณีผิดพลาด และกรณีฮาร์ดแวร์ก่อนส่งงานทุกครั้ง
+
+## ตอนที่ 1: บั๊กตอนคอมไพล์และการย้ายสู่ Core 3.x [#core3-migration-bugs]
+
+ตัวอย่างโค้ดเก่าบนอินเทอร์เน็ตจำนวนมากเขียนด้วย API ที่ถูกถอดหรือเปลี่ยนไปแล้วใน `Arduino-ESP32 Core 3.x` (`ESP-IDF 5.5`) และไลบรารีรุ่นใหม่ ตารางนี้สรุป 4 จุดที่เจอคอมไพล์พังบ่อยที่สุดใน LAB 1–7
+
+| ไลบรารี / API | ของเดิมที่พัง | ของใหม่ที่ต้องใช้ |
+| :--- | :--- | :--- |
+| LEDC PWM (Core 3.x) | `ledcSetup()` + `ledcAttachPin()` | `ledcAttach(pin, freq, bits)` + `ledcWrite(pin, duty)` |
+| ESP-NOW Callback (LAB 5) | `const uint8_t *mac` | `OnDataSent`: `const wifi_tx_info_t *` · `OnDataRecv`: `const esp_now_recv_info_t *` |
+| FirebaseClient (LAB 4) | ลืม `#define` ก่อน include | ประกาศ `#define ENABLE_USER_AUTH` และ `#define ENABLE_DATABASE` ก่อน `#include` |
+| Blynk 1.4.0 (LAB 6) | `BLYNK_DEVICE_NAME` | `BLYNK_TEMPLATE_NAME` และสร้าง Datastream `V0` ใน Console |
+
+<TryCode exerciseId="core3-api-audit" title="ตัวอย่าง API ที่ถูกต้องบน Core 3.x" />
+
+## ตอนที่ 2: ความขัดแย้ง ADC2 + Wi-Fi และความปลอดภัยทางไฟฟ้า [#adc2-and-safety]
+
+ปัญหาที่เงียบและน่าปวดหัวที่สุดบน ESP32 คือการเรียก `analogRead()` บนขา `ADC2` (เช่น `GPIO 4, 25, 26, 27`) หลังจากเรียก `WiFi.begin()` เพราะวงจรวิทยุ Wi-Fi ยึด `ADC2` ไปใช้งานร่วมกัน ในตัวจำลองของเราจะแจ้งเตือน `adc2-wifi-conflict` ทันที ให้ย้ายไปขากลุ่ม `ADC1` (`GPIO 32–39`) โดยเฉพาะ `GPIO 34`
+
+<TryCode exerciseId="fix-adc2-wifi" title="แก้บั๊ก ADC2 ชนกับ Wi-Fi" />
+
+<TrapCard
+  belief={<>เปิด Wi-Fi แล้วก็ยังอ่าน <code>analogRead(4)</code> ได้ หรือต่อคอยล์รีเลย์ 5 V เข้าทรานซิสเตอร์ตรง ๆ โดยไม่มีไดโอดได้</>}
+  truth={<><code>ADC2</code> ชนกับ Wi-Fi และการตัดไฟคอยล์รีเลย์จะเกิดแรงดันย้อนกลับ <code>V = -L × (dI ÷ dt)</code> หลายร้อยโวลต์ทำลายบอร์ดได้</>}
+  fix={<>ย้ายเซนเซอร์แอนะล็อกมาที่ <code>ADC1</code> (<code>GPIO 34</code>) และต่อไดโอด <code>1N4007</code> กลับขั้วคร่อมคอยล์รีเลย์เสมอ (Cathode ไปฝั่ง +5 V)</>}
+/>
+
+### ตรรกะรีเลย์ Active-Low และขา Strapping Pins
+
+โมดูลรีเลย์แบบมี Optocoupler ที่เราใช้ทำงานแบบ Active-Low (`LOW` = เปิดคอยล์, `HIGH` = ตัดคอยล์) และขา <Term id="strapping-pin">Strapping pin</Term> ทั้ง 4 ขา (`GPIO 0, 2, 12, 15`) มีผลตอนรีเซ็ต โดยเฉพาะ `GPIO 12` หากถูกดึง `HIGH` ตอนบูต แรงดัน Flash จะถูกสลับเป็น `1.8 V` จนบูตไม่ขึ้น ส่วน `GPIO 6–11` ต่อกับชิป SPI Flash ภายใน **ห้ามแตะเด็ดขาด**
+
+<TryCode exerciseId="fix-relay-safety" title="แก้ตรรกะรีเลย์ Active-Low และเกณฑ์ดินแห้ง" />
+
+<TryCode exerciseId="fix-safe-gpio" title="ย้าย LED ออกจากขา Strapping มา GPIO 23" />
+
+<DeepDive minTier={2} title="ความปลอดภัยระดับ 3.3 V และพิกัดกระแส">
+
+ESP32 เป็นชิปลอจิก **`3.3 V` เท่านั้น (ไม่ทน `5 V`)** ห้ามต่อ `5 V` (`VIN`) เข้า Potentiometer หรือขา `GPIO` โดยตรง และจำกัดกระแสต่อเนื่องไม่เกิน `12–20 mA` ต่อขา (ใช้ตัวต้านทาน `220 Ω` → `5.91 mA` หรือ `330 Ω` → `3.94 mA`) สำหรับรีเลย์ต้องมี <Term id="flyback-diode">Flyback diode</Term> `1N4007` ทุกครั้ง
+
+</DeepDive>
+
+## ตอนที่ 3: บั๊กเวลา, Blocking delay() และ Blynk Flood [#mental-model-debug-fsm]
+
+ใน LAB 6 และ LAB 7 โค้ดคู่มือมีกับดักด้านเวลาอยู่ 2 จุดใหญ่: จุดแรกคือการยิง `Blynk.virtualWrite()` ทุก `10 ms` ใน `loop()` จนโดน Flood rate-limit จุดที่สองคือลูป `while (!client.connected()) { delay(5000); }` ที่ <Term id="blocking">บล็อก</Term> ซีพียูจนพลาดการกดปุ่มหยุดฉุกเฉินและเสี่ยงโดน <Term id="watchdog">Watchdog</Term> รีเซ็ต
+
+ลองเลื่อนจังหวะกดปุ่มในแผนภาพด้านล่างเทียบระหว่าง `delay(2000)` กับการเช็กเวลาแบบ <Term id="non-blocking">non-blocking</Term> แล้วลงมือแก้ทั้งสามแบบฝึกด้านล่าง
+
+<MentalModelSlot />
+
+<TryCode exerciseId="fix-blynk-flood" title="แก้บั๊ก Blynk Flood ด้วย BlynkTimer" />
+
+<TryCode exerciseId="fix-reconnect-nonblock" title="เปลี่ยน reconnect แบบบล็อกเป็น millis()" />
+
+<TryCode exerciseId="fix-tls-cert" title="ปิดช่องโหว่ setInsecure() ด้วย setCACert()" />
+
+## ตอนที่ 4: ความซื่อสัตย์ของหลักฐาน (E1–E4) [#evidence-honesty]
+
+หัวใจของการสอบ Defense คือการพูดความจริงว่าตัวเลขแต่ละตัวได้มาจากไหน ตามกฎป้องกันข้อผิดพลาดของรายวิชา `305432 Sensor Networks` เราแยกหลักฐานเป็น 4 ระดับอย่างเคร่งครัด:
+
+| ระดับ | ความหมาย | ตัวอย่างจริงที่ถูกต้อง |
+| :---: | :--- | :--- |
+| **`E1`** | วัดจากบอร์ดฮาร์ดแวร์จริง | กระแส LED หรือสัญญาณจริงจาก `NodeMCU-32S` |
+| **`E2`** | ซอฟต์แวร์หรือคลาวด์จริง | CloudAMQP RTT `151.2 / 149.4 ms`, Flask Newman `10/10`, Firebase write `230.6 ms` |
+| **`E3`** | ตัวจำลองในเบราว์เซอร์ | ผลการตรวจชุดทดสอบในบทเรียนนี้ |
+| **`E4`** | ยังไม่ได้ทดลองจริง | ต้องระบุชัดว่ายังไม่เคยรันบนบอร์ดจริง |
+
+**ข้อห้ามเด็ดขาด (Anti-Pattern 6 & 7):** ห้ามนำค่า `loopback 0.057 ms` หรือการ `sleep()` จำลองมาอ้างว่าเป็นค่า RTT ของคลาวด์จริง และห้ามติดป้าย `E1` ให้ผลที่ได้จากตัวจำลอง (`E3`)
+
+## ตอนที่ 5: สอบอธิบายจากขาพินถึง WAN (Hardware-to-WAN Defense) [#hardware-to-wan-defense]
+
+ก่อนสอบ Defense กับเจ้ากบ ลองไล่เส้นทางของสัญญาณหนึ่งรอบให้ครบทั้ง 5 ชั้นแบบต่อเนื่องโดยไม่กระโดดข้าม:
+
+1. **ฟิสิกส์ไฟฟ้า (`GPIO 34`):** หมุน `POT-1` (`10 kΩ` ระหว่าง `3V3` กับ `GND`) ปรับแรงดันที่ขากลางเป็น `1.65 V` (กระแสแบ่งแรงดัน `0.33 mA`)
+2. **การสุ่มสัญญาณ (`ADC1_CH6`):** วงจรแปลงแอนะล็อก 12 บิตคืนค่าดิบ `2048` โดยไม่ชนกับวิทยุ Wi-Fi
+3. **การประมวลผลและจัดรูปแบบ (C/C++):** แปลงเป็น `V = 2048 × 3.3 ÷ 4095 ≈ 1.65 V` และ `50%` จัดเป็น JSON หรือ `struct_message` (`44 B`)
+4. **ความปลอดภัยและขนส่ง (`TLS 8883`):** เข้ารหัสด้วย `WiFiClientSecure` + `setCACert()` หลัง `configTime()` ผ่าน NTP ส่งขึ้น Broker ด้วย QoS 1
+5. **หลักฐานความหน่วง (WAN RTT):** อ้างอิงค่าจริง CloudAMQP LavinMQ Tokyo มัธยฐาน `149.4 ms` (`E2`) ไม่ใช่ `loopback`
+
+<DeepDive minTier={2} title="แบบฝึกท้าทาย: ไล่สัญญาณครบวงจรจาก ADC1 ถึง MQTT และ HTTP">
+
+รวมทุกด่านในไฟล์เดียว: อ่าน `GPIO 34` (`ADC1`) แปลงเป็นโวลต์และเปอร์เซ็นต์ ส่งออกทาง `MQTT TLS 8883` พร้อมเปิด `WebServer` ตอบ `GET /status` เป็น `200 OK`
+
+<TryCode exerciseId="end-to-end-wan-trace" title="ไล่สัญญาณครบวงจร ADC1 ถึง MQTT และ HTTP" />
+
+</DeepDive>
+
+<DeepDive minTier={3} title="เปรียบเทียบแนวทางป้องกันบั๊กข้ามภาษา (Python / Java / Rust)">
+
+- **Python:** ใช้ `asyncio` เลี่ยงการบล็อก และใช้ pytest mock เพื่อแยก `E3` จาก `E2`/`E1`
+- **Java:** ใช้ Circuit Breaker กับ Structured Logging ที่บันทึกเวลาและสาเหตุชัดเจน
+- **Rust:** ระบบ type-state ใน `esp-hal` ป้องกันการแย่งขา GPIO หรือลืม `pinMode()` ตั้งแต่ตอนคอมไพล์
+
+</DeepDive>

@@ -1,0 +1,429 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · Wave 24 (FR-P3-IOT-001)
+# Stage 8 Capstone: Real-World IoT Debug & Hardware-to-WAN Professor Defense
+schemaVersion: "1.0.0"
+id: iot-stage-08-iot-debug-professor-defense
+languageId: c-cpp
+trackId: iot
+moduleId: stage-08-iot-debug-professor-defense
+stageNumber: 8
+titleTh: "Stage 8: ดีบักระบบ IoT จริงและสอบอธิบายจากขาพินถึงคลาวด์"
+titleEn: "Stage 8: Real-World IoT Debug & Professor Defense"
+createdAt: "2026-12-27T09:04:38+07:00"
+updatedAt: "2026-12-27T09:04:38+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      ระบุและแก้บั๊กจริง 4 กลุ่มบน ESP32 ได้: Core 3.x API (ledcAttach, wifi_tx_info_t), ความขัดแย้ง ADC2+Wi-Fi,
+      ความปลอดภัยของ Strapping pin / Flyback diode และจังหวะ blocking delay()/Blynk flood
+    passCriteriaTh: >-
+      ทายผลเรื่องการวนรอบ millis() กับการแปลง ADC1 ได้ถูก เรียงขั้นตอนบูตที่ปลอดภัยได้
+      และทำแบบฝึกทั้ง 7 ข้อในระดับพื้นฐานผ่านครบ
+  tier2:
+    objectiveTh: >-
+      แก้ระบบโทรมาตร SmartFarm ที่มีบั๊กซ่อน 4 จุด (ADC2+Wi-Fi, setInsecure, delay บล็อกปุ่ม, ขาด PWM ledcAttach)
+      ให้ผ่านชุดตรวจครบทุกกรณีรวมเคส millis() วนรอบโดยไม่มีคำเตือนความปลอดภัย
+    passCriteriaTh: >-
+      ผ่านชุดตรวจหลักครบทุกกรณีด้วย 0 diagnostics และปลดล็อกการ์ดปิดบั๊กและสอบอธิบายกลับ
+  tier3:
+    objectiveTh: >-
+      แยกแยะความซื่อสัตย์ของหลักฐาน E1–E4 และอธิบายเส้นทางสัญญาณตั้งแต่อิเล็กตรอนที่ GPIO 34
+      ผ่าน ADC1, JSON, TLS 8883 จนถึงค่า WAN RTT ด้วยหลักฐานจริงได้
+    passCriteriaTh: >-
+      ผ่านแบบฝึกท้าทาย end-to-end-wan-trace และสอบ Professor Defense อย่างน้อย 8 จาก 10 (4/4/2)
+primmWarmup:
+  predict:
+    code: |-
+      void setup() {
+        Serial.begin(115200);
+        unsigned long prev = 0xFFFFFFF0UL;
+        unsigned long now = 0x00000010UL;
+        Serial.println((long)(now - prev));
+        int raw = 2048;
+        float v = raw * 3.3 / 4095;
+        Serial.println(v, 2);
+      }
+
+      void loop() {}
+    questionTh: >-
+      เมื่อตัวนับ millis() วนจาก 0xFFFFFFF0 ข้ามจุด 0 ไปที่ 0x00000010 ผลลัพธ์ (long)(now - prev) จะเป็นเท่าไร
+      และค่าดิบ ADC1 ที่ 2048 แปลงเป็นกี่โวลต์?
+    expectedAnswer: |-
+      32
+      1.65
+    explanationTh: >-
+      การลบแบบ unsigned 32-bit จะวนกลับอย่างนิยามได้ตามโมดูโล 2³² ดังนั้น 0x00000010 - 0xFFFFFFF0 เท่ากับ 32 ms
+      ส่วน 2048 × 3.3 ÷ 4095 ≈ 1.6504 V แสดง 2 ตำแหน่งเป็น 1.65 V
+  parsons:
+    promptTh: >-
+      เรียง 5 บรรทัดนี้ตามลำดับการตั้งค่าบอร์ด IoT ที่ปลอดภัย: โหมด Wi-Fi, เชื่อมต่อ, ตั้ง CA cert, ผูก PWM แล้วอ่าน ADC1
+    solutionLines:
+      - "WiFi.mode(WIFI_STA);"
+      - "WiFi.begin(SECRET_SSID, SECRET_PASS);"
+      - "net.setCACert(SECRET_CA_CERT);"
+      - "ledcAttach(18, 5000, 8);"
+      - "int raw = analogRead(34);"
+misconceptions:
+  - id: MC-S8-01
+    wrongBeliefTh: >-
+      เปิด Wi-Fi แล้วก็ยังอ่าน analogRead บนขา ADC2 หรือต่อปุ่มค้างบนขา Strapping (GPIO 0, 2, 12, 15) ได้เหมือนเดิม
+    detectionSignal: >-
+      เรียก analogRead() บนขา ADC2 ขณะ Wi-Fi เปิดอยู่ (`adc2-wifi-conflict`) หรือใช้งานขา Strapping ผิดเงื่อนไขตอนบูต
+    socraticCounterQuestionTh: >-
+      หยุดก่อน! วิทยุ Wi-Fi ยึดวงจร ADC2 ไปใช้งานร่วมกัน จึงต้องย้ายเซนเซอร์แอนะล็อกไป ADC1 (GPIO 32 ถึง 39 เช่น GPIO 34)
+      และขา Strapping อย่าง GPIO 12 หากถูกดึง HIGH ตอนรีเซ็ตจะทำให้แรงดัน Flash ผิดจนบูตไม่ขึ้น
+    hardwareSafetyOverride: true
+  - id: MC-S8-02
+    wrongBeliefTh: >-
+      ต่อคอยล์รีเลย์ 5 V หรือมอเตอร์เข้าทรานซิสเตอร์ตรง ๆ ได้เลย ไม่ต้องใส่ไดโอด 1N4007 คร่อมคอยล์
+    detectionSignal: >-
+      วงจรโหลดเหนี่ยวนำขาด Flyback Diode ป้องกันแรงดันย้อนกลับ V = -L × (dI ÷ dt)
+    socraticCounterQuestionTh: >-
+      หยุดก่อน! ทันทีที่ตัดไฟคอยล์รีเลย์ กระแสลดลงฉับพลันจนเกิดแรงดันย้อนกลับหลายร้อยโวลต์ทะลุทรานซิสเตอร์หรือบอร์ด ESP32 ได้
+      ต้องต่อไดโอด 1N4007 แบบกลับขั้ว (Cathode ไปฝั่ง +5 V) คร่อมคอยล์เสมอ
+    hardwareSafetyOverride: true
+  - id: MC-S8-03
+    wrongBeliefTh: >-
+      ผลการรันในตัวจำลองเบราว์เซอร์หรือ loopback 0.057 ms ใช้รายงานเป็นหลักฐานฮาร์ดแวร์จริง E1 ได้
+    detectionSignal: >-
+      ติดป้ายหลักฐาน E1 ให้ผลทดสอบจากซิมูเลเตอร์ (E3) หรือการทดสอบ loopback บนเครื่องเดียว
+    socraticCounterQuestionTh: >-
+      ค่า loopback 0.057 ms ผ่านคลื่นวิทยุ 2.4 GHz หรือเราเตอร์จริงสักเมตรไหม? ถ้ายังไม่ได้วัดบนบอร์ด NodeMCU-32S จริง
+      ต้องติดป้ายหลักฐานระดับไหนจึงจะซื่อสัตย์ต่อผู้อ่าน?
+  - id: MC-S8-04
+    wrongBeliefTh: >-
+      ใส่ while (!mqtt.connected()) { delay(5000); } เพื่อรอเชื่อมโบรกเกอร์ใหม่ก็ไม่กระทบปุ่มหยุดฉุกเฉิน
+    detectionSignal: >-
+      ใช้ลูป while บล็อกพร้อม delay() ทำให้พลาดการกด BTN1 (GPIO 4) และเสี่ยง Watchdog รีเซ็ตบอร์ด
+    socraticCounterQuestionTh: >-
+      ระหว่าง 5 วินาทีที่ CPU ยืนรออยู่ใน delay(5000) ถ้ามีคนกดปุ่มหยุดฉุกเฉินที่ GPIO 4 ค้างแค่ 0.3 วินาที
+      โค้ดจะรู้ไหม? และเราจะเปลี่ยนไปเช็กเวลานัดด้วย millis() อย่างไร?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "pytest Hardware-in-the-Loop + asyncio retry"
+    contrastTh: >-
+      ฝั่ง Python ใช้ asyncio แทนการ sleep บล็อกทั้งเธรด และเขียน test double ชัดเจนเพื่อแยกผลจำลอง (E3)
+      ออกจากผลบริการจริง (E2) หรือบอร์ดจริง (E1)
+  - languageId: java
+    idiom: "Structured Logging + Circuit Breaker"
+    contrastTh: >-
+      ระบบบริการบน Java แยกสถานะ error, timeout และ retry ด้วย Circuit Breaker พร้อมบันทึก telemetry
+      แบบมีระดับหลักฐานชัดเจนคล้ายแนวคิด E1–E4
+  - languageId: rust
+    idiom: "esp-hal type-state GPIO + defmt"
+    contrastTh: >-
+      Rust ตรวจความเป็นเจ้าของขา GPIO และโหมด Input/Output ตั้งแต่ตอนคอมไพล์ จึงจับการเผลอใช้ขาซ้ำ
+      หรืออ่านขาที่ยังไม่ตั้งโหมดได้ก่อนแฟลชลงชิป
+layers:
+  history:
+    eraLabel: "1996–2026 · บทเรียนวิศวกรรมจริงและวินัยการพิสูจน์หลักฐาน"
+    mdxSectionId: history-iot-defense
+    sourceRefs:
+      - "ESA/CNES Inquiry Board (1996). Ariane 5 Flight 501 Failure Report."
+      - "Espressif Systems. Arduino-ESP32 Core 3.x Migration Guide & ESP32 TRM."
+      - "NU 305432 Sensor Networks LAB/ANTI_PATTERNS.md & LAB 1–7."
+      - "sensor-network-hardware-map.md (Verified E2 Baselines)."
+  lexicon:
+    - adc
+    - strapping-pin
+    - flyback-diode
+    - blocking
+    - non-blocking
+    - watchdog
+    - tls
+    - mqtt
+    - esp-now
+  mentalModel:
+    visualizerKind: fsm-timeline
+    mdxSectionId: mental-model-debug-fsm
+  guidedLab:
+    starterCodePath: starter.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define SECRET_SSID "LabWiFi"
+        #define SECRET_PASS "replace-with-local-pass"
+        #define SECRET_BROKER "broker.example"
+        #define SECRET_CA_CERT "PLACEHOLDER_CA_PEM"
+        #endif
+    unlockCardIds:
+      - CARD-DEFENSE-ZERO-DEFECT
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        ตรวจบั๊ก 4 จุดทีละข้อเหมือนเช็กลิสต์นักบินก่อนขึ้นบิน: (1) เซนเซอร์แอนะล็อกห้ามแย่ง ADC2 กับ Wi-Fi
+        (2) TLS ต้องตรวจใบรับรอง CA จริง (3) ห้าม delay() ยาวขวางปุ่มหยุดฉุกเฉิน และ (4) เปิด PWM ด้วย ledcAttach
+      tier2PinpointTh: >-
+        แก้ 4 บรรทัดใน starter.ino: เปลี่ยน SOIL_PIN จาก 4 เป็น 34, เปลี่ยน net.setInsecure() เป็น
+        net.setCACert(SECRET_CA_CERT), เพิ่ม ledcAttach(ENA_PIN, 5000, 8) และ ledcWrite(ENA_PIN, 128),
+        แล้วเปลี่ยน delay(2000) เป็นเช็ก (long)(millis() - nextPub) >= 0 เพื่อให้อ่านปุ่ม GPIO 4 ได้ทุก 10 ms
+      tier3MinimalSnippetTh: |-
+        const int SOIL_PIN = 34;
+        net.setCACert(SECRET_CA_CERT);
+        ledcAttach(ENA_PIN, 5000, 8);
+        if ((long)(millis() - nextPub) >= 0) {
+          nextPub += 500;
+        }
+    benchTier: 3
+    diagramPath: ../../circuits/tier2-actuators-lcd.diagram.json
+    requiredPins:
+      - 23
+      - 4
+      - 34
+      - 16
+      - 17
+      - 18
+      - 19
+    deterministicChecks:
+      - id: normal-telemetry-loops-1-adc34-2048
+        descriptionTh: >-
+          ระบบเริ่มทำงานปกติ: อ่าน ADC1 ขา 34 ได้ 50%, เปิดรีเลย์ขา 16 (Active-Low = LOW), ไฟสถานะขา 23 HIGH และส่ง MQTT TLS 8883 ไร้คำเตือน
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines:
+          - "DEFENSE READY"
+          - "PUB soil=50%"
+        expectedPinStates:
+          "23": HIGH
+          "16": LOW
+          "17": HIGH
+          "19": LOW
+        networkExpect:
+          - protocol: mqtt
+            action: publish
+            target: "nu01/defense/soil"
+            valueContains: "50"
+            forbidWarning: tls-insecure
+      - id: button-stop-tick-10-loops-60-btn1-tap-100-400-adc34-2048
+        descriptionTh: >-
+          จับการกดปุ่มหยุดฉุกเฉิน BTN1 (GPIO 4) สั้น 300 ms ได้ทันท่วงที ตัดรีเลย์ขา 16 เป็น HIGH และดับไฟขา 23
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines:
+          - "DEFENSE READY"
+          - "PUB soil=50%"
+          - "ESTOP relay=OFF"
+          - "PUB soil=50%"
+        expectedPinStates:
+          "23": LOW
+          "16": HIGH
+      - id: high-moisture-loops-1-adc34-3072
+        descriptionTh: >-
+          ส่งค่าความชื้น 75% ผ่าน MQTT TLS 8883 โดยไม่มีคำเตือน ADC2 หรือ TLS
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines:
+          - "DEFENSE READY"
+          - "PUB soil=75%"
+        expectedPinStates:
+          "23": HIGH
+          "16": LOW
+        networkExpect:
+          - protocol: mqtt
+            action: publish
+            target: "nu01/defense/soil"
+            valueContains: "75"
+            forbidWarning: tls-insecure
+      - id: rollover-tick-10-loops-20-wrap-50-adc34-1024
+        descriptionTh: >-
+          ข้ามจุดวนรอบ uint32_t ของ millis() ได้อย่างถูกต้อง ส่งข้อความเพียง 1 รอบที่ t=0
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        expectedSerialLines:
+          - "DEFENSE READY"
+          - "PUB soil=25%"
+        expectedPinStates:
+          "23": HIGH
+          "16": LOW
+  professorDefense:
+    challengePromptTh: >-
+      จงสอบอธิบายกลับแบบ Feynman ตั้งแต่ระดับอิเล็กตรอนที่ขา GPIO 34 เมื่อหมุน Potentiometer 10 kΩ
+      จนกลายเป็นข้อมูล JSON เข้ารหัส TLS 8883 และค่าความหน่วง WAN RTT บนหน้าจอ Dashboard โดยระบุระดับหลักฐาน E1–E4 ให้ชัดเจนทุกขั้น
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมเราต้องใช้ขา GPIO 34 แทน ADC2 เมื่อเปิด Wi-Fi และทำไมการตัดไฟคอยล์รีเลย์ 5 V จึงต้องมีไดโอด 1N4007 คร่อม?
+      edgeCaseProbeTh: >-
+        หากเปลี่ยนจาก Arduino-ESP32 Core 2.x เป็น Core 3.x จะมีจุดใดที่คอมไพล์พังบ้าง (LEDC, ESP-NOW, Firebase, Blynk)
+        และจะพิสูจน์อย่างไรว่าตัวเลข RTT ที่รายงานไม่ใช่ค่า loopback 0.057 ms?
+      memoryTraceProbeTh: >-
+        ไล่เส้นทางของสัญญาณจากแรงดัน 1.65 V ที่ GPIO 34 → ค่าดิบ 2048 (12 บิต) → ข้อความ JSON → TLS Record พอร์ต 8883
+        → ค่ามัธยฐาน CloudAMQP LavinMQ 149.4 ms (E2)
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: core3-api-audit
+    titleTh: ตัวอย่าง API ที่ถูกต้องบน Core 3.x
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      อ้างอิงชุดคำสั่ง Core 3.x: ledcAttach(18, 5000, 8) และ ESP-NOW callback แบบ wifi_tx_info_t
+    starterCodePath: exercises/core3-api-audit.ino
+    solutionCodePath: exercises/core3-api-audit.ino
+    requiredPins: [18, 34]
+    deterministicChecks:
+      - id: core3-ok-loops-1-adc34-2048
+        descriptionTh: คอมไพล์และส่งโครง ESP-NOW 44 ไบต์พร้อมเปิด PWM ผ่านฉลุย
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["CORE3 PWM OK", "SIZE=44", "SEND OK"]
+        expectedPinStates: {}
+        networkExpect:
+          - protocol: espnow
+            action: send
+            status: 0
+  - id: fix-adc2-wifi
+    titleTh: แก้บั๊ก ADC2 ชนกับ Wi-Fi
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      สเก็ตช์เดิมเรียก analogRead(4) ขณะเปิด Wi-Fi จนเกิดคำเตือน adc2-wifi-conflict ให้ย้ายมาอ่าน GPIO 34 (ADC1)
+    starterCodePath: exercises/fix-adc2-wifi.starter.ino
+    solutionCodePath: exercises/fix-adc2-wifi.solved.ino
+    requiredPins: [34]
+    deterministicChecks:
+      - id: adc1-clean-loops-1-adc34-2048
+        descriptionTh: อ่านขา 34 ได้ค่า 2048 โดยไม่มีคำเตือน adc2-wifi-conflict
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["RAW=2048"]
+        expectedPinStates: {}
+  - id: fix-relay-safety
+    titleTh: แก้ตรรกะรีเลย์ Active-Low และเกณฑ์ดินแห้ง
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      รีเลย์ขา 16 ทำงานแบบ Active-Low (LOW = ON, HIGH = OFF) แก้โค้ดให้เปิดปั๊มเฉพาะเมื่อดินแห้งต่ำกว่า 30%
+    starterCodePath: exercises/fix-relay-safety.starter.ino
+    solutionCodePath: exercises/fix-relay-safety.solved.ino
+    requiredPins: [16, 34]
+    deterministicChecks:
+      - id: dry-pump-on-loops-1-adc34-819
+        descriptionTh: ดิน 20% ต้องเปิดรีเลย์ขา 16 (LOW)
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["SOIL=20%", "PUMP=ON"]
+        expectedPinStates: { "16": LOW }
+      - id: wet-pump-off-loops-1-adc34-2867
+        descriptionTh: ดิน 70% ต้องตัดรีเลย์ขา 16 (HIGH)
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["SOIL=70%", "PUMP=OFF"]
+        expectedPinStates: { "16": HIGH }
+  - id: fix-safe-gpio
+    titleTh: ย้าย LED ออกจากขา Strapping มา GPIO 23
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      โค้ดเดิมเขียนสถานะลงขา 12 ซึ่งเป็น Strapping pin (เสี่ยงบูตไม่ขึ้น) ให้ย้ายมาใช้ GPIO 23 ที่ปลอดภัย
+    starterCodePath: exercises/fix-safe-gpio.starter.ino
+    solutionCodePath: exercises/fix-safe-gpio.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: safe-gpio23-loops-1
+        descriptionTh: เปิด GPIO 23 เป็น HIGH อย่างปลอดภัยไร้คำเตือน Strapping pin
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["STATUS PIN 23 HIGH"]
+        expectedPinStates: { "23": HIGH }
+  - id: fix-blynk-flood
+    titleTh: แก้บั๊ก Blynk Flood ด้วย BlynkTimer
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      โค้ดเดิมยิง Blynk.virtualWrite(V1, ...) ทุก 10 ms จนโดน Flood ให้เปลี่ยนมาใช้ BlynkTimer 250 ms
+    starterCodePath: exercises/fix-blynk-flood.starter.ino
+    solutionCodePath: exercises/fix-blynk-flood.solved.ino
+    requiredPins: [34]
+    blynkInputs:
+      - kind: virtual
+        pin: 0
+        value: 1
+        atMs: 0
+    deterministicChecks:
+      - id: blynk-clean-tick-50-loops-6-adc34-2048
+        descriptionTh: ส่ง V1 ทุก 250 ms ได้ 1 ครั้งใน 250 ms โดยไม่มีคำเตือน blynk-flood-rate-limit
+        allowedEvidenceTiers: [E3]
+        blynkInputs:
+          - kind: virtual
+            pin: 0
+            value: 1
+            atMs: 0
+        expectedSerialLines: ["V0=1", "BLYNK V1=50"]
+        expectedPinStates: {}
+        networkExpect:
+          - protocol: blynk
+            action: virtualWrite
+            target: V1
+            valueContains: "50"
+            minCount: 1
+            maxCount: 1
+            forbidWarning: blynk-flood-rate-limit
+  - id: fix-reconnect-nonblock
+    titleTh: เปลี่ยน reconnect แบบบล็อกเป็น millis()
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      ลบ delay(5000) ออกจากโค้ดเชื่อมใหม่ แล้วใช้ millis() ให้กดปุ่ม BTN1 (GPIO 4) ตัดไฟขา 23 ได้ทันที
+    starterCodePath: exercises/fix-reconnect-nonblock.starter.ino
+    solutionCodePath: exercises/fix-reconnect-nonblock.solved.ino
+    requiredPins: [23, 4]
+    deterministicChecks:
+      - id: catch-btn-tick-10-loops-40-btn1-tap-100-350
+        descriptionTh: ปุ่มที่กดช่วง 100 ถึง 350 ms ต้องดับ LED ขา 23 และพิมพ์ STOP OK
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["RUN", "STOP OK"]
+        expectedPinStates: { "23": LOW }
+  - id: fix-tls-cert
+    titleTh: ปิดช่องโหว่ setInsecure() ด้วย setCACert()
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      แทนที่ net.setInsecure() ด้วย net.setCACert(SECRET_CA_CERT) เพื่อปิดคำเตือน tls-insecure
+    starterCodePath: exercises/fix-tls-cert.starter.ino
+    solutionCodePath: exercises/fix-tls-cert.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define SECRET_SSID "LabWiFi"
+        #define SECRET_PASS "replace-with-local-pass"
+        #define SECRET_BROKER "broker.example"
+        #define SECRET_CA_CERT "PLACEHOLDER_CA_PEM"
+        #endif
+    requiredPins: [23]
+    deterministicChecks:
+      - id: tls-verified-loops-1
+        descriptionTh: ส่ง MQTT ผ่านพอร์ต 8883 แบบตรวจ CA ไร้คำเตือน tls-insecure
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["CA VERIFIED 8883"]
+        expectedPinStates: { "23": HIGH }
+        networkExpect:
+          - protocol: mqtt
+            action: publish
+            target: "nu01/defense/ok"
+            valueContains: "1"
+            forbidWarning: tls-insecure
+  - id: end-to-end-wan-trace
+    titleTh: ไล่สัญญาณครบวงจร ADC1 ถึง MQTT และ HTTP
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      รวมทุกขั้นตั้งแต่ GPIO 34 → โวลต์ → เปอร์เซ็นต์ → MQTT TLS 8883 และตอบ GET /status ด้วย HTTP 200
+    starterCodePath: exercises/end-to-end-wan-trace.starter.ino
+    solutionCodePath: exercises/end-to-end-wan-trace.solved.ino
+    requiredPins: [23, 34]
+    deterministicChecks:
+      - id: wan-trace-loops-1-adc34-2048
+        descriptionTh: พิมพ์ V=1.65 pct=50 ส่ง MQTT TLS 8883 และตอบ GET /status เป็น 200 OK
+        allowedEvidenceTiers: [E3]
+        httpRequests:
+          - method: GET
+            path: "/status"
+            atMs: 0
+        expectedSerialLines: ["V=1.65 pct=50"]
+        expectedPinStates: { "23": HIGH }
+        networkExpect:
+          - protocol: mqtt
+            action: publish
+            target: "nu01/wan/soil"
+            valueContains: "50"
+            forbidWarning: tls-insecure
+          - protocol: http
+            action: send
+            status: 200
+            valueContains: "50"

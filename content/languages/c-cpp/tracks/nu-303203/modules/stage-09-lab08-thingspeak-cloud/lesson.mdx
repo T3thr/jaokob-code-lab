@@ -1,0 +1,154 @@
+---
+title: "Stage 9: การทดลองที่ 8 เก็บข้อมูลออนไลน์บน ThingSpeak Cloud"
+description: "แล็บ 303203 การทดลองที่ 8-1 ถึง 8-3 · แยก secrets.h เชื่อม Wi-Fi STA ส่ง Field เดียวและหลาย Field ขึ้น ThingSpeak ค่าแสง LDR กับ Lamp Indicator กฎ 15 วินาที และข้อควรระวัง 9 จุดในต้นฉบับพร้อมแบบฝึกรันได้ 8 ข้อ"
+timestamp: "2026-12-27T11:45:00+07:00"
+created_at: "2026-12-27T11:45:00+07:00"
+updated_at: "2026-12-27T11:45:00+07:00"
+status: "active"
+owner: "main-director"
+---
+
+# Stage 9: การทดลองที่ 8 เก็บข้อมูลออนไลน์บน ThingSpeak Cloud
+
+ถึง Stage 8 บอร์ดของเราอ่านค่าแสง แปลงเป็นลักซ์ และแสดงผลบนจอ LCD ตรงหน้าได้ครบแล้ว แต่ถ้าเซนเซอร์อยู่กลางแปลงเกษตรหรือบนหลังคาอาคาร เราคงเดินไปดูจอทุกชั่วโมงไม่ไหว การทดลองที่ 8 ในสมุดหน้า 77 ถึง 90 พาข้อมูลออกจากบอร์ดขึ้นเว็บคลาวด์ด้วย **ThingSpeak**
+
+บทนี้ยังสอนวินัยสำคัญของงาน IoT จริงสองเรื่อง คือการแยกความลับออกจากโค้ดหลักไว้ในไฟล์ `secrets.h` และการรักษาระยะห่างการส่งข้อมูลให้ไม่เกินขีดจำกัด `15 วินาที` ของแพ็กเกจฟรี
+
+## ที่มา: จากข้อมูลในห้องแล็บสู่คลาวด์อนุกรมเวลา [#history-lab08]
+
+ThingSpeak พัฒนาโดย ioBridge ในปี 2010 ก่อนถูกนำมารวมเข้ากับ MathWorks เพื่อให้นักศึกษาและวิศวกรส่งข้อมูลเซนเซอร์ผ่าน HTTP API ขึ้นเก็บเป็นอนุกรมเวลา (Time-Series) พร้อมพล็อตกราฟและเพิ่มวิดเจ็ตอย่าง Gauge, Numeric Display และ Lamp Indicator ได้ทันที
+
+เบื้องหลัง API ของ ThingSpeak คือแนวคิด <Term id="rest-api">REST API</Term> และคุณสมบัติ <Term id="idempotency">Idempotency</Term> (ดูการ์ด <CardRef id="CARD-PROTO-HTTP-IDEMPOTENT">ความหมายและ Idempotency ของ HTTP REST</CardRef>) เมื่อเปลี่ยนจาก HTTP ธรรมดาไปใช้ HTTPS หรือ MQTT แบบเข้ารหัสบนพอร์ต `8883` เราต้องเข้าใจกลไก <Term id="tls">TLS</Term> เพื่อกันการดักฟังข้อมูลระหว่างทางด้วย (ดูการ์ด <CardRef id="CARD-PROTO-TLS-8883">MQTT TLS พอร์ต 8883 เทียบพอร์ต 1883</CardRef>)
+
+## ตอนที่ 1: secrets.h และการส่งข้อมูลขึ้น ThingSpeak [#mental-model-thingspeak]
+
+ก่อนเขียนคำสั่ง Wi-Fi แรก เราสร้างไฟล์ <Term id="header-file">header file</Term> ชื่อ `secrets.h` ไว้คู่กับสเก็ตช์หลัก แล้วครอบด้วย <Term id="include-guard">include guard</Term> เพื่อเก็บ 4 ค่าสำคัญ: `SECRET_SSID`, `SECRET_PASS`, `SECRET_CH_ID` และ `SECRET_WRITE_APIKEY` ในบทเรียนนี้ใช้ค่าตัวอย่างปลอมทั้งหมด และเมื่อทำงานจริงต้องเพิ่ม `secrets.h` ลงรายการละเว้นการส่งขึ้นคลังโค้ดสาธารณะเสมอ
+
+<MentalModelSlot />
+
+<TrapCard
+  belief={<>แปะ Write API Key จริงลงโค้ดหลัก หรือคงเลขศูนย์นำหน้า <code>000000</code> ของ Channel ID ไว้ใน <code>secrets.h</code> ได้</>}
+  truth={<>คีย์จริงที่หลุดขึ้นสาธารณะทำให้คนอื่นเขียนทับ Channel ได้ทันที และเลขที่ขึ้นต้นด้วย <code>0</code> ในภาษา C ถูกตีความเป็นเลขฐานแปด (Octal) เช่น <code>010</code> มีค่าเท่ากับ <code>8</code></>}
+  fix={<>เก็บค่าจริงเฉพาะในเครื่องตนเอง ใช้ค่าแทนในเอกสารตัวอย่าง และเขียน Channel ID โดยไม่มีเลข <code>0</code> นำหน้า</>}
+/>
+
+<FlowDiagram
+  title="ลำดับส่งข้อมูลขึ้น ThingSpeak แบบไม่ผิดโควตา"
+  steps={[
+    { id: "cfg", label: "secrets.h", detail: "โหลด SSID และคีย์", kind: "start" },
+    { id: "wifi", label: "WiFi.begin()", detail: "เรียกครั้งเดียวนอก while", kind: "process" },
+    { id: "read", label: "analogRead(35)", detail: "ADC1 + กัน 0.01f", kind: "process" },
+    { id: "send", label: "writeFields()", detail: "ส่งครบ 3 ฟิลด์", kind: "process" },
+    { id: "wait", label: "รอ 20 วินาที", detail: "กันเกิน 15 s", kind: "end" },
+  ]}
+/>
+
+## ตอนที่ 2: การทดลองที่ 8-1 ส่งข้อมูล Field เดียว [#part-lab08-1]
+
+การทดลองที่ 8-1 (หน้า 81 ถึง 84) สร้าง Channel ชื่อ `Test Data` เปิด `Field 1` ส่งค่าตัวนับ `0` ถึง `99` ด้วย `ThingSpeak.writeField(myChannelNumber, 1, testData, myWriteAPIKey)` หากคืนค่า `200` แปลว่าอัปเดตสำเร็จ หากคืนรหัสอื่นจะพิมพ์ `"Problem updating channel. HTTP error code " + String(x)`
+
+<TryCode exerciseId="lab08-1-single-field" title="การทดลองที่ 8-1 ส่งข้อมูล Field เดียว" />
+
+บนเว็บ ThingSpeak คุณสามารถเพิ่มวิดเจ็ต **Numeric Display** ข้างกราฟ `Field 1 Chart` เพื่อดูค่าล่าสุดตัวใหญ่ และกด **Data Import / Export → Download** เพื่อส่งออกข้อมูลเป็นไฟล์ CSV ไปวิเคราะห์ต่อ
+
+<TryCode exerciseId="secrets-guard-wifi" title="แยก secrets.h และย้ายสู่ WiFi.h" />
+
+## ตอนที่ 3: การทดลองที่ 8-2 ค่าแสง LDR และ Lamp Indicator [#part-lab08-2]
+
+การทดลองที่ 8-2 (หน้า 85 ถึง 87) นำโมดูล <Term id="ldr">LDR</Term> มาต่อเข้ากับบอร์ดเพื่อส่งค่าความสว่างขึ้น Field 1 และเพิ่มวิดเจ็ต **Lamp Indicator** โดยตั้งเงื่อนไข `If Field 1 is greater than 500 turn Lamp ON` บนสเก็ตช์เราใช้ `GPIO 23` (LED1) สะท้อนสถานะหลอดไฟนี้
+
+<PinoutWiringDiagram
+  title="การต่อโมดูล LDR และ Lamp บน ESP32"
+  caption="จ่ายไฟโมดูล LDR ด้วย 3.3 V เท่านั้น ห้ามใช้ 5 V เพราะจะเกินพิกัดขา ADC"
+  board="ESP32-DevKitC V4"
+  connections={[
+    { gpio: "GPIO 35", role: "ADC1", component: "A0 โมดูล LDR", detail: "ปลอดภัยกับ Wi-Fi", caution: "safe" },
+    { gpio: "GPIO 23", role: "OUTPUT", component: "LED1 + 220 Ω", detail: "แทน Lamp Indicator", caution: "safe" },
+    { gpio: "3V3", role: "ไฟเลี้ยง", component: "VCC โมดูล LDR", detail: "ห้ามต่อ 5 V", caution: "warn" },
+  ]}
+/>
+
+<TryCode exerciseId="lab08-2-ldr-lamp" title="การทดลองที่ 8-2 ค่าแสง LDR กับ Lamp" />
+
+บน ESP32 ต้องระวังสองเรื่องพร้อมกัน: ย้ายขาอ่าน LDR จาก `ADC2` (เช่น `GPIO 4`) มาที่ `ADC1` (`GPIO 35`) และปรับเกณฑ์ `500` บน <Term id="adc">ADC</Term> 10 บิต (`0..1023`) เป็น `2000` บน 12 บิต (`0..4095`)
+
+<TryCode exerciseId="esp32-adc1-cloud" title="แก้ ADC2 ชน Wi-Fi และปรับเกณฑ์ 12 บิต" />
+
+<TrapCard
+  belief={<>เรียก <code>analogRead(4)</code> บน ESP32 หลังเปิด Wi-Fi หรือเรียก <code>WiFi.begin()</code> ซ้ำในลูป <code>while</code> ก็ทำงานได้เหมือนกัน</>}
+  truth={<><code>GPIO 4</code> อยู่บน <code>ADC2</code> ซึ่งวิทยุ Wi-Fi ยึดใช้งานร่วมกันจึงอ่านผิดพลาด ส่วนการเรียก <code>WiFi.begin()</code> ซ้ำทุกรอบรีเซ็ตขั้นตอนการเชื่อมต่อ</>}
+  fix={<>อ่านเซนเซอร์ผ่าน <code>ADC1</code> (<code>GPIO 32–39</code>) และเรียก <code>WiFi.begin()</code> ครั้งเดียวก่อนลูป <code>while</code></>}
+/>
+
+## ตอนที่ 4: การทดลองที่ 8-3 ส่งหลาย Field และจุดผิดในต้นฉบับ [#part-lab08-3]
+
+การทดลองที่ 8-3 (หน้า 88 ถึง 90) ใช้ `ThingSpeak.setField(1..4, ...)` เตรียมค่าทีละช่องแล้วส่งทั้งหมดพร้อมกันในครั้งเดียวด้วย `ThingSpeak.writeFields(myChannelNumber, myWriteAPIKey)` ช่วยประหยัดโควตา 15 วินาที เพราะส่ง 4 ค่าใช้โควตาเพียง 1 คำขอ
+
+<TryCode exerciseId="lab08-3-multi-field" title="การทดลองที่ 8-3 ส่งข้อมูล 4 ฟิลด์พร้อมกัน" />
+
+<TryCode exerciseId="rate-limit-15s" title="แก้การส่งถี่เกินโควตา 15 วินาที" />
+
+### สรุปจุดผิดพลาด (Errata) จากสมุดการทดลองที่ 8
+
+| ตำแหน่งในสมุด | สิ่งที่ปรากฏในต้นฉบับ | ข้อเท็จจริงและการแก้ไข |
+| :--- | :--- | :--- |
+| หน้า 79 (รูป 8.4) | แสดง API Key จริงในภาพหน้าจอ | ห้ามนำคีย์จริงไปเผยแพร่ ควรหมุนคีย์ใหม่หากหลุด |
+| หน้า 80 (รูป 8.5) | `000000` (6 หลัก) เทียบคอมเมนต์ `0000000` (7 หลัก) | เขียน Channel ID จริงแบบไม่มีเลข `0` นำหน้า |
+| หน้า 81, 83, 86, 88 | ชื่อไฟล์ลงท้าย `.c` และเครื่องหมายคำพูดโค้ง `“ThingSpeak.h”` | ต้องใช้ไฟล์ `.ino` (C++) และเครื่องหมายคำพูดตรง `"` |
+| หน้า 82 (รูป 8.7) | พิมพ์คำว่า "บนบนหน้าต่าง" | คำซ้ำจากการพิมพ์ |
+| หน้า 83, 86, 89 | วาง `WiFi.begin()` ในลูป `while` | ย้ายไปเรียกหนึ่งครั้งก่อนลูป `while` |
+| หน้า 84 | อ้างว่าข้อมูลถูกเก็บเข้าคิวรอส่ง | โค้ดใช้เพียง `delay(20000)` ไม่มี Queue จริง เน็ตหลุดข้อมูลหาย |
+| หน้า 85 (รูป 8.11) | ตั้งชื่อ `Illuminance` / แกน `Digital Volt` | ค่าจาก `analogRead(A0)` คือ Raw ADC (`0..1023`) ไม่ใช่โวลต์หรือ Lux |
+| หน้า 87 | พิมพ์พารามิเตอร์ `Result = 30` | ชื่อจริงบน ThingSpeak คือ `Results` |
+| หน้า 89 | เรียก `random(0, 100)` โดยไม่เรียก `randomSeed()` | ค่าสุ่มซ้ำเดิมทุกครั้งหลังรีเซ็ตบอร์ด |
+
+## ตอนที่ 5: แบบฝึกหัด 3 ฟิลด์และส่งแบบไม่บล็อก [#part-exercise-millis]
+
+แบบฝึกหัดท้ายการทดลองที่ 8 (หน้า 90) ให้ส่ง 3 ข้อมูลจากโมดูล LDR ขึ้นพร้อมกันในหนึ่งแพ็กเก็ต: ค่าดิบ Raw ADC (Field 1), แรงดัน Analog Volt (Field 2) และค่าความสว่าง Illuminance (Field 3) โดยอย่าลืมกันแรงดันต่ำกว่า `0.01f` ก่อนเรียก `pow()`
+
+<TryCode exerciseId="ldr-3field-exercise" title="แบบฝึกหัดท้ายบท 3 ฟิลด์ (NodeMCU 10 บิต)" />
+
+<DeepDive minTier={2} title="ส่งขึ้นคลาวด์แบบ non-blocking ด้วย millis()">
+
+การหยุดรอด้วย `delay(20000)` ทำให้บอร์ดตอบสนองปุ่มหยุดฉุกเฉินไม่ได้ตลอด 20 วินาที เปลี่ยนมาใช้รูปแบบ <Term id="non-blocking">non-blocking</Term> ด้วยเงื่อนไข `(long)(millis() - nextUpload) >= 0` เพื่อกดปุ่ม `BTN1` (`GPIO 4`) ตัดไฟ `GPIO 23` ได้ทันที
+
+<TimingDiagram
+  title="delay(20000) เทียบกับ millis() เมื่อกดปุ่มหยุดฉุกเฉิน"
+  total={20000}
+  signals={[
+    { name: "BTN1", levels: [{ at: 0, high: true }, { at: 1000, high: false, label: "กด" }, { at: 3000, high: true }] },
+    { name: "delay", levels: [{ at: 0, high: true }, { at: 19900, high: false }] },
+    { name: "millis", levels: [{ at: 0, high: true }, { at: 1000, high: false, label: "ตัดทันที" }] },
+  ]}
+  markers={[{ at: 1000, label: "ESTOP" }]}
+/>
+
+<TryCode exerciseId="nonblock-cloud-millis" title="ส่งขึ้นคลาวด์แบบไม่บล็อกปุ่มหยุดฉุกเฉิน" />
+
+</DeepDive>
+
+<DeepDive minTier={3} title="เปรียบเทียบข้ามภาษา (Python / Java / Rust)">
+
+- **Python (`requests`):** เก็บคีย์ใน `.env` และส่ง `requests.post(url, json=payload, timeout=5)` เพื่อไม่ให้โปรแกรมค้าง
+- **Java (`HttpClient`):** สร้าง `HttpRequest` ที่ระบุเมธอดชัดเจนและแยกค่าลับผ่าน Environment Variable
+- **Rust (`reqwest`):** บังคับจัดการ `Result` ทุกคำขอเครือข่ายและคัดกรองค่า `is_finite()` ก่อนส่งขึ้นคลาวด์
+
+</DeepDive>
+
+## ทายก่อนรัน [#primm-predict]
+
+สังเกต 3 อย่างในตัวอย่างทายผล: การต่อข้อความด้วย `String(code)`, ค่าของเลขฐานแปด `010` และการหารแบบ 12 บิต
+
+## รันแล้วสืบหาเหตุผล [#primm-investigate]
+
+| คำสั่ง | ผลลัพธ์ | เหตุผล |
+| :--- | :--- | :--- |
+| `"HTTP error code " + String(200)` | `HTTP error code 200` | แปลงตัวเลขเป็นข้อความก่อนนำมาต่อกัน |
+| `010` กับ `10` | `8` กับ `10` | เลขนำหน้า `0` ใน C/C++ คือฐานแปด |
+| `3242 * 3.3 / 4095` | `2.61` | แปลงค่าดิบ 12 บิตเป็นแรงดันที่ถูกต้อง |
+
+## ปฏิบัติการ: มิเตอร์แสง 3 ฟิลด์บน ThingSpeak [#guided-lab]
+
+เปิดโค้ดตั้งต้นแล้วดูแท็บ `secrets.h` ข้างแท็บ `sketch.ino` จากนั้นแก้ 4 จุดใน `starter.ino`: ย้ายขาเซนเซอร์ไป `GPIO 35` (`ADC1`), ย้าย `WiFi.begin()` ออกก่อนลูป `while`, กันแรงดันต่ำกว่า `0.01f` ก่อนเรียก `pow()`, และปรับ `delay(20000)` เพื่อรักษาระยะห่าง `15 วินาที`
+
+หลังกดรันให้เปิดแผง **ตัวตรวจแพ็กเก็ตเครือข่าย** เพื่อตรวจเหตุการณ์ `setField` ทั้ง 3 ฟิลด์และ `writeFields` สถานะ `200` โดยต้องไม่มีคำเตือน `thingspeak-rate-limit`

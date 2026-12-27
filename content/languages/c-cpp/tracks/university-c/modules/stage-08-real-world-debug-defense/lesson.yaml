@@ -1,0 +1,488 @@
+# Lesson manifest · LessonManifestSchema (code-and-memory) · Phase 3 Stage 8
+schemaVersion: "1.0.0"
+id: university-c-stage-08-real-world-debug-defense
+languageId: c-cpp
+trackId: university-c
+moduleId: stage-08-real-world-debug-defense
+stageNumber: 8
+titleTh: "Stage 8: คลินิกดีบักบั๊กจริงและสอบอธิบายกลับ"
+titleEn: "Stage 8: Real-World C Debug Clinic & Professor Defense"
+createdAt: "2026-12-27T06:35:31+07:00"
+updatedAt: "2026-12-27T06:35:31+07:00"
+workbenchMode: code-and-memory
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      วินิจฉัยและแก้บั๊กจริงภาษา C 6 กลุ่มได้ด้วยตัวเอง: signed overflow (UB), off-by-one,
+      สตริงขาด '\0', memory leak บนเส้นทาง error, dangling pointer และกับดัก scanf ผสม fgets
+    passCriteriaTh: >-
+      ทายผล unsigned wrap ได้ถูก เรียงโค้ดกันล้นก่อนบวกได้ถูก และทำแบบฝึกทั้ง 7 ข้อระดับพื้นฐานผ่านครบ
+  tier2:
+    objectiveTh: >-
+      ซ่อมโปรเจกต์หลายไฟล์ audit.h, audit.c และ main.c ที่ซ่อนบั๊กซ้อนกัน 4 จุด
+      โดยไม่เหลือคำเตือน memory-leak และไม่เกิด Undefined Behavior ในทุกกรณีขอบ
+    passCriteriaTh: >-
+      ผ่านชุดตรวจโจทย์หลักครบ 5 กรณี (รวมการตัดสตริงปลอดภัย ล้น และข้อผิดพลาดกลางทาง) และผ่านแบบฝึกท้าทายหลายไฟล์
+  tier3:
+    objectiveTh: >-
+      อธิบายกลไกบั๊กครบ 3 แกน (Why, Edge Case, Memory Trace) พร้อมเชื่อมแนวคิดการป้องกันบั๊กข้ามภาษา
+      C, Python, Java และ Rust ได้อย่างแม่นยำตามมาตรฐาน ISO C11/C23
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และปลดล็อกการ์ดเช็กลิสต์ปิดบั๊กและสอบอธิบายกลับ
+primmWarmup:
+  predict:
+    code: |-
+      #include <stdio.h>
+      #include <stdint.h>
+
+      int main(void) {
+          uint8_t u = 250;
+          u = (uint8_t)(u + 10);
+          printf("%u\n", (unsigned)u);
+          return 0;
+      }
+    questionTh: >-
+      uint8_t เก็บค่าได้ 0 ถึง 255 เมื่อบวก 250 เข้ากับ 10 แล้วเก็บกลับลง uint8_t ทายว่าโปรแกรมจะพิมพ์เลขอะไร?
+    expectedAnswer: "4"
+    explanationTh: >-
+      จำนวนเต็มแบบ unsigned ในภาษา C มีกติกาชัดเจนตามมาตรฐานให้ลดค่าแบบโมดูโล 2ⁿ (260 mod 256 = 4)
+      จึงไม่ใช่ Undefined Behavior ต่างจาก signed int ที่การล้นเป็น UB และห้ามเดาว่าจะวนกลับเสมอ
+  parsons:
+    promptTh: >-
+      เรียง 5 บรรทัดนี้ให้เป็นฟังก์ชันบวกคะแนนที่ตรวจการล้นก่อนลงมือบวก
+    solutionLines:
+      - "int safe_add(int a, int b, int *out) {"
+      - "    if (out == NULL || a < 0 || b < 0) return -1;"
+      - "    if (a > MAX_SCORE - b) return -1;"
+      - "    *out = a + b;"
+      - "    return 0; }"
+misconceptions:
+  - id: MC-S8-01
+    wrongBeliefTh: >-
+      เขียน if (a + b < 0) หรือ if (a + b > MAX) หลังบวกแล้วก็เพียงพอสำหรับดัก signed overflow
+    detectionSignal: >-
+      นิพจน์ a + b ถูกคำนวณก่อนตรวจสอบเงื่อนไขเมื่อมีโอกาสล้นค่า int สูงสุด
+    socraticCounterQuestionTh: >-
+      ในมาตรฐานภาษา C ทันทีที่โปรแกรมคำนวณ a + b แล้วล้นขอบ signed จะเกิดอะไรขึ้น?
+      คอมไพเลอร์ยังมีสิทธิ์เชื่อผลเปรียบเทียบข้างหลังอีกไหม?
+  - id: MC-S8-02
+    wrongBeliefTh: >-
+      strncpy(dst, src, sizeof(dst)) เติม '\0' ปิดท้ายสตริงให้อัตโนมัติเสมอเหมือน strcpy
+    detectionSignal: >-
+      ใช้ sizeof(dst) เต็มขนาดโดยไม่เผื่อช่องท้ายและไม่กำหนด dst[sizeof(dst) - 1] = '\0'
+    socraticCounterQuestionTh: >-
+      ถ้าต้นทางยาว 10 ตัวอักษรและ dst มีแค่ 6 ช่อง strncpy จะวางตัวอักษรทั้ง 6 ช่องเต็มหมดแล้ว '\0' จะไปอยู่ตรงไหน?
+  - id: MC-S8-03
+    wrongBeliefTh: >-
+      เรียก free(p) แล้วตัวแปร p จะกลายเป็น NULL เองโดยอัตโนมัติ จึงใช้ if (p != NULL) ป้องกันได้
+    detectionSignal: >-
+      ไม่กำหนด p = NULL หลัง free(p) และยังตรวจหรืออ่าน *p ภายหลัง
+    socraticCounterQuestionTh: >-
+      ตอนเรียก free(p) เราส่งสำเนาของที่อยู่ไปให้ free หรือส่งที่อยู่ของตัวแปร p (&p)? แล้ว free จะแก้ค่าในตัวแปร p ของเราได้ไหม?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "arbitrary-precision int / IndexError / GC"
+    contrastTh: >-
+      Python ขยายขนาด int อัตโนมัติจึงไม่เกิด integer overflow ตรวจขอบ list ทุกครั้งแล้วโยน IndexError
+      และใช้ตัวเก็บขยะคืนหน่วยความจำให้ จึงแลกความเร็วกับความปลอดภัยตั้งแต่วินาทีแรก
+  - languageId: java
+    idiom: "Math.addExact / ArrayIndexOutOfBoundsException / GC"
+    contrastTh: >-
+      Java กำหนดให้ int 32 บิตวนแบบ two's complement ชัดเจน (หรือใช้ Math.addExact เพื่อโยน exception เมื่อล้น)
+      ตรวจขอบอาร์เรย์ทุกครั้ง และมีตัวเก็บขยะ จึงไม่มี use-after-free แบบภาษา C
+  - languageId: rust
+    idiom: "checked_add / Option / borrow checker"
+    contrastTh: >-
+      Rust แยกการบวกเป็น checked_add, wrapping_add และ saturating_add ให้เลือกตรงเจตนา ตรวจขอบ slice เสมอ
+      และใช้ borrow checker ปฏิเสธโค้ดที่มี dangling pointer หรือ double-free ตั้งแต่ตอนคอมไพล์
+layers:
+  history:
+    eraLabel: "1988–2024 · จาก Morris Worm สู่ CERT C และ Memory Safety"
+    mdxSectionId: history-debugging
+    sourceRefs:
+      - "ISO/IEC 9899:2018 (C17) §3.4.3 (Undefined Behavior), §6.5 & §7.24.2.4 (strncpy)."
+      - "SEI CERT C Coding Standard (Carnegie Mellon University): INT32-C, STR31-C, MEM31-C."
+      - "ESA/CNES Inquiry Board Report (1996): Ariane 5 Flight 501 Failure."
+  lexicon:
+    - undefined-behavior
+    - defensive-programming
+    - overflow
+    - buffer
+    - null-terminator
+    - memory-leak
+    - dangling-pointer
+    - linkage
+  mentalModel:
+    visualizerKind: call-stack
+    mdxSectionId: mental-model-call-stack
+  guidedLab:
+    starterCodePath: starter.c
+    files:
+      audit.h: |-
+        #ifndef AUDIT_H
+        #define AUDIT_H
+
+        #define TAG_CAP 8
+        #define MAX_SAMPLES 5
+        #define MAX_TOTAL 200000
+
+        void audit_strip_newline(char *buf);
+        void audit_copy_tag(char *dst, int cap, const char *src);
+        int audit_safe_add(int sum, int val, int *out);
+
+        #endif
+      audit.c: |-
+        #include "audit.h"
+        #include <string.h>
+
+        void audit_strip_newline(char *buf) {
+            if (buf == NULL) {
+                return;
+            }
+            int len = (int)strlen(buf);
+            while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r')) {
+                buf[len - 1] = '\0';
+                len--;
+            }
+        }
+
+        void audit_copy_tag(char *dst, int cap, const char *src) {
+            if (dst == NULL || src == NULL || cap <= 0) {
+                return;
+            }
+            /* บั๊ก 3: ไม่เผื่อที่และไม่ปิด '\0' เมื่อต้นทางยาว >= cap */
+            strncpy(dst, src, (size_t)cap);
+        }
+
+        int audit_safe_add(int sum, int val, int *out) {
+            if (out == NULL) {
+                return -1;
+            }
+            /* บั๊ก 4: บวกก่อนตรวจ ทำให้เกิด overflow ก่อนรู้ตัว */
+            if (sum + val > MAX_TOTAL) {
+                return -1;
+            }
+            *out = sum + val;
+            return 0;
+        }
+    solutionFiles:
+      audit.h: |-
+        #ifndef AUDIT_H
+        #define AUDIT_H
+
+        #define TAG_CAP 8
+        #define MAX_SAMPLES 5
+        #define MAX_TOTAL 200000
+
+        void audit_strip_newline(char *buf);
+        void audit_copy_tag(char *dst, int cap, const char *src);
+        int audit_safe_add(int sum, int val, int *out);
+
+        #endif
+      audit.c: |-
+        #include "audit.h"
+        #include <string.h>
+
+        void audit_strip_newline(char *buf) {
+            if (buf == NULL) {
+                return;
+            }
+            int len = (int)strlen(buf);
+            while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r')) {
+                buf[len - 1] = '\0';
+                len--;
+            }
+        }
+
+        void audit_copy_tag(char *dst, int cap, const char *src) {
+            if (dst == NULL || src == NULL || cap <= 0) {
+                return;
+            }
+            strncpy(dst, src, (size_t)(cap - 1));
+            dst[cap - 1] = '\0';
+        }
+
+        int audit_safe_add(int sum, int val, int *out) {
+            if (out == NULL || sum < 0 || val < 0) {
+                return -1;
+            }
+            if (val > MAX_TOTAL - sum) {
+                return -1;
+            }
+            *out = sum + val;
+            return 0;
+        }
+    unlockCardIds:
+      - CARD-DEFENSE-ZERO-DEFECT
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        ตรวจบั๊กให้เหมือนหมอตรวจคนไข้ 4 ระบบ: ปิดประตูท้ายสตริง ('\0') ก่อนปล่อยออกจากฟังก์ชัน,
+        เช็กความจุถังก่อนเทน้ำเพิ่ม, นับจำนวนรอบให้หยุดก่อนเลยขอบ, และเก็บกวาดหน่วยความจำ Heap ทุกประตูทางออก
+      tier2PinpointTh: >-
+        แก้ 4 จุดข้าม 2 ไฟล์: (1) main.c เปลี่ยน i <= n เป็น i < n, (2) main.c เติม free(vals); vals = NULL;
+        ทั้งก่อน return บนเส้นทาง ERR invalid และ ERR overflow, (3) audit.c ใน audit_copy_tag ใช้ cap - 1 แล้วตั้ง
+        dst[cap - 1] = '\0', (4) audit.c ใน audit_safe_add เปลี่ยนเป็นตรวจ val > MAX_TOTAL - sum ก่อนบวก
+      tier3MinimalSnippetTh: |-
+        for (int i = 0; i < n; i++) { ... }
+        free(vals); vals = NULL;
+        strncpy(dst, src, (size_t)(cap - 1));
+        dst[cap - 1] = '\0';
+        if (val > MAX_TOTAL - sum) return -1;
+    deterministicChecks:
+      - id: normal-audit-pass
+        descriptionTh: >-
+          ชื่อสั้น 3 ค่า ต้องคำนวณผลรวม ค่าเฉลี่ย และคืนหน่วยความจำครบ
+        allowedEvidenceTiers:
+          - E3
+        stdin: "LAB01\n3\n10\n20\n30\n"
+        expectedStdout: "TAG=LAB01 sum=60 avg=20 freed=1\n"
+      - id: long-tag-truncated-safely
+        descriptionTh: >-
+          ชื่อยาวเกิน TAG_CAP (8 ไบต์) ต้องถูกตัดเหลือ 7 ตัวอักษรและปิดท้ายด้วย '\0' อย่างปลอดภัย
+        allowedEvidenceTiers:
+          - E3
+        stdin: "SENSOR_ALPHA_99\n2\n40\n60\n"
+        expectedStdout: "TAG=SENSOR_ sum=100 avg=50 freed=1\n"
+      - id: rejects-overflow-and-frees
+        descriptionTh: >-
+          เมื่อผลรวมจะเกิน MAX_TOTAL (200000) ต้องคืนหน่วยความจำก่อนพิมพ์ ERR overflow
+        allowedEvidenceTiers:
+          - E3
+        stdin: "OVR\n2\n150000\n60000\n"
+        expectedStdout: "ERR overflow\n"
+      - id: rejects-negative-sample-and-frees
+        descriptionTh: >-
+          ค่าที่ติดลบต้องคืนหน่วยความจำก่อนพิมพ์ ERR invalid โดยไม่มีคำเตือน memory-leak
+        allowedEvidenceTiers:
+          - E3
+        minTier: 2
+        stdin: "NEG\n3\n10\n-5\n20\n"
+        expectedStdout: "ERR invalid\n"
+      - id: rejects-invalid-count
+        descriptionTh: >-
+          จำนวนตัวอย่างเป็น 0 หรือเกิน MAX_SAMPLES (5) ต้องปฏิเสธทันทีด้วย ERR invalid
+        allowedEvidenceTiers:
+          - E3
+        minTier: 3
+        stdin: "ZERO\n0\n"
+        expectedStdout: "ERR invalid\n"
+  professorDefense:
+    challengePromptTh: >-
+      สมมติเพื่อนส่งโค้ดที่ผ่านชุดทดสอบตัวอย่างแล้ว แต่มีบั๊ก 4 จุดคือ signed overflow check หลังบวก,
+      strncpy ขาด '\0', ลืม free() ตอน error และลูป i <= n ให้อธิบายให้เจ้ากบฟังว่าแต่ละจุดพังอย่างไร
+      ในระดับหน่วยความจำและมาตรฐานภาษา C และควรแก้เป็นแบบใด
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไม signed integer overflow กับ unsigned overflow ถึงมีข้อรับประกันต่างกันในมาตรฐาน ISO C?
+        และทำไมเราจึงต้องตรวจ val > MAX_TOTAL - sum ก่อนบวก?
+      edgeCaseProbeTh: >-
+        ถ้าฟังก์ชันที่จองหน่วยความจำด้วย malloc() มีเส้นทางออก (return) 3 เส้นทางแต่ลืม free() เส้นทาง error
+        โปรแกรมที่รันครั้งเดียวจบอาจดูเหมือนไม่มีปัญหา แต่ถ้านำไปรันเป็นบริการตลอด 24 ชั่วโมงจะเกิดอะไรขึ้น?
+      memoryTraceProbeTh: >-
+        วาดกล่อง char safe_tag[8] เมื่อต้นทางคือ "SENSOR_ALPHA" หลังเรียก audit_copy_tag แบบเติม '\0' เทียบกับแบบไม่เติม
+        แล้วอธิบายว่า printf("%s", safe_tag) จะอ่านไปถึงไบต์ไหนในแต่ละกรณี
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: triage-repro-example
+    titleTh: สร้างเคสจำลองขนาดเล็กก่อนลงมือแก้
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      ตัวอย่างการแยกพฤติกรรม uint8_t ที่วนกลับแบบกำหนดไว้ชัด (255 + 1 = 0) ออกจากข้อสมมติเรื่อง signed overflow
+    starterCodePath: exercises/triage-repro-example.c
+    solutionCodePath: exercises/triage-repro-example.c
+    deterministicChecks:
+      - id: unsigned-wrap-zero
+        descriptionTh: uint8_t 255 + 1 วนกลับเป็น 0 อย่างชัดเจน
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "unsigned_wrap=0\n"
+  - id: fix-signed-overflow
+    titleTh: แก้การตรวจ signed overflow ให้ตรวจก่อนบวก
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เปลี่ยนจาก if (a + b > MAX_SCORE) เป็นการตรวจขอบล่าง (a < 0 || b < 0) และตรวจ a > MAX_SCORE - b ก่อนลงมือบวก
+    starterCodePath: exercises/fix-signed-overflow.starter.c
+    solutionCodePath: exercises/fix-signed-overflow.solved.c
+    deterministicChecks:
+      - id: score-ok
+        descriptionTh: ป้อน 600 400 ได้ total=1000
+        allowedEvidenceTiers: [E3]
+        stdin: "600 400\n"
+        expectedStdout: "total=1000\n"
+      - id: score-overflow
+        descriptionTh: ป้อน 700 400 ได้ OVERFLOW
+        allowedEvidenceTiers: [E3]
+        stdin: "700 400\n"
+        expectedStdout: "OVERFLOW\n"
+      - id: score-negative
+        descriptionTh: ป้อน -5 10 ต้องปฏิเสธด้วย OVERFLOW
+        allowedEvidenceTiers: [E3]
+        stdin: "-5 10\n"
+        expectedStdout: "OVERFLOW\n"
+  - id: fix-off-by-one
+    titleTh: แก้ลูป off-by-one เลยขอบอาร์เรย์
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      อาร์เรย์ arr[4] มีดัชนี 0 ถึง 3 เท่านั้น แก้เงื่อนไขลูปไม่ให้อ่านเกินขอบ arr[4]
+    starterCodePath: exercises/fix-off-by-one.starter.c
+    solutionCodePath: exercises/fix-off-by-one.solved.c
+    deterministicChecks:
+      - id: exact-sum-100
+        descriptionTh: ผลรวมของ 10, 20, 30, 40 ต้องได้ 100 โดยไม่มี error
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "sum=100\n"
+  - id: fix-null-terminator
+    titleTh: แก้ strncpy ที่ลืมปิด '\0'
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ลดความยาวที่คัดลอกเป็น sizeof(dst) - 1 และกำหนด dst[sizeof(dst) - 1] = '\0' ปิดท้ายสตริงเสมอ
+    starterCodePath: exercises/fix-null-terminator.starter.c
+    solutionCodePath: exercises/fix-null-terminator.solved.c
+    deterministicChecks:
+      - id: truncates-long-word
+        descriptionTh: ป้อน NARESUAN ต้องถูกตัดเหลือ [NARES] อย่างปลอดภัย
+        allowedEvidenceTiers: [E3]
+        stdin: "NARESUAN\n"
+        expectedStdout: "dst=[NARES]\n"
+      - id: keeps-short-word
+        descriptionTh: ป้อน CAT ต้องได้ [CAT]
+        allowedEvidenceTiers: [E3]
+        stdin: "CAT\n"
+        expectedStdout: "dst=[CAT]\n"
+  - id: fix-leak-on-error
+    titleTh: อุด memory leak บนเส้นทาง error
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เติม free(buf); buf = NULL; ก่อน return บนสาขาที่ count อยู่นอกช่วง 0 ถึง 4 เพื่อไม่ให้ Heap รั่ว
+    starterCodePath: exercises/fix-leak-on-error.starter.c
+    solutionCodePath: exercises/fix-leak-on-error.solved.c
+    deterministicChecks:
+      - id: error-path-clean
+        descriptionTh: ป้อน 99 ต้องได้ BAD และไม่มีคำเตือน memory-leak
+        allowedEvidenceTiers: [E3]
+        stdin: "99\n"
+        expectedStdout: "BAD\n"
+      - id: valid-path-clean
+        descriptionTh: ป้อน 3 ต้องได้ OK 30 และไม่มีคำเตือน memory-leak
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n"
+        expectedStdout: "OK 30\n"
+  - id: fix-dangling-reset
+    titleTh: ป้องกัน dangling pointer หลัง free
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      หลังเรียก free(p) ให้ตั้ง p = NULL ทันทีเพื่อให้การตรวจสอบ if (p != NULL) ป้องกันการอ่านหน่วยความจำที่คืนไปแล้ว
+    starterCodePath: exercises/fix-dangling-reset.starter.c
+    solutionCodePath: exercises/fix-dangling-reset.solved.c
+    deterministicChecks:
+      - id: reset-to-null
+        descriptionTh: พิมพ์ before=42 และ after=SAFE โดยไม่เกิด use-after-free
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "before=42\nafter=SAFE\n"
+  - id: fix-scanf-fgets-mix
+    titleTh: แก้กับดัก '\n' ค้างเมื่อผสม scanf กับ fgets
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      หลัง scanf("%d", &id) ยังมี '\n' ค้างในคิว stdin วนเรียก getchar() จนพ้น '\n' หรือ EOF ก่อนเรียก fgets()
+    starterCodePath: exercises/fix-scanf-fgets-mix.starter.c
+    solutionCodePath: exercises/fix-scanf-fgets-mix.solved.c
+    deterministicChecks:
+      - id: reads-both-lines
+        descriptionTh: ป้อน "7\nRoom B2\n" ต้องได้ id=7 label=[Room B2]
+        allowedEvidenceTiers: [E3]
+        stdin: "7\nRoom B2\n"
+        expectedStdout: "id=7 label=[Room B2]\n"
+  - id: multifile-zero-defect-audit
+    titleTh: ตรวจรับโมดูลหลายไฟล์ก่อนส่งงานจริง
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      ตรวจและแก้ไฟล์ stats.h กับ stats.c ให้ครบทั้ง Include Guard, ฟังก์ชันตัวช่วย static, ตรวจ NULL/ขอบเขต n
+      และกันผลรวมเกิน MAX_SUM (500) ก่อนลงมือบวก
+    starterCodePath: exercises/multifile-zero-defect-audit.starter.c
+    solutionCodePath: exercises/multifile-zero-defect-audit.solved.c
+    files:
+      stats.h: |-
+        /* TODO: ครอบด้วย #ifndef STATS_H / #define STATS_H / #endif */
+        #define MAX_SUM 500
+        int sum_bounded(const int *a, int n, int *out);
+      stats.c: |-
+        #include "stats.h"
+        #include <stdio.h>
+
+        int helper_nonneg(int v) {
+            return v >= 0;
+        }
+
+        int sum_bounded(const int *a, int n, int *out) {
+            int s = 0;
+            for (int i = 0; i <= n; i++) {
+                s += a[i];
+            }
+            *out = s;
+            return 0;
+        }
+    solutionFiles:
+      stats.h: |-
+        #ifndef STATS_H
+        #define STATS_H
+        #define MAX_SUM 500
+        int sum_bounded(const int *a, int n, int *out);
+        #endif
+      stats.c: |-
+        #include "stats.h"
+        #include <stdio.h>
+
+        static int helper_nonneg(int v) {
+            return v >= 0;
+        }
+
+        int sum_bounded(const int *a, int n, int *out) {
+            if (a == NULL || out == NULL || n <= 0) {
+                return -1;
+            }
+            int s = 0;
+            for (int i = 0; i < n; i++) {
+                if (!helper_nonneg(a[i]) || a[i] > MAX_SUM - s) {
+                    return -1;
+                }
+                s += a[i];
+            }
+            *out = s;
+            return 0;
+        }
+    deterministicChecks:
+      - id: bounded-sum-ok
+        descriptionTh: ป้อน 3 และ 100 200 150 ได้ OK 450
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n100 200 150\n"
+        expectedStdout: "OK 450\n"
+      - id: bounded-sum-overflow
+        descriptionTh: ป้อน 2 และ 300 250 เกิน MAX_SUM ต้องตอบ ERR
+        allowedEvidenceTiers: [E3]
+        stdin: "2\n300 250\n"
+        expectedStdout: "ERR\n"
+      - id: bounded-sum-negative
+        descriptionTh: ป้อน 2 และ 10 -1 ต้องตอบ ERR
+        allowedEvidenceTiers: [E3]
+        stdin: "2\n10 -1\n"
+        expectedStdout: "ERR\n"
+      - id: bounded-sum-zero-n
+        descriptionTh: ป้อน 0 ต้องตอบ ERR
+        allowedEvidenceTiers: [E3]
+        minTier: 3
+        stdin: "0\n"
+        expectedStdout: "ERR\n"

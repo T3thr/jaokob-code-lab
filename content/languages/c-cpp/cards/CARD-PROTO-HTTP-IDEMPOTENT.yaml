@@ -1,0 +1,20 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 7 Track iot
+schemaVersion: "1.0.0"
+id: CARD-PROTO-HTTP-IDEMPOTENT
+titleEn: HTTP/REST Safe & Idempotent Methods
+titleTh: ความหมายและ Idempotency ของ HTTP REST
+stageNumber: 7
+trackIds:
+  - iot
+  - nu-303203
+evidenceTier: E3
+visualKind: truth-table
+summaryTh: >-
+  ตามมาตรฐาน RFC 9110: GET เป็น Safe และ Idempotent ใช้สำหรับอ่านเท่านั้น · PUT และ DELETE เป็น Idempotent
+  (เรียกซ้ำกี่ครั้งสถานะปลายทางเหมือนเดิม) · POST เป็น Non-idempotent ใช้สร้างข้อมูลใหม่หรือสั่งงานฮาร์ดแวร์
+  ห้ามใช้ GET เปลี่ยนสถานะ GPIO หรือรีเลย์ เพราะเบราว์เซอร์หรือพร็อกซีอาจเรียกซ้ำเองได้
+review:
+  questionTh: >-
+    ทำไมเราไม่ควรใช้ HTTP GET /pump/on เพื่อสั่งเปิดปั๊มน้ำ?
+  answerTh: >-
+    เพราะ GET มีสัญญาว่าเป็น Safe และ Idempotent จึงอาจถูกเบราว์เซอร์ พร็อกซี หรือระบบดึงล่วงหน้าเรียกซ้ำเองจนปั๊มทำงานโดยไม่ตั้งใจ

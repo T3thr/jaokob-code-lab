@@ -1,0 +1,543 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · สมุดปฏิบัติการ 303203 การทดลองที่ 8 หน้า 77–90
+schemaVersion: "1.0.0"
+id: nu-303203-stage-09-lab08-thingspeak-cloud
+languageId: c-cpp
+trackId: nu-303203
+moduleId: stage-09-lab08-thingspeak-cloud
+stageNumber: 9
+titleTh: "Stage 9: การทดลองที่ 8 เก็บข้อมูลออนไลน์บน ThingSpeak Cloud"
+titleEn: "Stage 9: Lab 8, ThingSpeak Cloud, secrets.h & Multi-Field LDR Telemetry"
+createdAt: "2026-12-27T11:45:00+07:00"
+updatedAt: "2026-12-27T11:45:00+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      แยกข้อมูลเชื่อมต่อ Wi-Fi และคีย์เขียนข้อมูลไว้ใน secrets.h เชื่อมต่อ Wi-Fi โหมด STA
+      และส่งข้อมูลขึ้น ThingSpeak ทั้งแบบ Field เดียว (writeField) และหลาย Field (setField + writeFields)
+      โดยรักษาระยะห่าง 15 วินาทีได้
+    passCriteriaTh: >-
+      ผ่านชุดตรวจหลักครบกรณีพื้นฐาน และทำแบบฝึกการทดลองที่ 8-1 ถึง 8-3 ผ่านครบ
+  tier2:
+    objectiveTh: >-
+      ย้ายโค้ด NodeMCU (<ESP8266WiFi.h>, A0 10 บิต) มาสู่ ESP32 (<WiFi.h>, ADC1 GPIO 35 12 บิต)
+      ชี้จุดบกพร่องในต้นฉบับทั้ง 9 จุดได้ และส่งข้อมูล 3 ฟิลด์ (Raw ADC, Analog Volt, Illuminance)
+      พร้อมกันค่า inf และจัดการความเร็วอัปเดตไม่ให้เกินโควตา
+    passCriteriaTh: >-
+      ผ่านชุดตรวจหลักครบทั้ง 4 กรณีรวมรอบส่ง 2 รอบไร้คำเตือน และผ่านแบบฝึก non-blocking millis()
+  tier3:
+    objectiveTh: >-
+      อธิบายได้ว่าทำไม HTTP GET ไม่เหมาะกับคำสั่งเปลี่ยนสถานะ ทำไมต้องแยก secrets.h ออกจากโค้ดหลัก
+      และออกแบบการส่งข้อมูลคลาวด์แบบไม่บล็อกปุ่มหยุดฉุกเฉินได้
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2)
+primmWarmup:
+  predict:
+    code: |-
+      void setup() {
+        Serial.begin(115200);
+        int code = 200;
+        Serial.println("HTTP error code " + String(code));
+        int octalTrap = 010;
+        int decVal = 10;
+        Serial.println(octalTrap);
+        Serial.println(decVal);
+        int raw = 3242;
+        Serial.println(raw * 3.3 / 4095, 2);
+      }
+
+      void loop() {}
+    questionTh: >-
+      ทายผลลัพธ์ 4 บรรทัด: การต่อข้อความด้วย String(code), ค่าของเลขที่เติมศูนย์นำหน้า 010 เทียบกับ 10
+      และแรงดันจากค่าดิบ 3242 บน ADC 12 บิต
+    expectedAnswer: |-
+      HTTP error code 200
+      8
+      10
+      2.61
+    explanationTh: >-
+      ในโหมด Arduino-ESP32 คำสั่ง String(code) แปลงเลขเป็นข้อความเพื่อต่อสตริงได้ ส่วนเลขที่มีศูนย์นำหน้าอย่าง 010
+      ภาษา C/C++ ตีความเป็นเลขฐานแปด (ได้ 8) จึงห้ามใส่เลข 0 นำหน้า Channel ID ใน secrets.h
+      และ 3242 × 3.3 ÷ 4095 ได้ 2.61 V
+  parsons:
+    promptTh: >-
+      เรียง 5 บรรทัดนี้ให้ตั้งโหมด Wi-Fi เชื่อมเครือข่าย เริ่มไลบรารี ThingSpeak ตั้งค่าฟิลด์ และส่งชุดข้อมูล
+    solutionLines:
+      - "WiFi.mode(WIFI_STA);"
+      - "WiFi.begin(ssid, pass);"
+      - "ThingSpeak.begin(client);"
+      - "ThingSpeak.setField(1, raw);"
+      - "int x = ThingSpeak.writeFields(myChannelNumber, myWriteAPIKey);"
+misconceptions:
+  - id: MC-S9-01
+    wrongBeliefTh: >-
+      แปะ Write API Key จริงลงไฟล์หลักหรือใส่ศูนย์นำหน้า Channel ID อย่าง 000000 ใน secrets.h ได้ไม่มีปัญหา
+    detectionSignal: >-
+      มีคีย์จริงฝังอยู่ในซอร์สโค้ดหรือเขียน #define SECRET_CH_ID 012345 ทำให้กลายเป็นเลขฐานแปด
+    socraticCounterQuestionTh: >-
+      ถ้าอัปโหลดโค้ดขึ้นคลังสาธารณะใครก็เขียนข้อมูลทับ Channel ของเราได้ทันทีใช่ไหม?
+      และถ้าเลขขึ้นต้นด้วย 0 ในภาษา C ค่าที่ได้จะเป็นฐานสิบหรือฐานแปด?
+  - id: MC-S9-02
+    wrongBeliefTh: >-
+      ส่งข้อมูลขึ้น ThingSpeak ฟรีทุก 5 วินาทีก็ได้ หรือ delay(20000) ช่วยเก็บข้อมูลเข้าคิวตอนเน็ตหลุดให้อัตโนมัติ
+    detectionSignal: >-
+      ตั้ง delay(5000) จนเกิดคำเตือน thingspeak-rate-limit หรือไม่ตรวจสอบสถานะ Wi-Fi ก่อนบันทึก
+    socraticCounterQuestionTh: >-
+      แพ็กเกจฟรีของ ThingSpeak จำกัดการอัปเดตไม่เกินกี่ครั้งต่อ 15 วินาที?
+      และระหว่างรอ delay(20000) ถ้าเน็ตหลุดข้อมูลรอบนั้นจะถูกพักไว้ในแรมจริงหรือหายไปเลย?
+  - id: MC-S9-03
+    wrongBeliefTh: >-
+      ใส่ WiFi.begin(ssid, pass) ไว้ในลูป while เหมือนสมุดได้ และเลข 0 ถึง 1023 ที่ส่งจาก analogRead(A0) คือหน่วยโวลต์หรือลักซ์
+    detectionSignal: >-
+      วาง WiFi.begin() ซ้ำในลูป while หรือเขียนชื่อแกน Y / วิดเจ็ตว่า Digital Volt ทั้งที่เป็น Raw ADC
+    socraticCounterQuestionTh: >-
+      การเรียก WiFi.begin() ซ้ำทุก 5 วินาทีในลูปรบกวนขั้นตอนเชื่อม Wi-Fi อย่างไร?
+      และค่า 500 บนสเกล 0 ถึง 1023 เป็นหน่วยโวลต์หรือเป็นจำนวนขีดจาก ADC?
+  - id: MC-S9-04
+    wrongBeliefTh: >-
+      ต่อไฟ 5 V เข้าโมดูล LDR บน NodeMCU V.3 หรืออ่าน LDR บนขา ADC2 ของ ESP32 ขณะเปิด Wi-Fi ได้ตามปกติ
+    detectionSignal: >-
+      เรียก analogRead() บนขา ADC2 (เช่น GPIO 4) หลังเปิด Wi-Fi จนเกิดคำเตือน adc2-wifi-conflict
+    socraticCounterQuestionTh: >-
+      หยุดก่อน! ขา A0 ของ NodeMCU รับไฟเกิน 3.3 V ไม่ได้ และบน ESP32 วิทยุ Wi-Fi ยึด ADC2 ไปใช้งานร่วมกัน
+      ต้องย้ายขาอ่าน LDR ไปที่ ADC1 (GPIO 32 ถึง 39 เช่น GPIO 35) เท่านั้น
+    hardwareSafetyOverride: true
+crossLanguageLinks:
+  - languageId: python
+    idiom: "requests.post(url, json=payload) + .env"
+    contrastTh: >-
+      Python แยกความลับไว้ในไฟล์ .env และส่ง HTTP ด้วย requests.post พร้อม try/except จับเวลาหมดอายุ
+      ต่างจาก ESP32 ที่ต้องแยกเป็นไฟล์ header secrets.h ตอนคอมไพล์และคุม RAM เอง
+  - languageId: java
+    idiom: "java.net.http.HttpClient + HttpRequest.Builder"
+    contrastTh: >-
+      Java สร้างคำขอ HTTP แบบระบุเมธอดและส่วนหัวชัดเจน พร้อมแยก secret ออกจากโค้ดผ่านตัวแปรแวดล้อม
+      คล้ายวินัยการแยก secrets.h และตรวจรหัสสถานะ 200 ก่อนบันทึกผล
+  - languageId: rust
+    idiom: "reqwest::Client + Result<Response, Error>"
+    contrastTh: >-
+      Rust บังคับให้โปรแกรมเมอร์จัดการ Result ของทุกคำขอเครือข่ายและไม่ยอมปล่อยค่า NaN หรือ inf
+      หลุดไปเงียบ ๆ โดยไม่เช็กก่อนแปลงเป็นข้อความ JSON
+layers:
+  history:
+    eraLabel: "2010–2026 · จาก MATLAB Cloud สู่การเก็บข้อมูลเซนเซอร์แบบแยกความลับ"
+    mdxSectionId: history-lab08
+    sourceRefs:
+      - "MathWorks. ThingSpeak Documentation: Channel Settings, API Keys & Free Rate Limits."
+      - "RFC 9110: HTTP Semantics (Safe & Idempotent Methods, Status Code 200)."
+      - "Espressif Systems. ESP32 Technical Reference Manual: Wi-Fi & ADC1/ADC2."
+      - "สมุดปฏิบัติการวิชา 303203 มหาวิทยาลัยนเรศวร การทดลองที่ 8 หน้า 77–90"
+  lexicon:
+    - header-file
+    - include-guard
+    - rest-api
+    - idempotency
+    - tls
+    - adc
+    - ldr
+    - non-blocking
+  mentalModel:
+    visualizerKind: protocol-frame
+    mdxSectionId: mental-model-thingspeak
+  guidedLab:
+    starterCodePath: starter.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define SECRET_SSID "MySSID"
+        #define SECRET_PASS "MyPassword"
+        #define SECRET_CH_ID 2170639
+        #define SECRET_WRITE_APIKEY "REPLACE_WITH_WRITE_API_KEY"
+        #endif
+    unlockCardIds:
+      - CARD-PROTO-HTTP-IDEMPOTENT
+      - CARD-PROTO-TLS-8883
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        การส่งข้อมูลขึ้น ThingSpeak เหมือนส่งใบรายงาน 3 ช่องทางไปรษณีย์: ต้องใช้ตู้จดหมายที่เปิดได้ขณะเปิดวิทยุ (ADC1),
+        ไม่ใส่ค่าอนันต์ลงแบบฟอร์ม (กัน 0.01f) และรอให้ครบ 20 วินาทีก่อนส่งฉบับถัดไป
+      tier2PinpointTh: >-
+        แก้ 4 จุดใน starter.ino: เปลี่ยน LDR_PIN จาก 4 เป็น 35, ย้าย WiFi.begin(ssid, pass) ออกไว้ก่อนลูป while,
+        เพิ่ม float safeVolts = volts < 0.01f ? 0.01f : volts; ก่อนเรียก pow และเปลี่ยน delay(5000) เป็น delay(20000)
+      tier3MinimalSnippetTh: |-
+        const int LDR_PIN = 35;
+        WiFi.begin(ssid, pass);
+        float safeVolts = volts < 0.01f ? 0.01f : volts;
+        delay(20000);
+    benchTier: 3
+    diagramPath: ../../../iot/circuits/tier2-actuators-lcd.diagram.json
+    requiredPins:
+      - 23
+      - 34
+      - 35
+    deterministicChecks:
+      - id: evening-cloud-loops-1-adc35-1200
+        descriptionTh: >-
+          ค่าดิบ 1200 (0.97 V, 46.68 lux) ส่งครบ 3 ฟิลด์ขึ้น ThingSpeak สถานะ 200 และไฟ Lamp ขา 23 ดับ
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines:
+          - "raw=1200 V=0.97 lux=46.68"
+        expectedPinStates:
+          "23": LOW
+        networkExpect:
+          - protocol: wifi
+            action: connect
+            status: 3
+          - protocol: thingspeak
+            action: setField
+            field: 1
+            valueContains: "1200"
+          - protocol: thingspeak
+            action: setField
+            field: 2
+            valueContains: "0.97"
+          - protocol: thingspeak
+            action: setField
+            field: 3
+            valueContains: "46.68"
+          - protocol: thingspeak
+            action: writeFields
+            status: 200
+            forbidWarning: thingspeak-rate-limit
+      - id: dark-lamp-on-loops-1-adc35-3242
+        descriptionTh: >-
+          ค่าดิบ 3242 (เกินเกณฑ์ 2000) เปิดไฟ Lamp ขา 23 เป็น HIGH และส่ง 2.61 V / 2.04 lux ขึ้น ThingSpeak
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines:
+          - "raw=3242 V=2.61 lux=2.04"
+        expectedPinStates:
+          "23": HIGH
+        networkExpect:
+          - protocol: thingspeak
+            action: setField
+            field: 1
+            valueContains: "3242"
+          - protocol: thingspeak
+            action: setField
+            field: 2
+            valueContains: "2.61"
+          - protocol: thingspeak
+            action: setField
+            field: 3
+            valueContains: "2.04"
+          - protocol: thingspeak
+            action: writeFields
+            status: 200
+            forbidWarning: thingspeak-rate-limit
+      - id: torch-guard-loops-1-adc35-0
+        descriptionTh: >-
+          แรงดัน 0 V ต้องกันไม่ให้เกิด inf ก่อนเรียก pow และไฟ Lamp ขา 23 ดับ
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines:
+          - "raw=0 V=0.00 lux=83801024.00"
+        expectedPinStates:
+          "23": LOW
+        networkExpect:
+          - protocol: thingspeak
+            action: writeFields
+            status: 200
+            forbidWarning: thingspeak-rate-limit
+      - id: rate-limit-two-loops-2-adc35-2400
+        descriptionTh: >-
+          ส่งต่อเนื่อง 2 รอบด้วย delay(20000) สำเร็จทั้งคู่โดยไม่มีคำเตือน thingspeak-rate-limit
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        expectedSerialLines:
+          - "raw=2400 V=1.93 lux=5.26"
+          - "raw=2400 V=1.93 lux=5.26"
+        expectedPinStates:
+          "23": HIGH
+        networkExpect:
+          - protocol: thingspeak
+            action: writeFields
+            status: 200
+            minCount: 2
+            forbidWarning: thingspeak-rate-limit
+  professorDefense:
+    challengePromptTh: >-
+      นิสิตคนหนึ่งคัดลอกโค้ดการทดลองที่ 8 มาใช้บน ESP32 โดยไม่แยก secrets.h ใช้ GPIO 4 อ่าน LDR
+      และส่งข้อมูลทุก 5 วินาที จงอธิบายความผิดพลาดทั้ง 3 จุดพร้อมผลกระทบต่อความปลอดภัยและฮาร์ดแวร์
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมเราต้องแยก SECRET_SSID, SECRET_PASS, SECRET_CH_ID และ SECRET_WRITE_APIKEY ไว้ในไฟล์ secrets.h
+        และทำไมคำสั่งส่งข้อมูลเปลี่ยนสถานะจึงไม่ควรใช้ HTTP GET?
+      edgeCaseProbeTh: >-
+        จะเกิดอะไรขึ้นถ้าใส่ 0 นำหน้า Channel ID ใน secrets.h, ถ้าแรงดัน LDR ลดเป็น 0 V ก่อนเข้า pow
+        และถ้าอัปเดต ThingSpeak ถี่กว่า 15 วินาที?
+      memoryTraceProbeTh: >-
+        ไล่เส้นทางค่าดิบ 3242 บน GPIO 35 ผ่านสมการโวลต์ สมการลักซ์ และการส่งข้อมูล 3 ฟิลด์ด้วย setField
+        ก่อนรวมเป็นแพ็กเก็ตเดียวใน writeFields
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: lab08-1-single-field
+    titleTh: การทดลองที่ 8-1 ส่งข้อมูล Field เดียว
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      ตัวอย่างตามสมุดหน้า 83-84 ที่ปรับเครื่องหมายคำพูดโค้งเป็นเครื่องหมายตรง และย้าย WiFi.begin() ออกจากลูป while
+    starterCodePath: exercises/lab08-1-single-field.ino
+    solutionCodePath: exercises/lab08-1-single-field.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define SECRET_SSID "MySSID"
+        #define SECRET_PASS "MyPassword"
+        #define SECRET_CH_ID 2170639
+        #define SECRET_WRITE_APIKEY "REPLACE_WITH_WRITE_API_KEY"
+        #endif
+    requiredPins: [23]
+    deterministicChecks:
+      - id: single-field-two-loops-2
+        descriptionTh: ส่งค่า 0 และ 1 ขึ้น Field 1 ครบ 2 รอบโดยไม่ชนขีดจำกัด 15 วินาที
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines:
+          - "Attempting to connect to SSID: MySSID"
+          - "Connected."
+          - "Channel update successful: 0"
+          - "Channel update successful: 1"
+        expectedPinStates: {}
+        networkExpect:
+          - protocol: thingspeak
+            action: writeField
+            field: 1
+            minCount: 2
+            forbidWarning: thingspeak-rate-limit
+  - id: secrets-guard-wifi
+    titleTh: แยก secrets.h และย้ายสู่ WiFi.h
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เปลี่ยนไลบรารีจาก ESP8266WiFi.h เป็น WiFi.h ของ ESP32 และย้าย WiFi.begin() ไว้นอกลูป while
+    starterCodePath: exercises/secrets-guard-wifi.starter.ino
+    solutionCodePath: exercises/secrets-guard-wifi.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define SECRET_SSID "MySSID"
+        #define SECRET_PASS "MyPassword"
+        #define SECRET_CH_ID 2170639
+        #define SECRET_WRITE_APIKEY "REPLACE_WITH_WRITE_API_KEY"
+        #endif
+    requiredPins: [23]
+    deterministicChecks:
+      - id: esp32-wifi-loops-1
+        descriptionTh: ส่งค่า 28 ขึ้น Field 1 ด้วย WiFi.h ของ ESP32 ได้สำเร็จ
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["ESP32 CH OK"]
+        expectedPinStates: {}
+        networkExpect:
+          - protocol: thingspeak
+            action: writeField
+            field: 1
+            valueContains: "28"
+            status: 200
+  - id: lab08-2-ldr-lamp
+    titleTh: การทดลองที่ 8-2 ค่าแสง LDR กับ Lamp
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      เติมเงื่อนไขเปิด Lamp Indicator (GPIO 23) เมื่อค่าดิบ 10 บิตจาก A0 มากกว่า 500
+    starterCodePath: exercises/lab08-2-ldr-lamp.starter.ino
+    solutionCodePath: exercises/lab08-2-ldr-lamp.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define SECRET_SSID "MySSID"
+        #define SECRET_PASS "MyPassword"
+        #define SECRET_CH_ID 2170639
+        #define SECRET_WRITE_APIKEY "REPLACE_WITH_WRITE_API_KEY"
+        #endif
+    requiredPins: [23, 34]
+    deterministicChecks:
+      - id: dark-lamp-loops-1-adc34-3242
+        descriptionTh: ค่าดิบ 810 (มากกว่า 500) ต้องเปิด Lamp ขา 23 เป็น HIGH
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["LDR=810"]
+        expectedPinStates: { "23": HIGH }
+        networkExpect:
+          - protocol: thingspeak
+            action: writeField
+            field: 1
+            valueContains: "810"
+      - id: bright-lamp-loops-1-adc34-1000
+        descriptionTh: ค่าดิบ 250 (ไม่เกิน 500) ต้องปิด Lamp ขา 23 เป็น LOW
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["LDR=250"]
+        expectedPinStates: { "23": LOW }
+  - id: esp32-adc1-cloud
+    titleTh: แก้ ADC2 ชน Wi-Fi และปรับเกณฑ์ 12 บิต
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      ย้ายการอ่าน LDR จากขา ADC2 (GPIO 4) มา ADC1 (GPIO 35) และปรับเกณฑ์ Lamp จาก 500 เป็น 2000
+    starterCodePath: exercises/esp32-adc1-cloud.starter.ino
+    solutionCodePath: exercises/esp32-adc1-cloud.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define SECRET_SSID "MySSID"
+        #define SECRET_PASS "MyPassword"
+        #define SECRET_CH_ID 2170639
+        #define SECRET_WRITE_APIKEY "REPLACE_WITH_WRITE_API_KEY"
+        #endif
+    requiredPins: [23, 35]
+    deterministicChecks:
+      - id: mid-bright-loops-1-adc35-1200
+        descriptionTh: ค่า 1200 ไม่เกิดคำเตือน adc2-wifi-conflict และ Lamp ดับ
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["ADC1=1200 LAMP=OFF"]
+        expectedPinStates: { "23": LOW }
+      - id: dark-12bit-loops-1-adc35-2800
+        descriptionTh: ค่า 2800 เปิด Lamp เป็น HIGH ไร้คำเตือน ADC2
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["ADC1=2800 LAMP=ON"]
+        expectedPinStates: { "23": HIGH }
+  - id: lab08-3-multi-field
+    titleTh: การทดลองที่ 8-3 ส่งข้อมูล 4 ฟิลด์พร้อมกัน
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      เพิ่ม ThingSpeak.setField() ให้ครบ Field 1 ถึง 4 แล้วส่งครั้งเดียวด้วย writeFields()
+    starterCodePath: exercises/lab08-3-multi-field.starter.ino
+    solutionCodePath: exercises/lab08-3-multi-field.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define SECRET_SSID "MySSID"
+        #define SECRET_PASS "MyPassword"
+        #define SECRET_CH_ID 2170639
+        #define SECRET_WRITE_APIKEY "REPLACE_WITH_WRITE_API_KEY"
+        #endif
+    requiredPins: [23]
+    deterministicChecks:
+      - id: four-fields-loops-1
+        descriptionTh: ตั้งค่าครบ 4 ฟิลด์แล้วส่งด้วย writeFields สถานะ 200
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["MULTI OK n1=0"]
+        expectedPinStates: {}
+        networkExpect:
+          - protocol: thingspeak
+            action: setField
+            field: 1
+          - protocol: thingspeak
+            action: setField
+            field: 2
+          - protocol: thingspeak
+            action: setField
+            field: 3
+          - protocol: thingspeak
+            action: setField
+            field: 4
+          - protocol: thingspeak
+            action: writeFields
+            status: 200
+  - id: rate-limit-15s
+    titleTh: แก้การส่งถี่เกินโควตา 15 วินาที
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      แก้ delay(5000) เป็น delay(20000) เพื่อให้ส่งต่อเนื่อง 2 รอบโดยไม่ขึ้นคำเตือน thingspeak-rate-limit
+    starterCodePath: exercises/rate-limit-15s.starter.ino
+    solutionCodePath: exercises/rate-limit-15s.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define SECRET_SSID "MySSID"
+        #define SECRET_PASS "MyPassword"
+        #define SECRET_CH_ID 2170639
+        #define SECRET_WRITE_APIKEY "REPLACE_WITH_WRITE_API_KEY"
+        #endif
+    requiredPins: [23]
+    deterministicChecks:
+      - id: no-rate-warn-loops-2
+        descriptionTh: ส่ง 2 รอบผ่านฉลุยโดยไม่มี thingspeak-rate-limit
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["SENT=1", "SENT=2"]
+        expectedPinStates: {}
+        networkExpect:
+          - protocol: thingspeak
+            action: writeField
+            minCount: 2
+            forbidWarning: thingspeak-rate-limit
+  - id: ldr-3field-exercise
+    titleTh: แบบฝึกหัดท้ายบท 3 ฟิลด์ (NodeMCU 10 บิต)
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      กันแรงดัน 0 V แล้วส่ง Raw ADC, Analog Volt และ Illuminance ขึ้น Field 1 ถึง 3 บนโหมด 10 บิต
+    starterCodePath: exercises/ldr-3field-exercise.starter.ino
+    solutionCodePath: exercises/ldr-3field-exercise.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define SECRET_SSID "MySSID"
+        #define SECRET_PASS "MyPassword"
+        #define SECRET_CH_ID 2170639
+        #define SECRET_WRITE_APIKEY "REPLACE_WITH_WRITE_API_KEY"
+        #endif
+    requiredPins: [34]
+    deterministicChecks:
+      - id: three-field-example-loops-1-adc34-3242
+        descriptionTh: ค่าดิบ 810 ได้ 2.61 V และ 2.04 lux ส่งครบทั้ง 3 ฟิลด์
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["F1=810 F2=2.61 F3=2.04"]
+        expectedPinStates: {}
+        networkExpect:
+          - protocol: thingspeak
+            action: setField
+            field: 2
+            valueContains: "2.61"
+          - protocol: thingspeak
+            action: setField
+            field: 3
+            valueContains: "2.04"
+          - protocol: thingspeak
+            action: writeFields
+            status: 200
+      - id: three-field-zero-loops-1-adc34-0
+        descriptionTh: ที่แรงดัน 0 V ต้องกันไม่ให้เกิด inf
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["F1=0 F2=0.00 F3=83801024.00"]
+        expectedPinStates: {}
+  - id: nonblock-cloud-millis
+    titleTh: ส่งขึ้นคลาวด์แบบไม่บล็อกปุ่มหยุดฉุกเฉิน
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      แทนที่ delay(20000) ด้วย millis() เพื่อรับการกดปุ่ม BTN1 (GPIO 4) ตัดไฟขา 23 ได้ทันที
+    starterCodePath: exercises/nonblock-cloud-millis.starter.ino
+    solutionCodePath: exercises/nonblock-cloud-millis.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define SECRET_SSID "MySSID"
+        #define SECRET_PASS "MyPassword"
+        #define SECRET_CH_ID 2170639
+        #define SECRET_WRITE_APIKEY "REPLACE_WITH_WRITE_API_KEY"
+        #endif
+    requiredPins: [23, 4, 35]
+    deterministicChecks:
+      - id: estop-fast-tick-50-loops-10-btn1-tap-100-300-adc35-2048
+        descriptionTh: ส่งขึ้น ThingSpeak 1 ครั้งที่ t=0 และตอบสนองปุ่มหยุดฉุกเฉินตัดไฟขา 23 ทันที
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["PUB=2048", "ESTOP"]
+        expectedPinStates: { "23": LOW }
+        networkExpect:
+          - protocol: thingspeak
+            action: writeField
+            minCount: 1
+            maxCount: 1
+            forbidWarning: thingspeak-rate-limit

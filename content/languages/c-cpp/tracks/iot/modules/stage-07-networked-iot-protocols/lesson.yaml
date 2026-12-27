@@ -1,0 +1,500 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · Wave 24 (FR-P3-IOT-001)
+# อ้างอิง sensor-network-hardware-map.md (LAB 1–7) และ Bench Tier 3
+schemaVersion: "1.0.0"
+id: iot-stage-07-networked-iot-protocols
+languageId: c-cpp
+trackId: iot
+moduleId: stage-07-networked-iot-protocols
+stageNumber: 7
+titleTh: "Stage 7: โพรโทคอลเครือข่าย IoT (MQTT, HTTP, ESP-NOW และ Cloud)"
+titleEn: "Stage 7: Networked IoT Protocols"
+createdAt: "2026-12-27T09:04:38+07:00"
+updatedAt: "2026-12-27T09:04:38+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      แยกไฟล์ secrets.h เชื่อม Wi-Fi โหมด STA และอธิบายความต่างของ HTTP GET/POST/PUT, MQTT 1883 กับ TLS 8883,
+      Wildcard +/# และเฟรม ESP-NOW 87 B บน Core 3.x ได้
+    passCriteriaTh: >-
+      ทายค่า Exponential Backoff กับขนาด struct 44 B ได้ถูก เรียงลำดับการเปิด TLS MQTT ได้
+      และทำแบบฝึกทั้ง 7 ข้อในระดับพื้นฐานผ่านครบ
+  tier2:
+    objectiveTh: >-
+      สร้างโหนด SmartFarm ที่อ่าน ADC1 ขา 34 ส่งขึ้น MQTT over TLS พอร์ต 8883 ด้วย setCACert()
+      พร้อมเปิด WebServer รับคำสั่ง POST /23/on และ /23/off คุมไฟ GPIO 23 โดยไม่มีคำเตือนความปลอดภัย
+    passCriteriaTh: >-
+      ผ่านชุดตรวจครบทุกกรณีพร้อมเงื่อนไข networkExpect และปลดล็อกการ์ดโพรโทคอลทั้ง 4 ใบ
+  tier3:
+    objectiveTh: >-
+      ออกแบบคิวลองส่งใหม่แบบ Exponential Backoff (1000UL << shift เพดาน 8,000 ms) และอธิบาย trade-off
+      ระหว่าง MQTT QoS 0/1, HTTP REST และ ESP-NOW จากตัวเลขจริง LAB 1 ถึง LAB 7 ได้
+    passCriteriaTh: >-
+      ผ่านแบบฝึกท้าทายและได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2)
+primmWarmup:
+  predict:
+    code: |-
+      struct struct_message {
+        char a[32];
+        int b;
+        float c;
+        bool d;
+      };
+
+      void setup() {
+        Serial.begin(115200);
+        for (int shift = 0; shift <= 3; shift++) {
+          Serial.println(1000UL << shift);
+        }
+        Serial.println(sizeof(struct_message));
+      }
+
+      void loop() {}
+    questionTh: >-
+      ทายค่าเวลารอทั้ง 4 รอบจากสูตร 1000UL << shift และขนาดของ struct_message บน ESP32 (Xtensa 32 บิต)
+    expectedAnswer: |-
+      1000
+      2000
+      4000
+      8000
+      44
+    explanationTh: >-
+      การเลื่อนบิตซ้าย 1 ตำแหน่งคือคูณ 2 ดังนั้น 1000UL << 0..3 ได้ 1000, 2000, 4000 และ 8000 ms
+      ส่วน struct_message มีฟิลด์รวม 32 + 4 + 4 + 1 = 41 ไบต์ แต่ต้องเติม padding ท้าย 3 ไบต์ให้หาร 4 ลงตัว
+      จึงได้ sizeof เท่ากับ 44 ไบต์
+  parsons:
+    promptTh: >-
+      เรียง 5 บรรทัดนี้ให้ตั้งค่า MQTT ผ่าน TLS พอร์ต 8883 อย่างปลอดภัยตามลำดับตั้งแต่ตั้งโหมด Wi-Fi จนเชื่อมโบรกเกอร์
+    solutionLines:
+      - "WiFi.mode(WIFI_STA);"
+      - "WiFi.begin(SECRET_SSID, SECRET_PASS);"
+      - "net.setCACert(SECRET_CA_CERT);"
+      - "mqtt.setServer(SECRET_BROKER, 8883);"
+      - 'mqtt.connect("esp32-node01");'
+misconceptions:
+  - id: MC-S7-01
+    wrongBeliefTh: >-
+      ใช้ MQTT พอร์ต 1883 หรือเรียก setInsecure() ก็ปลอดภัยพอสำหรับงาน IoT แล้ว
+    detectionSignal: >-
+      เชื่อมต่อพอร์ต 1883 ด้วย WiFiClient หรือเรียก setInsecure() จนเกิดคำเตือน `mqtt-plaintext-1883` หรือ `tls-insecure`
+    socraticCounterQuestionTh: >-
+      ถ้ามีคนดักฟัง Wi-Fi ห้องเดียวกันอยู่ ข้อมูลรหัสผ่านและคำสั่งรีเลย์บนพอร์ต 1883 จะเป็นอย่างไร?
+      และถ้าเรียก setInsecure() ใครสักคนปลอมเป็นโบรกเกอร์ได้ไหม?
+  - id: MC-S7-02
+    wrongBeliefTh: >-
+      ใช้ HTTP GET เปิดหรือปิดหลอดไฟเหมือนตัวอย่างเว็บเซิร์ฟเวอร์สั้น ๆ ก็ไม่ต่างจาก POST หรือ PUT
+    detectionSignal: >-
+      ใช้ http.GET() ส่งคำสั่งเปลี่ยนสถานะอุปกรณ์หรือบันทึกข้อมูลใหม่แทน POST/PUT
+    socraticCounterQuestionTh: >-
+      ตามสัญญา HTTP ฟังก์ชัน GET ต้องเป็น Safe และ Idempotent ถ้าเบราว์เซอร์โหลดหน้าซ้ำหรือพร็อกซีลอง GET ใหม่เอง
+      จะเกิดอะไรขึ้นกับปั๊มน้ำหรือรีเลย์ที่ต่ออยู่?
+  - id: MC-S7-03
+    wrongBeliefTh: >-
+      ขนาด struct_message เท่ากับผลรวมฟิลด์ 32 + 4 + 4 + 1 = 41 ไบต์ และ ESP-NOW ส่งก้อนใหญ่เท่าไรก็ได้ในครั้งเดียว
+    detectionSignal: >-
+      ส่งขนาดคงที่ 41 แทน sizeof(myData) หรือส่งข้อมูลเกินเพดาน 250 ไบต์ (`espnow-payload-too-large`)
+    socraticCounterQuestionTh: >-
+      บนชิป Xtensa 32 บิต ทำไมคอมไพเลอร์ต้องเติม padding ให้โครง struct หาร 4 ลงตัว?
+      และถ้าแพ็กเก็ต ESP-NOW เกิน 250 ไบต์ ฝั่งส่งควรตอบกลับอย่างไร?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "paho-mqtt + Flask REST (LAB 2: port 5001)"
+    contrastTh: >-
+      Python ใช้ paho-mqtt บนคอมพิวเตอร์หรือ Flask รับ POST/PUT ที่พอร์ต 5001 (บน macOS พอร์ต 5000 ชน AirPlay)
+      มีหน่วยความจำเหลือเฟือและจัดการ dict/JSON ได้ตรง ๆ ต่างจาก ESP32 ที่ต้องระวังทั้ง RAM และขนาดเฟรม
+  - languageId: java
+    idiom: "Eclipse Paho + java.net.http.HttpClient"
+    contrastTh: >-
+      Java แยก client และ TLS SSLContext ชัดเจนเหมือน WiFiClientSecure บน ESP32 แต่ทำงานแบบ multi-thread
+      และมี try-with-resources ปิดการเชื่อมต่อให้อัตโนมัติ
+  - languageId: rust
+    idiom: "rumqttc + esp-idf-svc (type-safe Wi-Fi/MQTT)"
+    contrastTh: >-
+      Rust บังคับตรวจ Result สำหรับทุกการส่งเครือข่ายและป้องกันการย้ายพอยน์เตอร์หรืออ่านขนาด struct ผิดพลาด
+      ตั้งแต่ตอนคอมไพล์ ต่างจาก C/C++ ที่ต้องตรวจ status และ sizeof ด้วยตัวเอง
+layers:
+  history:
+    eraLabel: "1999–2024 · จาก MQTT ท่อส่งน้ำมันถึง ESP-NOW Core 3.x"
+    mdxSectionId: history-iot-protocols
+    sourceRefs:
+      - "OASIS Standard: MQTT Version 3.1.1 (2014) and RFC 8446 TLS 1.3 (2018)."
+      - "Fielding, R. T. (2000). Architectural Styles and the Design of Network-based Software Architectures."
+      - "RFC 9110: HTTP Semantics (Safe & Idempotent Methods)."
+      - "Espressif Systems. ESP-NOW User Guide and Arduino-ESP32 Core 3.x Migration Guide."
+      - "NU 305432 Sensor Networks LAB 1–7 (sensor-network-hardware-map.md)."
+  lexicon:
+    - mqtt
+    - qos
+    - tls
+    - rest-api
+    - idempotency
+    - esp-now
+    - exponential-backoff
+    - wildcard
+    - non-blocking
+  mentalModel:
+    visualizerKind: protocol-frame
+    mdxSectionId: mental-model-protocol-frame
+  guidedLab:
+    starterCodePath: starter.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define SECRET_SSID "LabWiFi"
+        #define SECRET_PASS "replace-with-local-pass"
+        #define SECRET_BROKER "broker.example"
+        #define SECRET_CA_CERT "PLACEHOLDER_CA_PEM"
+        #define SECRET_PREFIX "nu01"
+        #endif
+    unlockCardIds:
+      - CARD-PROTO-MQTT-QOS
+      - CARD-PROTO-HTTP-IDEMPOTENT
+      - CARD-PROTO-ESPNOW-87B
+      - CARD-PROTO-TLS-8883
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        นึกถึงการส่งจดหมายด่วน: WiFiClientSecure กับ setCACert คือซองปิดผนึกที่ตรวจตราประทับผู้รับ
+        พอร์ต 8883 คือช่องรับจดหมายเข้ารหัส ส่วน WebServer บนบอร์ดเหมือนเคาน์เตอร์รับคำสั่ง /23/on และ /23/off
+      tier2PinpointTh: >-
+        ดูสองจุดใน starter.ino: จุดแรกเปลี่ยน WiFiClient และพอร์ต 1883 เป็น WiFiClientSecure พอร์ต 8883
+        พร้อมเรียก net.setCACert(SECRET_CA_CERT) จุดที่สองใน handleLedOn() ต้องสั่ง digitalWrite(LED_PIN, HIGH)
+        ก่อนส่ง HTTP 200 กลับไป
+      tier3MinimalSnippetTh: |-
+        WiFiClientSecure net;
+        net.setCACert(SECRET_CA_CERT);
+        mqtt.setServer(SECRET_BROKER, 8883);
+        digitalWrite(LED_PIN, HIGH);
+        server.send(200, "text/plain", "LED23=ON");
+    benchTier: 3
+    diagramPath: ../../circuits/tier2-actuators-lcd.diagram.json
+    requiredPins:
+      - 23
+      - 26
+      - 27
+      - 25
+      - 33
+      - 4
+      - 34
+    deterministicChecks:
+      - id: normal-tls-loops-1-adc34-2048
+        descriptionTh: >-
+          เชื่อมต่อ Wi-Fi STA และ MQTT TLS พอร์ต 8883 ด้วย CA cert แล้วส่งค่าความชื้น 50% โดยไม่มีคำเตือนไม่เข้ารหัส
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines:
+          - "TLS MQTT 8883 READY"
+          - "PUB soil=50%"
+        expectedPinStates:
+          "23": LOW
+        networkExpect:
+          - protocol: wifi
+            action: connect
+            status: 3
+            minCount: 1
+          - protocol: mqtt
+            action: setServer
+            target: "broker.example:8883"
+            forbidWarning: mqtt-plaintext-1883
+          - protocol: mqtt
+            action: subscribe
+            target: "nu01/smartfarm/+/cmd"
+            valueContains: "QoS 1"
+          - protocol: mqtt
+            action: publish
+            target: "nu01/smartfarm/g1/soil"
+            valueContains: "50"
+            forbidWarning: tls-insecure
+      - id: webserver-led-on-loops-1-adc34-1024
+        descriptionTh: >-
+          รับคำสั่ง POST /23/on เปิด LED ขา 23 เป็น HIGH และตอบกลับ HTTP 200 LED23=ON
+        allowedEvidenceTiers: [E3]
+        httpRequests:
+          - method: POST
+            path: "/23/on"
+            atMs: 0
+        expectedSerialLines:
+          - "TLS MQTT 8883 READY"
+          - "PUB soil=25%"
+        expectedPinStates:
+          "23": HIGH
+        networkExpect:
+          - protocol: http
+            action: send
+            status: 200
+            valueContains: "LED23=ON"
+      - id: webserver-led-off-loops-1-adc34-3072
+        descriptionTh: >-
+          รับคำสั่ง POST /23/off ปิด LED ขา 23 เป็น LOW และตอบกลับ HTTP 200 LED23=OFF
+        allowedEvidenceTiers: [E3]
+        httpRequests:
+          - method: POST
+            path: "/23/off"
+            atMs: 0
+        expectedSerialLines:
+          - "TLS MQTT 8883 READY"
+          - "PUB soil=75%"
+        expectedPinStates:
+          "23": LOW
+        networkExpect:
+          - protocol: http
+            action: send
+            status: 200
+            valueContains: "LED23=OFF"
+      - id: dry-soil-alert-loops-1-adc34-4095
+        descriptionTh: >-
+          เมื่อ POT-1 ขา 34 เต็มสเกล 4095 ต้องส่งค่าความชื้น 100% ผ่าน MQTT TLS 8883
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        expectedSerialLines:
+          - "TLS MQTT 8883 READY"
+          - "PUB soil=100%"
+        expectedPinStates:
+          "23": LOW
+        networkExpect:
+          - protocol: mqtt
+            action: publish
+            target: "nu01/smartfarm/g1/soil"
+            valueContains: "100"
+            forbidWarning: tls-insecure
+  professorDefense:
+    challengePromptTh: >-
+      นักศึกษารายหนึ่งเปิด MQTT พอร์ต 1883 บน Public Broker โดยไม่ใส่ Prefix และใช้ HTTP GET /pump/on
+      สั่งเปิดปั๊มน้ำ จงอธิบายความเสี่ยงทั้งสามด้านและเสนอวิธีแก้ที่อ้างอิงจาก LAB 1 ถึง LAB 7
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมเราต้องใช้ WiFiClientSecure พอร์ต 8883 คู่กับ configTime() และทำไมการแยก secrets.h จึงสำคัญก่อนแชร์โค้ด?
+      edgeCaseProbeTh: >-
+        เปรียบเทียบการใช้ GET กับ PUT/POST เมื่อเครือข่ายแกว่งจนเกิดการส่งซ้ำ และอธิบายว่าทำไม PUT ใน LAB 2
+        จึงต้องระวังเงื่อนไข if not value เมื่อ value เป็น 0
+      memoryTraceProbeTh: >-
+        ไล่ไบต์ของ struct_message (char a[32], int b, float c, bool d) ว่าทำไม sizeof เป็น 44 ไบต์
+        และเมื่อรวมกับส่วนหัวของ ESP-NOW Action Frame จึงเป็น 87 ไบต์ (ไม่เกิน 250 ไบต์)
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: wifi-sta-secrets
+    titleTh: แยก secrets.h และต่อ Wi-Fi โหมด STA
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      อ่านค่าเชื่อมต่อจาก secrets.h ตั้งโหมด WIFI_STA และพิมพ์ MAC กับ IP จาก Wi-Fi STA
+    starterCodePath: exercises/wifi-sta-secrets.ino
+    solutionCodePath: exercises/wifi-sta-secrets.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define SECRET_SSID "LabWiFi"
+        #define SECRET_PASS "replace-with-local-pass"
+        #endif
+    requiredPins: [23]
+    deterministicChecks:
+      - id: sta-connect-loops-1
+        descriptionTh: เชื่อม Wi-Fi STA สำเร็จและพิมพ์ IP กับ MAC
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines:
+          - "STA CONNECTED"
+          - "IP=192.168.1.42"
+          - "MAC=24:6F:28:AA:BB:CC"
+        expectedPinStates: {}
+        networkExpect:
+          - protocol: wifi
+            action: mode
+            target: STA
+          - protocol: wifi
+            action: connect
+            target: LabWiFi
+            status: 3
+  - id: webserver-4gpio
+    titleTh: เว็บเซิร์ฟเวอร์ 4 ขา GPIO 26 และ 27
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เติมคำสั่งเปิด LED ขา 26 และ 27 เมื่อมีคำขอ POST เข้ามาที่ /26/on และ /27/on
+    starterCodePath: exercises/webserver-4gpio.starter.ino
+    solutionCodePath: exercises/webserver-4gpio.solved.ino
+    requiredPins: [26, 27, 25, 33]
+    deterministicChecks:
+      - id: post-26-on-loops-1
+        descriptionTh: คำขอ /26/on ต้องเปิด GPIO 26 เป็น HIGH และตอบ 200
+        allowedEvidenceTiers: [E3]
+        httpRequests:
+          - method: POST
+            path: "/26/on"
+            atMs: 0
+        expectedSerialLines: ["HTTP 80 READY", "GPIO26=ON"]
+        expectedPinStates: { "26": HIGH, "27": LOW }
+        networkExpect:
+          - protocol: http
+            action: send
+            status: 200
+            valueContains: "GPIO26=ON"
+      - id: post-27-on-loops-1
+        descriptionTh: คำขอ /27/on ต้องเปิด GPIO 27 เป็น HIGH และตอบ 200
+        allowedEvidenceTiers: [E3]
+        httpRequests:
+          - method: POST
+            path: "/27/on"
+            atMs: 0
+        expectedSerialLines: ["HTTP 80 READY", "GPIO27=ON"]
+        expectedPinStates: { "26": LOW, "27": HIGH }
+        networkExpect:
+          - protocol: http
+            action: send
+            status: 200
+            valueContains: "GPIO27=ON"
+  - id: http-post-idempotent
+    titleTh: แก้การส่งข้อมูลจาก GET เป็น POST
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เปลี่ยนโค้ดที่เผลอใช้ http.GET() สำหรับบันทึกข้อมูลเซนเซอร์เป็น http.POST() บน https://
+    starterCodePath: exercises/http-post-idempotent.starter.ino
+    solutionCodePath: exercises/http-post-idempotent.solved.ino
+    requiredPins: [34]
+    deterministicChecks:
+      - id: post-soil-loops-1-adc34-2048
+        descriptionTh: ส่งข้อมูลผ่าน HTTP POST ไปยัง HTTPS endpoint และได้ 200
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["CODE=200"]
+        expectedPinStates: {}
+        networkExpect:
+          - protocol: http
+            action: POST
+            target: "https://api.example.test/items"
+            valueContains: "50"
+            status: 200
+  - id: mqtt-tls-8883
+    titleTh: ย้าย MQTT จากพอร์ต 1883 สู่ TLS 8883
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เปลี่ยนจาก WiFiClient พอร์ต 1883 เป็น WiFiClientSecure พอร์ต 8883 พร้อม setCACert()
+    starterCodePath: exercises/mqtt-tls-8883.starter.ino
+    solutionCodePath: exercises/mqtt-tls-8883.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define SECRET_SSID "LabWiFi"
+        #define SECRET_PASS "replace-with-local-pass"
+        #define SECRET_BROKER "broker.example"
+        #define SECRET_CA_CERT "PLACEHOLDER_CA_PEM"
+        #endif
+    requiredPins: [23]
+    deterministicChecks:
+      - id: tls-8883-loops-1
+        descriptionTh: เชื่อมต่อพอร์ต 8883 แบบเข้ารหัสโดยไม่มีคำเตือน plaintext หรือ insecure
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["MQTT TLS OK"]
+        expectedPinStates: { "23": HIGH }
+        networkExpect:
+          - protocol: mqtt
+            action: setServer
+            target: "broker.example:8883"
+            forbidWarning: mqtt-plaintext-1883
+          - protocol: mqtt
+            action: publish
+            target: "nu01/lab1/led"
+            valueContains: "ON"
+            forbidWarning: tls-insecure
+  - id: mqtt-wildcard-prefix
+    titleTh: ตั้ง Prefix และ Wildcard QoS 1
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      แก้การ subscribe ให้ใช้ Wildcard + ระดับเดียวพร้อม Prefix nu01/ และ QoS 1 เพื่อกัน Topic ชนในห้องแล็บ
+    starterCodePath: exercises/mqtt-wildcard-prefix.starter.ino
+    solutionCodePath: exercises/mqtt-wildcard-prefix.solved.ino
+    requiredPins: [34]
+    deterministicChecks:
+      - id: wildcard-qos1-loops-1-adc34-1638
+        descriptionTh: subscribe nu01/smartfarm/+/soil_moisture ด้วย QoS 1 และส่งค่า 40%
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["SUB OK", "SOIL=40"]
+        expectedPinStates: {}
+        networkExpect:
+          - protocol: mqtt
+            action: subscribe
+            target: "nu01/smartfarm/+/soil_moisture"
+            valueContains: "QoS 1"
+          - protocol: mqtt
+            action: publish
+            target: "nu01/smartfarm/g1/soil_moisture"
+            valueContains: "40"
+  - id: espnow-core3-44b
+    titleTh: โครง ESP-NOW ขนาด 44 ไบต์บน Core 3.x
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      แก้ callback เป็น wifi_tx_info_t ของ Core 3.x และส่งขนาดด้วย sizeof(myData) แทนค่าเดา 41
+    starterCodePath: exercises/espnow-core3-44b.starter.ino
+    solutionCodePath: exercises/espnow-core3-44b.solved.ino
+    requiredPins: [34]
+    deterministicChecks:
+      - id: espnow-44b-loops-1-adc34-2048
+        descriptionTh: ส่งโครง 44 ไบต์สำเร็จผ่าน callback Core 3.x
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["SIZE=44", "SEND OK"]
+        expectedPinStates: {}
+        networkExpect:
+          - protocol: espnow
+            action: send
+            status: 0
+            forbidWarning: espnow-payload-too-large
+  - id: blynk-timer-nonblock
+    titleTh: ส่งค่า Blynk ด้วย BlynkTimer กัน Flood
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      ใช้ BLYNK_WRITE(V0) สั่งขา 23 และใช้ BlynkTimer ทุก 1000 ms ส่ง V1 แทนการยิงทุกรอบ loop()
+    starterCodePath: exercises/blynk-timer-nonblock.starter.ino
+    solutionCodePath: exercises/blynk-timer-nonblock.solved.ino
+    requiredPins: [23, 34]
+    blynkInputs:
+      - kind: virtual
+        pin: 0
+        value: 1
+        atMs: 0
+    deterministicChecks:
+      - id: blynk-timer-tick-500-loops-3-adc34-2048
+        descriptionTh: รับคำสั่ง V0=1 เปิดขา 23 และส่ง V1 ครั้งเดียวใน 1.5 s โดยไม่มีคำเตือน Flood
+        allowedEvidenceTiers: [E3]
+        blynkInputs:
+          - kind: virtual
+            pin: 0
+            value: 1
+            atMs: 0
+        expectedSerialLines: ["V0=1", "SENT V1=50"]
+        expectedPinStates: { "23": HIGH }
+        networkExpect:
+          - protocol: blynk
+            action: virtualWrite
+            target: V1
+            valueContains: "50"
+            minCount: 1
+            maxCount: 1
+            forbidWarning: blynk-flood-rate-limit
+  - id: backoff-bitshift-cap
+    titleTh: คำนวณ Backoff แบบทวีคูณมีเพดาน 8 วินาที
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      เขียนฟังก์ชัน backoffMs(int attempts) ด้วย 1000UL << shift โดยจำกัด shift ไม่เกิน 3 เพื่อคุมเพดาน 8,000 ms
+    starterCodePath: exercises/backoff-bitshift-cap.starter.ino
+    solutionCodePath: exercises/backoff-bitshift-cap.solved.ino
+    requiredPins: [23]
+    deterministicChecks:
+      - id: backoff-seq-loops-1
+        descriptionTh: ค่าความล้มเหลวครั้งที่ 1 ถึง 5 ต้องได้ 1000, 2000, 4000, 8000, 8000 ms
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines:
+          - "1000"
+          - "2000"
+          - "4000"
+          - "8000"
+          - "8000"
+        expectedPinStates: { "23": HIGH }

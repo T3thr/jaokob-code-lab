@@ -1,0 +1,157 @@
+---
+title: "Stage 10: การทดลองที่ 9 ควบคุมและเฝ้าติดตามผ่าน Blynk IoT"
+description: "แล็บ 303203 การทดลองที่ 9-1 ถึง 9-4 · Blynk 2.0 Virtual Pins V0–V8, Direct Pin 2 Active-LOW vs ESP32 Active-HIGH, Errata Lab 9-3 (ขาด ENA PWM) และ Lab 9-4 (ขาด pinMode และ Flood 10 ms), BlynkTimer, แบบฝึกหัดท้ายบท 3 ฟิลด์ และบรรณานุกรม"
+timestamp: "2026-12-27T11:45:00+07:00"
+created_at: "2026-12-27T11:45:00+07:00"
+updated_at: "2026-12-27T11:45:00+07:00"
+status: "active"
+owner: "main-director"
+---
+
+# Stage 10: การทดลองที่ 9 ควบคุมและเฝ้าติดตามผ่าน Blynk IoT
+
+ThingSpeak ใน Stage 9 เก่งเรื่องเก็บกราฟย้อนหลัง แต่ไม่เหมาะจะใช้กดสวิตช์เปิดมอเตอร์หรือสั่งไฟแบบทันทีทันใด การทดลองที่ 9 ในสมุดหน้า 91 ถึง 110 จึงนำแพลตฟอร์ม **Blynk IoT** มาเปิดช่องทางสื่อสารสองทาง ทั้งรับคำสั่งจาก Dashboard และส่งค่าแสงกลับไปแสดงบนเกจแบบเกือบเรียลไทม์
+
+นี่คือด่านปิดท้ายของสาย `แล็บ 303203` ครบทั้ง 11 ด่าน (Stage 0 ถึง 10) เราจะชี้จุดบกพร่องสำคัญในต้นฉบับ Lab 9-3 และ 9-4 ให้เห็นจะจะ แล้วแก้ด้วย `PWM` และ `BlynkTimer` จนระบบพร้อมใช้งานจริง
+
+## ที่มา: จาก Blynk Legacy สู่ Blynk 2.0 Cloud [#history-lab09]
+
+สมุดหน้า 91 อธิบายว่า Blynk Server เป็นซอฟต์แวร์เปิดภายใต้ลิขสิทธิ์ GNU ซึ่งตรงกับยุค **Blynk Legacy (0.1)** ที่ยุติบริการแล้ว แต่ภาพหน้าจอทั้งหมดตั้งแต่รูปที่ 9.2 เป็นต้นไปคือ **Blynk IoT (Blynk 2.0 / Blynk.Cloud)** ซึ่งเป็นบริการ SaaS เชิงพาณิชย์ที่มีแพ็กเกจฟรีจำกัดจำนวนอุปกรณ์และ Datastream
+
+ใน Blynk Library รุ่นใหม่ต้องประกาศมาโคร `BLYNK_TEMPLATE_ID`, `BLYNK_TEMPLATE_NAME` และ `BLYNK_AUTH_TOKEN` **ก่อน** บรรทัด `#include <BlynkSimpleEsp32.h>` เสมอ (เรารวมไว้ในไฟล์ `secrets.h` ด้านบนเพื่อไม่ให้คีย์จริงรั่วไหล)
+
+## ตอนที่ 1: ทำไม BlynkTimer จึงชนะ delay(10) [#mental-model-blynk-timer]
+
+หัวใจของการเขียนโค้ด Blynk คือแนวคิด <Term id="non-blocking">non-blocking</Term> เทียบกับ <Term id="blocking">blocking</Term>: `loop()` ต้องปล่อยให้ `Blynk.run()` วิ่งต่อเนื่องเพื่อรับคำสั่งและส่ง heartbeat รักษาการเชื่อมต่อ หากใช้ `delay()` ยาวหรือยิง `Blynk.virtualWrite()` ทุกรอบ `10 ms` เซิร์ฟเวอร์จะตัดการเชื่อมต่อเพราะ Flood ทันที
+
+<MentalModelSlot />
+
+<TimingDiagram
+  title="Lab 9-4 ยิงทุก 10 ms เทียบกับ BlynkTimer 1000 ms"
+  total={2000}
+  signals={[
+    { name: "10ms", levels: [{ at: 0, high: true }, { at: 100, high: false }, { at: 200, high: true }, { at: 300, high: false }, { at: 400, high: true }, { at: 500, high: false }, { at: 1900, high: true }] },
+    { name: "Timer", levels: [{ at: 0, high: false }, { at: 1000, high: true, label: "ส่ง 1 ครั้ง" }, { at: 1120, high: false }] },
+  ]}
+  markers={[{ at: 1000, label: "1 Hz" }]}
+/>
+
+## ตอนที่ 2: การทดลองที่ 9-1 Virtual Pins (V0, V1, V2) [#part-lab09-1]
+
+การทดลองที่ 9-1 (หน้า 95 ถึง 99) สร้างวิดเจ็ต 3 ชิ้นบน Web Dashboard: `Switch (V0)`, `Value (V1)` และ `LED (V2)` เมื่อผู้ใช้กดสวิตช์ `V0` ไลบรารีจะเรียก <Term id="callback">callback</Term> ชื่อ `BLYNK_WRITE(V0)` แล้วเราอ่านค่าด้วย `param.asInt()` (หรือ `param.asFloat()` สำหรับเลขทศนิยม)
+
+<TryCode exerciseId="lab09-1-virtual-switch" title="การทดลองที่ 9-1 สวิตช์ V0 สะท้อน V1/V2" />
+
+<FlowDiagram
+  title="เส้นทางคำสั่งสองทางของ Blynk IoT"
+  steps={[
+    { id: "dash", label: "Dashboard", detail: "กดสวิตช์ V0", kind: "start" },
+    { id: "run", label: "Blynk.run()", detail: "รับแพ็กเก็ต", kind: "process" },
+    { id: "cb", label: "BLYNK_WRITE(V0)", detail: "อ่าน param.asInt()", kind: "isr" },
+    { id: "out", label: "virtualWrite", detail: "อัปเดต V1 และ V2", kind: "end" },
+  ]}
+/>
+
+<TryCode exerciseId="blynk-param-float-vpin" title="รับแรงดันเกณฑ์ทศนิยมด้วย param.asFloat()" />
+
+## ตอนที่ 3: การทดลองที่ 9-2 Direct Pin 2 และขั้ว LED [#part-lab09-2]
+
+การทดลองที่ 9-2 (หน้า 100 ถึง 102) ผูกสวิตช์ `Switch LED` เข้ากับ **Digital Pin 2** โดยตรง (`NodeMCU D4 / GPIO 2`) เนื่องจากวงจรภายในเป็น <Term id="active-low">Active-LOW</Term> จึงต้องตั้ง `ON VALUE = 0` และ `OFF VALUE = 1` บน Dashboard
+
+**ข้อควรระวังสำคัญเมื่อย้ายมา ESP32:** บนบอร์ด ESP32-DevKitC V4 ขา `GPIO 2` กลับเป็น **Active-HIGH** (`ON = HIGH`) และทั้งสองบอร์ดมี `GPIO 2` เป็น <Term id="strapping-pin">strapping pin</Term> ที่กระทบขั้นตอนบูต แนวทางปฏิบัติที่ดีที่สุดใน Blynk 2.0 คือใช้ **Virtual Pin** แทน Direct Pin แล้วย้าย LED ออกมาขา `GPIO 23`
+
+<TryCode exerciseId="lab09-2-direct-pin2-activelow" title="การทดลองที่ 9-2 Direct Pin 2 Active-LOW" />
+
+<TryCode exerciseId="esp32-led-polarity" title="ย้ายขั้ว LED จาก NodeMCU สู่ ESP32" />
+
+<TrapCard
+  belief={<>ใช้โค้ดกลับขั้ว <code>ON = LOW</code> และผูก Direct Pin 2 เหมือนเดิมได้ทุกบอร์ด</>}
+  truth={<>NodeMCU V.3 ต่อ Built-in LED แบบ Active-LOW แต่ ESP32-DevKitC V4 ต่อแบบ Active-HIGH ตรงข้ามกันสิ้นเชิง</>}
+  fix={<>ใช้ Virtual Pin (<code>V0</code>) สั่งขา <code>GPIO 23</code> เพื่อย้ายข้ามบอร์ดได้โดยไม่ต้องแก้ Dashboard</>}
+/>
+
+## ตอนที่ 4: การทดลองที่ 9-3 L298N Motor และ Errata [#part-lab09-3]
+
+การทดลองที่ 9-3 (หน้า 103 ถึง 106) เพิ่ม `Direction (V3)` (`CW = 1`, `CCW = 0`) และ Slider `Motor Speed` แบบ **Analog Pin 4** (`0..1023`) เพื่อขับวงจร <Term id="h-bridge">H-bridge</Term> `L298N`
+
+**Errata วิกฤตใน Lab 9-3:**
+1. หน้า 103 ขั้นตอนที่ 3 พิมพ์คำว่า `Switch` แทน `Slider`
+2. หน้า 105 ถึง 106 (`Lab09-3.c`) **ไม่มีคำสั่ง <Term id="pwm">PWM</Term> ไปที่ขา `ENA` เลย!** หากถอดจัมเปอร์ `ENA` มอเตอร์จะไม่หมุนไม่ว่าจะเลื่อน Slider เท่าไร บน ESP32 Core 3.x ต้องเพิ่ม `ledcAttach(18, 5000, 10)` และ `ledcWrite(18, speed)`
+3. ระวังอย่าดึงกระแสกระชากของมอเตอร์จากพอร์ต `Vusb` ของคอมพิวเตอร์โดยตรง และต้องต่อ `GND` ร่วมกันเสมอเมื่อใช้แหล่งจ่ายไฟภายนอก
+
+<TryCode exerciseId="lab09-3-motor-ena-errata" title="การทดลองที่ 9-3 แก้ Errata ขาด PWM ENA" />
+
+## ตอนที่ 5: การทดลองที่ 9-4 LDR Gauge, Flood Errata และ 3 ฟิลด์ [#part-lab09-4]
+
+การทดลองที่ 9-4 (หน้า 107 ถึง 110) เพิ่ม `LDR Data` (Gauge ที่ `A0`, `0..1023`) และ `LAMP (V4)` บน Dashboard (สังเกตในหนังสือพิมพ์ `Guage` แทน `Gauge` และป้าย `LAMP` ถูกตัดเป็น `LA... (V4)` เพราะคอลัมน์แคบ)
+
+**Errata วิกฤต 2 จุดใน Lab 9-4:**
+1. **ลืม `pinMode(LED, OUTPUT);`** ใน `setup()` ทำให้ `digitalWrite()` ทำได้แค่เปิดปิด pull-up ภายใน ไฟติดหรี่หรือไม่ติด
+2. **เรียก `Blynk.virtualWrite(V4, ...)` ทุกรอบ `loop()` พร้อม `delay(10)`** (ถี่ราว `100 Hz`) จนโดน **Flood Rate Limit** ตัดจากเซิร์ฟเวอร์ทันที (และเสี่ยง <Term id="watchdog">watchdog</Term> เมื่อเครือข่ายช้า) ต้องย้ายเข้า `BlynkTimer` และอ่าน <Term id="ldr">LDR</Term> ผ่าน <Term id="adc">ADC</Term> กลุ่ม `ADC1` (`GPIO 35`) บน ESP32
+
+<TryCode exerciseId="lab09-4-flood-fix-timer" title="การทดลองที่ 9-4 แก้ Errata Flood และ pinMode" />
+
+<PinoutWiringDiagram
+  title="การต่อขาปลอดภัยสำหรับ Blynk IoT Capstone"
+  caption="แยกจากขา Strapping Pin และ ADC2 เพื่อทำงานร่วมกับ Wi-Fi และ L298N ได้เสถียร"
+  board="ESP32-DevKitC V4"
+  connections={[
+    { gpio: "GPIO 23", role: "OUTPUT", component: "LED1 (Active-HIGH)", detail: "แทน Built-in LED", caution: "safe" },
+    { gpio: "GPIO 17, 19", role: "OUTPUT", component: "IN1, IN2 L298N", detail: "ทิศทาง CW/CCW", caution: "safe" },
+    { gpio: "GPIO 18", role: "PWM", component: "ENA L298N", detail: "5 kHz 10-bit", caution: "safe" },
+    { gpio: "GPIO 35", role: "ADC1", component: "A0 โมดูล LDR", detail: "ปลอดภัยกับ Wi-Fi", caution: "safe" },
+  ]}
+/>
+
+<TrapCard
+  belief={<>เรียก <code>Blynk.virtualWrite()</code> ทุกรอบ <code>loop()</code> แล้วใส่ <code>delay(10)</code> ก็ไม่หนักเครื่อง</>}
+  truth={<>การส่ง <code>100 ครั้ง/วินาที</code> เกินขีดจำกัดของ Blynk Cloud และทำให้เกิดคำเตือน <code>blynk-flood-rate-limit</code> ทันที</>}
+  fix={<>ใช้ <code>BlynkTimer</code> (เช่น ทุก <code>1000 ms</code>) และส่งเฉพาะเมื่อค่าเปลี่ยน (Edge-Triggered)</>}
+/>
+
+แบบฝึกหัดท้ายการทดลองที่ 9 (หน้า 110) ให้ส่ง 3 ข้อมูลจากโมดูล LDR คือ Raw ADC (`V6`), Analog Volt (`V7`) และ Illuminance (`V8`) พร้อมกัน
+
+<TryCode exerciseId="ldr-3field-blynk-exercise" title="แบบฝึกหัดท้ายบท 3 ฟิลด์ (NodeMCU 10 บิต)" />
+
+<DeepDive minTier={2} title="ส่งเฉพาะเมื่อสถานะเปลี่ยน (Edge-Triggered)">
+
+แม้ตั้ง `BlynkTimer` ไว้ทุก `1000 ms` แต่หากแสงในห้องนิ่งสนิท การส่ง `V4=1` ซ้ำทุกวินาทีก็ยังสิ้นเปลืองโควตา ให้จำค่าล่าสุดใน `lastState` และส่งเฉพาะเมื่อ `state != lastState` คู่กับแนวคิดเวลาไม่ล้นรอบใน <CardRef id="CARD-FLOW-MILLIS-GUARD">เงื่อนไขเวลา millis() ที่ปลอดภัยต่อการวนรอบ</CardRef>
+
+<TryCode exerciseId="edge-triggered-lamp" title="ส่งสถานะ V4 เฉพาะเมื่อค่าเปลี่ยน" />
+
+</DeepDive>
+
+<DeepDive minTier={3} title="เปรียบเทียบข้ามภาษาและเช็กลิสต์ปิดงาน 303203">
+
+- **Python (`asyncio`):** ใช้ async task ตั้งเวลาอ่านเซนเซอร์แทนลูปที่บล็อกตัวรับคำสั่งเครือข่าย
+- **Java (`ScheduledExecutorService`):** ใช้ตัวตั้งเวลาตามคาบมาตรฐานแยกจากเธรดประมวลผลคำสั่ง
+- **Rust (`embassy_time` + type-state GPIO):** จับการลืมตั้งโหมดขาเอาต์พุตและงานที่บล็อกนานตั้งแต่ตอนคอมไพล์
+
+ก่อนส่งโครงงานจริงให้ตรวจตาม <CardRef id="CARD-DEFENSE-ZERO-DEFECT">เช็กลิสต์ปิดบั๊กและสอบอธิบายกลับ</CardRef> ครบทั้งขอบเขตสตริง, การล้นของจำนวนเต็ม, ความปลอดภัยฮาร์ดแวร์ และการแยกไฟล์ `secrets.h`
+
+</DeepDive>
+
+## ทายก่อนรัน [#primm-predict]
+
+เปรียบเทียบระดับลอจิกเปิดไฟของสองบอร์ดและอัตราการส่งต่อวินาทีระหว่าง `delay(10)` กับ `BlynkTimer`
+
+## รันแล้วสืบหาเหตุผล [#primm-investigate]
+
+| ประเด็น | ผลลัพธ์ | ความหมาย |
+| :--- | :---: | :--- |
+| NodeMCU `D4` เปิดไฟ | `0` (`LOW`) | Active-LOW กลับขั้วกับ ESP32 |
+| ESP32 `GPIO 23` เปิดไฟ | `1` (`HIGH`) | Active-HIGH จ่าย 3.3 V เพื่อติดไฟ |
+| `1000 / 10` | `100` | จำนวนข้อความ/วินาทีเมื่อใช้ `delay(10)` |
+| `1000 / 1000` | `1` | จำนวนข้อความ/วินาทีเมื่อใช้ `BlynkTimer` |
+
+## ปฏิบัติการ: ศูนย์ควบคุม Blynk IoT ครบระบบ [#guided-lab]
+
+เปิดโค้ดตั้งต้นแล้วลองกดรันก่อนแก้ คุณจะเห็นคำเตือน `blynk-flood-rate-limit` ทันทีในแผง **ตัวตรวจแพ็กเก็ตเครือข่าย** จากนั้นใช้ปุ่มจำลอง **Blynk V0**, **Blynk V3**, **Pin 2 (Active-LOW)** และแถบ **Analog Pin 4** เพื่อลองสั่งงาน
+
+แก้ไข 3 จุดใน `starter.ino`: ตั้งค่า `ledcAttach(ENA, 5000, 10)` และ `ledcWrite(ENA, motorSpeed)` ใน `BLYNK_WRITE(V5)`, กันแรงดัน `0.01f` ก่อนคำนวณลักซ์ และย้ายการส่ง `V4`, `V6`, `V7`, `V8` เข้า `BlynkTimer` ทุก `1000 ms` เพื่อผ่านชุดตรวจครบ 4 กรณีโดยไร้คำเตือน
+
+## บรรณานุกรมอ้างอิงจากคู่มือวิชา 303203 [#bibliography-303203]
+
+1. ธีรวัฒน์ ประกอบผล. (2556). **คู่มือการเขียนโปรแกรมภาษา C ฉบับสมบูรณ์.** (พิมพ์ครั้งที่ 1). กรุงเทพฯ: สำนักพิมพ์ซิมพลิฟลาย.
+2. พนัส นัถฤทธิ์. (2563). **ไมโครคอนโทรลเลอร์และการประยุกต์ใช้ในงานควบคุมหุ่นยนต์.** (พิมพ์ครั้งที่ 2). พิษณุโลก: สำนักพิมพ์มหาวิทยาลัยนเรศวร.
+3. สุวิทย์ กิระวิทยา. (2562). **การใช้งานไมโครคอนโทรลเลอร์และเซนเซอร์ในการสร้างนวัตกรรม.** (พิมพ์ครั้งที่ 1). กรุงเทพฯ: บริษัท ไทยบริดจสโตน จำกัด.

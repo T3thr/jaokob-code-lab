@@ -1,0 +1,167 @@
+---
+title: "Stage 7: โพรโทคอลเครือข่าย IoT (MQTT, HTTP, ESP-NOW และ Cloud)"
+description: "เชื่อมบอร์ด ESP32 สู่เครือข่ายจริงอย่างปลอดภัยใน 5 ตอน · secrets.h และ Wi-Fi STA, HTTP/REST Idempotency, MQTT TLS 8883 กับ QoS/Wildcard, ESP-NOW 87 B Core 3.x และ Firebase Backoff พร้อมแบบฝึกรันได้ 8 ข้อ"
+timestamp: "2026-12-27T09:04:38+07:00"
+created_at: "2026-12-27T09:04:38+07:00"
+updated_at: "2026-12-27T09:04:38+07:00"
+status: "active"
+owner: "main-director"
+---
+
+# Stage 7: โพรโทคอลเครือข่าย IoT (MQTT, HTTP, ESP-NOW และ Cloud)
+
+จาก Stage 0 ถึง Stage 6 บอร์ดของเราอ่านเซนเซอร์ ขับมอเตอร์ และแสดงผลบนจอ LCD ได้ครบแล้ว แต่ทั้งหมดยังจบอยู่บนโต๊ะเดียว บทนี้เราจะพาข้อมูลออกจากชิปสู่เครือข่ายจริงตามแนวทางของปฏิบัติการ `305432 Sensor Networks` ทั้ง 7 แล็บ โดยไม่ต้องรื้อสายไฟเดิมเลย
+
+ขาพินทั้งหมดที่เราใช้ในชุดมาตรฐาน (`GPIO 23, 26, 27, 25, 33, 4, 34`) ปลอดภัยต่อการใช้งานร่วมกับวิทยุ Wi-Fi และ ESP-NOW พร้อมกัน บทนี้แบ่งเป็น 5 ตอนย่อย ตั้งแต่แยกความลับออกไฟล์ `secrets.h` ไปจนถึงการหน่วงเวลาฟื้นตัวเมื่อคลาวด์ล่ม
+
+## แผนผังขาที่ปลอดภัยเมื่อเปิด Wi-Fi [#pin-ground-diagram]
+
+ต่อสายไฟชุดมาตรฐานเดิมโดยย้ายเซนเซอร์แอนะล็อกมาที่ขา ADC1 (GPIO 34) เพื่อไม่ให้ชนกับวิทยุ Wi-Fi และ ESP-NOW
+
+```text
+POT-1 (ADC1)   : 3V3 -> POT-1 -> GPIO 34 (อ่านได้ปกติขณะเปิด Wi-Fi)
+LED1 (LAB 1)   : GPIO 23 -> 220 Ω -> LED -> GND (≈ 5.91 mA)
+LED2..5 (LAB 3): GPIO 26, 27, 25, 33 -> 330 Ω -> LED -> GND (≈ 3.94 mA/ดวง)
+BTN1 (LAB 6)   : GPIO 4 (INPUT_PULLUP) -> Switch -> GND (Active-Low)
+```
+
+<PinoutWiringDiagram
+  title="ชุดขาเดิมพร้อมใช้งานร่วมกับ Wi-Fi และ ESP-NOW"
+  caption="หลีกเลี่ยงขา ADC2 สำหรับการอ่านค่าแอนะล็อกขณะเปิดวิทยุ 2.4 GHz"
+  board="ESP32-DevKitC V4"
+  connections={[
+    { gpio: "GPIO 23", role: "OUTPUT", component: "LED1 + 220 Ω", detail: "กระแส ≈ 5.91 mA", caution: "safe" },
+    { gpio: "GPIO 26", role: "OUTPUT", component: "LED2 + 330 Ω", detail: "WebServer LAB 3", caution: "safe" },
+    { gpio: "GPIO 27", role: "OUTPUT", component: "LED3 + 330 Ω", detail: "WebServer LAB 3", caution: "safe" },
+    { gpio: "GPIO 34", role: "ADC1_CH6", component: "POT-1 10 kΩ", detail: "ปลอดภัยกับ Wi-Fi", caution: "safe" },
+    { gpio: "GPIO 4", role: "INPUT_PULLUP", component: "ปุ่ม BTN1", detail: "Active-Low", caution: "safe" },
+  ]}
+/>
+
+## ที่มา: จากท่อส่งน้ำมันผ่านดาวเทียมสู่ ESP-NOW [#history-iot-protocols]
+
+ปี 1999 วิศวกรจาก IBM ออกแบบ <Term id="mqtt">MQTT</Term> เพื่อส่งค่าท่อส่งน้ำมันผ่านดาวเทียมที่มีค่าใช้จ่ายต่อไบต์สูง จึงเน้นส่วนหัวแพ็กเก็ตที่สั้นและแยกผู้ส่งออกจากผู้รับผ่าน Broker ปีถัดมา Roy Fielding เสนอสถาปัตยกรรม <Term id="rest-api">REST</Term> บน HTTP ที่กำหนดกริยา `GET`, `POST`, `PUT` และ `DELETE` ชัดเจน
+
+ฝั่งความปลอดภัยบนอินเทอร์เน็ต IETF พัฒนา <Term id="tls">TLS</Term> 1.3 (RFC 8446, ปี 2018) เพื่อลดรอบการจับมือและปิดจุดอ่อนการเข้ารหัสรุ่นเก่า ส่วน Espressif พัฒนา <Term id="esp-now">ESP-NOW</Term> สำหรับการส่งข้อมูลระยะสั้นแบบประหยัดไฟระหว่างบอร์ดโดยไม่ต้องจับมือกับเราเตอร์
+
+## ตอนที่ 1: secrets.h, Wi-Fi STA และภาพรวมเฟรม [#mental-model-protocol-frame]
+
+ก่อนจะเขียนโค้ดเครือข่ายสักบรรทัด กฎข้อแรกคือแยกชื่อ Wi-Fi รหัสผ่าน โฮสต์โบรกเกอร์ และใบรับรอง CA ออกจากไฟล์สเก็ตช์หลักไปไว้ในไฟล์ `secrets.h` แล้วครอบด้วย Include Guard (`#ifndef SECRETS_H`) เพื่อไม่ให้เผลออัปโหลดรหัสจริงขึ้นคลังโค้ดสาธารณะ
+
+ในตัวจำลองโต๊ะทดลองของเรา คุณจะเห็นแท็บไฟล์ `secrets.h` อยู่ข้างแท็บ `sketch.ino` แก้ไขและบันทึกแยกกันได้จริง จากนั้นเลือกโหมด `WiFi.mode(WIFI_STA)` เพื่อเป็นสถานีรับส่งสัญญาณ และลองสลับดูโครงสร้างเฟรมทั้ง 5 แบบด้านล่าง
+
+<MentalModelSlot />
+
+<TryCode exerciseId="wifi-sta-secrets" title="แยก secrets.h และต่อ Wi-Fi โหมด STA" />
+
+| สิ่งที่ควรวางใน `secrets.h` | ตัวอย่างมาโคร | เหตุผล |
+| :--- | :--- | :--- |
+| ชื่อและรหัส Wi-Fi | `SECRET_SSID`, `SECRET_PASS` | เปลี่ยนเครือข่ายได้โดยไม่แตะตรรกะหลัก |
+| โฮสต์โบรกเกอร์และ CA | `SECRET_BROKER`, `SECRET_CA_CERT` | ไม่เผยแพร่ข้อมูลรับรองในซอร์สสาธารณะ |
+| คำนำหน้า Topic | `SECRET_PREFIX` (เช่น `nu01`) | กันข้อความชนกับกลุ่มอื่นในห้องแล็บ |
+
+## ตอนที่ 2: HTTP/REST Idempotency และ WebServer 4 GPIO [#http-rest-webserver]
+
+ใน LAB 2 (Flask + SQLite พอร์ต `5001` เพราะพอร์ต `5000` บน macOS ชนกับ AirPlay) และ LAB 3 (ESP32 `WebServer.h` พอร์ต `80`) เราใช้ HTTP คุยกันระหว่างบอร์ดกับบริการหลังบ้าน ข้อสำคัญที่มักมองข้ามคือคุณสมบัติ <Term id="idempotency">Idempotency</Term> ของเมธอด HTTP (ดูการ์ด <CardRef id="CARD-PROTO-HTTP-IDEMPOTENT">HTTP/REST และ Idempotency</CardRef>)
+
+| เมธอด | Safe | Idempotent | หน้าที่ที่เหมาะสม |
+| :---: | :---: | :---: | :--- |
+| `GET` | ใช่ | ใช่ | อ่านค่าเท่านั้น ห้ามเปลี่ยนสถานะขา GPIO |
+| `PUT` | ไม่ | ใช่ | แทนที่ข้อมูลเดิม (เรียกซ้ำได้ผลเหมือนเดิม) |
+| `DELETE` | ไม่ | ใช่ | ลบทรัพยากรเดิม (เรียกซ้ำไม่ทำให้พัง) |
+| `POST` | ไม่ | ไม่ | สร้างรายการใหม่หรือสั่งงานฮาร์ดแวร์ |
+
+<TrapCard
+  belief={<>ใช้ <code>GET /26/on</code> สั่งเปิดหลอดไฟหรือใช้ <code>http.GET()</code> ส่งค่าขึ้นเซิร์ฟเวอร์ก็ได้เหมือนกัน</>}
+  truth={<><code>GET</code> มีสัญญาว่าต้องไม่เปลี่ยนสถานะระบบ เบราว์เซอร์หรือพร็อกซีอาจเรียกซ้ำเองได้</>}
+  fix={<>ใช้ <code>POST</code> หรือ <code>PUT</code> สำหรับการสั่งงานและบันทึกข้อมูล และใช้ <code>GET</code> สำหรับอ่านสถานะอย่างเดียว</>}
+/>
+
+ใน LAB 3 ตัวอย่างรุ่น 4-GPIO เพิ่มขา `GPIO 25` และ `GPIO 33` ต่อจาก `GPIO 26` และ `GPIO 27` (ตัวต้านทาน `330 Ω` ต่อดวง กระแสรวม 4 ดวงราว `16 mA`) ลองแก้สองแบบฝึกด้านล่างเพื่อสัมผัสทั้งฝั่งเซิร์ฟเวอร์บนบอร์ดและฝั่งไคลเอนต์ HTTPS
+
+<TryCode exerciseId="webserver-4gpio" title="เว็บเซิร์ฟเวอร์ 4 ขา GPIO 26 และ 27" />
+
+<TryCode exerciseId="http-post-idempotent" title="แก้การส่งข้อมูลจาก GET เป็น POST" />
+
+<DeepDive minTier={2} title="กับดักจริงจาก LAB 2 และ LAB 3">
+
+1. **กับดักค่าศูนย์ (Falsy `0`) ใน Flask PUT (LAB 2):** การเขียน `if not name and not value:` จะปฏิเสธเมื่อผู้ส่งตั้งใจส่ง `value = 0` เพราะ Python มอง `0` เป็นเท็จ ต้องตรวจ `if value is None:` แทน
+2. **การชนกันตอนอัปเดตพร้อมกัน (Lost Update):** ทดสอบยิง `50` concurrent `GET + PUT` บน SQLite พบข้อมูลหาย `47–48` ครั้งจาก `50` หากไม่มี Transaction หรือ Atomic Update
+3. **คำขอ `/favicon.ico` (LAB 3):** เบราว์เซอร์ส่งคำขอนี้ทุกรอบที่เปิดหน้าเว็บ ทำให้ได้ HTTP `404` เกะกะ log หากไม่ตอบ `204 No Content` ไว้ก่อน
+
+</DeepDive>
+
+## ตอนที่ 3: MQTT TLS 8883, QoS 0/1 และ Wildcard [#mqtt-tls-qos]
+
+ใน LAB 1 เราเปลี่ยนจาก `CloudMQTT` เดิมที่ปิดตัวแล้ว มาใช้ `CloudAMQP LavinMQ` บนพอร์ต `8883` ผ่าน <Term id="tls">TLS</Term> 1.3 เพราะพอร์ต `1883` แบบไม่เข้ารหัสส่งรหัสผ่านและคำสั่งเป็นข้อความเปล่า (ดูการ์ด <CardRef id="CARD-PROTO-TLS-8883">MQTT TLS 8883 เทียบพอร์ต 1883</CardRef> และ <CardRef id="CARD-PROTO-MQTT-QOS">MQTT QoS 0/1/2 และ Wildcard</CardRef>)
+
+จากผลวัดจริงระดับ `E2` บน CloudAMQP LavinMQ (Tokyo, `n = 20` ต่อ QoS) ได้ค่ามัธยฐาน RTT ของ **QoS 0 = 151.2 ms** (min `124.9`, max `318.6 ms`) และ **QoS 1 = 149.4 ms** (min `124.5`, max `236.5 ms`) แทบไม่ต่างกันเพราะเวลาเดินทางไปกลับของคลื่น TCP/TLS กินสัดส่วนหลัก
+
+| ระดับ <Term id="qos">QoS</Term> | ลำดับข้อความ | การรับประกัน | งานที่เหมาะ |
+| :---: | :--- | :--- | :--- |
+| `0` | `PUBLISH` | ส่งครั้งเดียว ไม่รอตอบ (At most once) | ค่าเซนเซอร์ที่ส่งถี่ พลาดหนึ่งรอบไม่เสียหาย |
+| `1` | `PUBLISH → PUBACK` | ถึงอย่างน้อยหนึ่งครั้ง (At least once) | คำสั่งเปิด-ปิดรีเลย์หรือแจ้งเตือนสำคัญ |
+| `2` | 4 ขั้นตอน (`PUBREC/REL/COMP`) | ถึงพอดีหนึ่งครั้ง (Exactly once) | ข้อมูลการเงินที่ไม่ยอมให้ซ้ำ |
+
+<TryCode exerciseId="mqtt-tls-8883" title="ย้าย MQTT จากพอร์ต 1883 สู่ TLS 8883" />
+
+### Wildcard และ Topic Prefix (LAB 7)
+
+บน Public Broker อย่าง `test.mosquitto.org` (ซึ่งไม่มี Auth/TLS และพบ RTT เฉลี่ย `223 ms` บน Node-RED ใน LAB 7) หากทุกคนใช้ Topic `esp32/data` เหมือนกัน ข้อความของทั้งห้องจะชนกันหมด ให้ใส่คำนำหน้าเฉพาะกลุ่ม เช่น `nu01/smartfarm/g1/soil_moisture` และใช้ <Term id="wildcard">Wildcard</Term> เฉพาะตอน `subscribe`:
+
+- `+` แทนได้ **1 ระดับ** เช่น `nu01/smartfarm/+/soil_moisture`
+- `#` แทนได้ **หลายระดับ** ที่ท้าย Topic เช่น `nu01/smartfarm/#`
+
+<TryCode exerciseId="mqtt-wildcard-prefix" title="ตั้ง Prefix และ Wildcard QoS 1" />
+
+<DeepDive minTier={2} title="อย่าลืม configTime() ก่อน TLS handshake">
+
+บน ESP32 จริง นาฬิการะบบเริ่มที่ปี 1970 ทุกครั้งที่รีเซ็ต หากไม่เรียก `configTime()` เทียบเวลาผ่าน NTP ก่อน การตรวจสอบวันหมดอายุของใบรับรอง CA ใน `WiFiClientSecure` จะล้มเหลว แม้ใบรับรองจะถูกต้องทุกตัวอักษร
+
+</DeepDive>
+
+## ตอนที่ 4: ESP-NOW Core 3.x (44 B Struct, 87 B Frame) [#esp-now-core3]
+
+เมื่อต้องการให้ ESP32 สองตัวคุยกันเร็ว ๆ โดยไม่ต้องมีเราเตอร์ ให้ใช้ <Term id="esp-now">ESP-NOW</Term> ซึ่งส่งตรงบน IEEE 802.11 Data-Link 2.4 GHz (ดูการ์ด <CardRef id="CARD-PROTO-ESPNOW-87B">เฟรม ESP-NOW 87 B และ Core 3.x</CardRef>) ขีดจำกัดรุ่น v1.0 คือสูงสุด `20` peers (เข้ารหัสได้ `7`) และข้อมูลสูงสุด `250 B` ต่อเฟรม
+
+| ส่วนประกอบในเฟรม (LAB 5) | ขนาด | หมายเหตุ |
+| :--- | :---: | :--- |
+| MAC Header | `24 B` | ที่อยู่ผู้ส่งและผู้รับ (6 B ต่อฝั่ง) |
+| Vendor-Specific Action Header | `15 B` | ระบุชนิด ESP-NOW |
+| `struct_message` Payload | `44 B` | `a[32]` + `int b` + `float c` + `bool d` + `3 B` padding |
+| FCS (Frame Check Sequence) | `4 B` | ตรวจความเสียหายของเฟรม |
+| **รวมทั้ง Action Frame** | **`87 B`** | ยังต่ำกว่าเพดาน `250 B` มาก |
+
+<TrapCard
+  belief={<><code>struct_message</code> มีขนาด 32 + 4 + 4 + 1 = 41 ไบต์ และใช้ callback หน้าตาเดิมจาก Core 2.x ได้</>}
+  truth={<>บนชิป Xtensa 32 บิต <code>sizeof(struct_message)</code> คือ 44 ไบต์เพราะ padding 3 ไบต์ และ Core 3.x เปลี่ยนพารามิเตอร์ callback</>}
+  fix={<>ส่งขนาดด้วย <code>sizeof(myData)</code> เสมอ และใช้ <code>const wifi_tx_info_t *</code> ใน <code>OnDataSent</code> กับ <code>const esp_now_recv_info_t *</code> ใน <code>OnDataRecv</code></>}
+/>
+
+<TryCode exerciseId="espnow-core3-44b" title="โครง ESP-NOW ขนาด 44 ไบต์บน Core 3.x" />
+
+## ตอนที่ 5: Firebase Backoff, BlynkTimer และ Node-RED [#cloud-backoff-blynk]
+
+เมื่อเชื่อมบอร์ดเข้ากับคลาวด์ใน LAB 4 (Firebase RTDB สิงคโปร์: Write cold `230.6 ms` / warm `114.3 ms`), LAB 6 (Blynk `sgp1.blynk.cloud`: Warm `V1` `59.2 ms`, Heartbeat `40 s`), และ LAB 7 (Node-RED `v4.1.17`) สิ่งที่ทำให้ระบบล่มบ่อยที่สุดคือการยิงคำขอถี่เกินไปและการบล็อกซีพียู
+
+ใน LAB 6 การยิง `Blynk.virtualWrite()` ทุกรอบ `loop()` ที่ไม่มีตัวคั่นจะทำให้เซิร์ฟเวอร์ตัดการเชื่อมต่อเพราะ Flood (ในตัวจำลองของเราจะเตือน `blynk-flood-rate-limit` ทันทีถ้าต่ำกว่า `100 ms`) ให้ย้ายไปใช้ `BlynkTimer` และรับคำสั่งผ่าน `BLYNK_WRITE(V0)` ตามแนวทาง <Term id="non-blocking">non-blocking</Term>
+
+<TryCode exerciseId="blynk-timer-nonblock" title="ส่งค่า Blynk ด้วย BlynkTimer กัน Flood" />
+
+<DeepDive minTier={2} title="Firebase Offline Queue และ Exponential Backoff (1→8 s)">
+
+ใน LAB 4 เมื่อเครือข่ายหลุด การลองส่งใหม่ทันทีทุกวินาทีจะถล่มเซิร์ฟเวอร์และกินไฟแบตเตอรี่ ให้ใช้ <Term id="exponential-backoff">Exponential Backoff</Term> ด้วยสูตร `1000UL << shift` โดยจำกัด `shift` ไม่เกิน `3` เพื่อให้ช่วงรอไต่เป็น `1,000 → 2,000 → 4,000 → 8,000 ms` และคงเพดานไว้ที่ `8,000 ms` (ผลทดสอบจริงผ่านพร็อกซีฟื้นตัวครบใน `15.24 s`)
+
+<TryCode exerciseId="backoff-bitshift-cap" title="คำนวณ Backoff แบบทวีคูณมีเพดาน 8 วินาที" />
+
+</DeepDive>
+
+<DeepDive minTier={3} title="เปรียบเทียบข้ามภาษา (Python / Java / Rust) และข้อควรระวังระดับ Production">
+
+- **Python (`paho-mqtt`, Flask LAB 2):** ใช้พอร์ต `5001` แทน `5000` บน macOS และใช้ `try/finally` ปิดฐานข้อมูล SQLite
+- **Java (`Eclipse Paho`, `HttpClient`):** แยก `SSLContext` สำหรับตรวจใบรับรอง CA คล้าย `WiFiClientSecure`
+- **Rust (`rumqttc`, `esp-idf-svc`):** บังคับจัดการ `Result<T, E>` ทุกจุดที่อาจหลุดหรือหมดเวลา
+
+นอกจากนี้ใน LAB 4 ต้องประกาศ `#define ENABLE_USER_AUTH` และ `#define ENABLE_DATABASE` **ก่อน** `#include <FirebaseClient.h>` และใช้ URL ภูมิภาคสิงคโปร์ลงท้าย `.asia-southeast1.firebasedatabase.app` ส่วนใน LAB 6 ต้องเปลี่ยนมาโครเก่า `BLYNK_DEVICE_NAME` เป็น `BLYNK_TEMPLATE_NAME` ให้ตรง Blynk 1.4.0
+
+</DeepDive>

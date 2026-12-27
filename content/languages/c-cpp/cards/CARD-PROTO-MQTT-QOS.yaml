@@ -1,0 +1,20 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 7 Track iot
+schemaVersion: "1.0.0"
+id: CARD-PROTO-MQTT-QOS
+titleEn: MQTT QoS 0/1/2 & Wildcards
+titleTh: ระดับ QoS และ Wildcard ของ MQTT
+stageNumber: 7
+trackIds:
+  - iot
+evidenceTier: E3
+visualKind: truth-table
+summaryTh: >-
+  MQTT v3.1.1 แบ่งระดับรับประกันการส่งเป็น 3 ขั้น: QoS 0 (PUBLISH ครั้งเดียว, At most once),
+  QoS 1 (PUBLISH → PUBACK, At least once) และ QoS 2 (4 ขั้นตอน, Exactly once)
+  ผลวัดจริง CloudAMQP LavinMQ (E2) ได้มัธยฐาน RTT QoS 0 = 151.2 ms และ QoS 1 = 149.4 ms
+  ตอน subscribe ใช้ + แทนหนึ่งระดับ และ # แทนหลายระดับท้าย Topic พร้อมใส่รหัส Prefix กันชนบน Public Broker
+review:
+  questionTh: >-
+    ทำไมคำสั่งเปิด-ปิดรีเลย์จึงควรใช้ QoS 1 และใส่ Topic Prefix เฉพาะกลุ่มบน Public Broker?
+  answerTh: >-
+    QoS 1 รอ PUBACK เพื่อยืนยันว่าโบรกเกอร์รับคำสั่งแล้ว ส่วน Prefix กันข้อความจากกลุ่มอื่นที่ใช้ Topic เดียวกันชนกัน

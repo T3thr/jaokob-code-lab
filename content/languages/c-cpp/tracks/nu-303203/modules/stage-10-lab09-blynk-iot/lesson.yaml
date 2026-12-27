@@ -1,0 +1,647 @@
+# Lesson manifest · LessonManifestSchema (code-and-circuit) · สมุดปฏิบัติการ 303203 การทดลองที่ 9 หน้า 91–110 และบรรณานุกรม หน้า 112
+schemaVersion: "1.0.0"
+id: nu-303203-stage-10-lab09-blynk-iot
+languageId: c-cpp
+trackId: nu-303203
+moduleId: stage-10-lab09-blynk-iot
+stageNumber: 10
+titleTh: "Stage 10: การทดลองที่ 9 ควบคุมและเฝ้าติดตามผ่าน Blynk IoT"
+titleEn: "Stage 10: Lab 9, Blynk IoT, Virtual Pins, Motor PWM & Non-Blocking BlynkTimer"
+createdAt: "2026-12-27T11:45:00+07:00"
+updatedAt: "2026-12-27T11:45:00+07:00"
+workbenchMode: code-and-circuit
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      สร้าง Template และแยก BLYNK_TEMPLATE_ID, BLYNK_TEMPLATE_NAME, BLYNK_AUTH_TOKEN ไว้ใน secrets.h
+      เขียนฟังก์ชัน BLYNK_WRITE(Vx) อ่านค่าด้วย param.asInt()/asFloat() และเข้าใจ Direct Pin 2 (Active-LOW)
+      เทียบกับ ESP32 (Active-HIGH) ได้
+    passCriteriaTh: >-
+      ผ่านชุดตรวจหลักครบกรณีพื้นฐาน และผ่านแบบฝึกการทดลองที่ 9-1 ถึง 9-4
+  tier2:
+    objectiveTh: >-
+      ชี้และแก้บั๊กสำคัญในต้นฉบับ Lab 9-3 (ขาด PWM ENA) และ Lab 9-4 (ขาด pinMode(LED, OUTPUT)
+      และยิง virtualWrite ทุก 10 ms) ด้วย BlynkTimer พร้อมส่งข้อมูล LDR 3 ฟิลด์ (V6, V7, V8)
+      โดยไม่มีคำเตือน Flood
+    passCriteriaTh: >-
+      ผ่านชุดตรวจหลักครบทั้ง 4 กรณีและแบบฝึกแบบส่งเฉพาะเมื่อสถานะเปลี่ยน (edge-triggered-lamp)
+  tier3:
+    objectiveTh: >-
+      เปรียบเทียบสถาปัตยกรรม Blynk Legacy กับ Blynk 2.0 (Cloud SaaS) อธิบายได้ว่าทำไม Virtual Pin
+      ดีกว่า Direct Pin และสรุปการตรวจรับฮาร์ดแวร์และซอฟต์แวร์ทั้ง 11 ด่านของวิชา 303203 ได้
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2)
+primmWarmup:
+  predict:
+    code: |-
+      void setup() {
+        Serial.begin(115200);
+        int switchOn = 1;
+        int nodeMcuActiveLow = !switchOn;
+        int esp32ActiveHigh = switchOn;
+        Serial.println(nodeMcuActiveLow);
+        Serial.println(esp32ActiveHigh);
+        Serial.println(1000 / 10);
+        Serial.println(1000 / 1000);
+      }
+
+      void loop() {}
+    questionTh: >-
+      ทายผลลัพธ์ 4 บรรทัด: ระดับลอจิกเมื่อเปิดไฟของ NodeMCU (Active-LOW) เทียบ ESP32 (Active-HIGH)
+      และจำนวนครั้งที่ Blynk.virtualWrite ถูกยิงต่อวินาทีเมื่อใช้ delay(10) เทียบ BlynkTimer 1000 ms
+    expectedAnswer: |-
+      0
+      1
+      100
+      1
+    explanationTh: >-
+      การเปิดไฟ LED บน NodeMCU D4/GPIO 2 ใช้ LOW (0) แต่บน ESP32-DevKitC V4 ใช้ HIGH (1)
+      ส่วนการเรียก virtualWrite ทุก 10 ms ใน Lab 9-4 ส่งถี่ถึง 100 ครั้ง/วินาทีจนโดนตัดการเชื่อมต่อ
+      เมื่อย้ายเข้า BlynkTimer 1000 ms จะเหลือเพียง 1 ครั้ง/วินาที
+  parsons:
+    promptTh: >-
+      เรียง 5 บรรทัดนี้ให้ตั้งค่า Blynk อย่างปลอดภัยโดยไม่ Flood เซิร์ฟเวอร์
+    solutionLines:
+      - "Blynk.begin(BLYNK_AUTH_TOKEN, ssid, pass);"
+      - "pinMode(LED_PIN, OUTPUT);"
+      - "timer.setInterval(1000, sendSensor);"
+      - "Blynk.run();"
+      - "timer.run();"
+misconceptions:
+  - id: MC-S10-01
+    wrongBeliefTh: >-
+      เรียก Blynk.virtualWrite(V4, ...) ใน loop() คู่กับ delay(10) เหมือนสมุด Lab 9-4 ได้ไม่มีผลเสีย
+    detectionSignal: >-
+      เกิดคำเตือน blynk-flood-rate-limit เพราะส่งข้อมูลถี่กว่า 100 ms ต่อครั้ง
+    socraticCounterQuestionTh: >-
+      ใน 1 วินาทีลูปที่มี delay(10) จะยิงข้อความกี่ครั้งขึ้น Blynk Cloud?
+      และเราจะย้ายการส่งข้อมูลไปไว้ใน BlynkTimer อย่างไรเพื่อไม่ให้ขวาง Blynk.run()?
+  - id: MC-S10-02
+    wrongBeliefTh: >-
+      Built-in LED ขา GPIO 2 เป็น Active-LOW ทั้งบน NodeMCU และ ESP32 และไม่ต้องเรียก pinMode(LED, OUTPUT)
+    detectionSignal: >-
+      ลืม pinMode() ใน setup() (Lab 9-4) หรือเขียนตรรกะ LED กลับขั้วบน ESP32
+    socraticCounterQuestionTh: >-
+      เมื่อไม่ได้เรียก pinMode(LED, OUTPUT) คำสั่ง digitalWrite() จะไปควบคุมวงจรอะไรแทน?
+      และระดับลอจิกที่ทำให้ไฟบน ESP32-DevKitC V4 ติดคือ HIGH หรือ LOW?
+  - id: MC-S10-03
+    wrongBeliefTh: >-
+      แค่เขียน BLYNK_WRITE(V3) สั่ง IN1/IN2 ใน Lab 9-3 มอเตอร์ DC ก็หมุนปรับความเร็วได้ทันที
+    detectionSignal: >-
+      ขาด ledcAttach/ledcWrite ที่ขา ENA ทำให้มอเตอร์ไม่หมุนเมื่อถอดจัมเปอร์ ENA
+    socraticCounterQuestionTh: >-
+      เมื่อถอดจัมเปอร์ ENA ของโมดูล L298N ออกเพื่อคุมความเร็ว ถ้าไม่มีคำสั่ง PWM ไปที่ขา ENA
+      ขา Enable จะได้รับสัญญาณขับมอเตอร์หรือไม่?
+  - id: MC-S10-04
+    wrongBeliefTh: >-
+      ดึงไฟเลี้ยงมอเตอร์ DC จาก Vusb โน้ตบุ๊กโดยไม่ต่อ Common GND และอ่านขา ADC2 ขณะเปิด Blynk Wi-Fi ได้
+    detectionSignal: >-
+      เรียก analogRead() บน ADC2 ขณะเปิด Wi-Fi หรือขาดกราวด์ร่วมระหว่างแหล่งจ่ายมอเตอร์กับบอร์ด
+    socraticCounterQuestionTh: >-
+      หยุดก่อน! กระแสกระชากของมอเตอร์ DC อาจทำให้พอร์ต USB ตัดไฟ และหากไม่ต่อ GND ร่วมกันสัญญาณ PWM
+      จะไม่มีจุดอ้างอิงแรงดัน ส่วนการอ่านค่าแสงขณะเปิด Blynk ต้องใช้ขา ADC1 (GPIO 32 ถึง 39) เท่านั้น
+    hardwareSafetyOverride: true
+crossLanguageLinks:
+  - languageId: python
+    idiom: "asyncio task loop + Blynk HTTP API"
+    contrastTh: >-
+      Python ใช้ async/await แยกงานอ่านเซนเซอร์ตามช่วงเวลาออกจากตัวรับคำสั่งเครือข่าย
+      ซึ่งทำงานด้วยแนวคิดเดียวกับ BlynkTimer คู่กับ Blynk.run()
+  - languageId: java
+    idiom: "ScheduledExecutorService.scheduleAtFixedRate"
+    contrastTh: >-
+      Java มีตัวตั้งเวลามาตรฐานในไลบรารีเพื่อเรียกงานส่งข้อมูลตามคาบเวลาโดยไม่หยุดบล็อกเธรดหลัก
+  - languageId: rust
+    idiom: "embassy_time::Timer::every + type-state GPIO"
+    contrastTh: >-
+      Rust บังคับประกาศโหมดขา GPIO และจัดจังหวะด้วยตัวจับเวลา async ทำให้ลืม pinMode(OUTPUT)
+      หรือบล็อกลูปโดยไม่ตั้งใจได้ยากขึ้นตั้งแต่ตอนคอมไพล์
+layers:
+  history:
+    eraLabel: "2015–2026 · จาก Blynk Legacy Open-Source สู่ Blynk 2.0 Cloud และสรุป 303203"
+    mdxSectionId: history-lab09
+    sourceRefs:
+      - "Blynk IoT Documentation: Blynk 2.0 Templates, Datastreams, Virtual Pins & BlynkTimer."
+      - "Espressif Systems. Arduino-ESP32 Core 3.x Migration Guide (ledcAttach/ledcWrite)."
+      - "ธีรวัฒน์ ประกอบผล. (2556). คู่มือการเขียนโปรแกรมภาษา C ฉบับสมบูรณ์. กรุงเทพฯ: สำนักพิมพ์ซิมพลิฟลาย."
+      - "พนัส นัถฤทธิ์. (2563). ไมโครคอนโทรลเลอร์และการประยุกต์ใช้ในงานควบคุมหุ่นยนต์. พิษณุโลก: สำนักพิมพ์มหาวิทยาลัยนเรศวร."
+      - "สุวิทย์ กิระวิทยา. (2562). การใช้งานไมโครคอนโทรลเลอร์และเซนเซอร์ในการสร้างนวัตกรรม. กรุงเทพฯ: บริษัท ไทยบริดจสโตน จำกัด."
+      - "สมุดปฏิบัติการวิชา 303203 มหาวิทยาลัยนเรศวร การทดลองที่ 9 หน้า 91–110 และบรรณานุกรม หน้า 112"
+  lexicon:
+    - callback
+    - active-low
+    - h-bridge
+    - pwm
+    - adc
+    - ldr
+    - non-blocking
+    - blocking
+    - strapping-pin
+    - watchdog
+  mentalModel:
+    visualizerKind: fsm-timeline
+    mdxSectionId: mental-model-blynk-timer
+  guidedLab:
+    starterCodePath: starter.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define BLYNK_TEMPLATE_ID "TMPL_PLACEHOLDER"
+        #define BLYNK_TEMPLATE_NAME "Blynk IoT"
+        #define BLYNK_AUTH_TOKEN "REPLACE_WITH_BLYNK_TOKEN"
+        #define SECRET_SSID "LabWiFi"
+        #define SECRET_PASS "replace-with-local-pass"
+        #endif
+    unlockCardIds:
+      - CARD-FLOW-MILLIS-GUARD
+      - CARD-DEFENSE-ZERO-DEFECT
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        คิดว่า loop() คือพนักงานรับสายที่ต้องว่างตลอดเวลาเพื่อรับคำสั่ง Blynk.run() ส่วนการส่งค่าแสงให้ตั้งนาฬิกาปลุก
+        BlynkTimer แทนการโทรศัพท์ซ้ำทุก 10 มิลลิวินาที และเปิดสวิตช์ PWM ที่ขา ENA เพื่อให้มอเตอร์มีกำลังหมุน
+      tier2PinpointTh: >-
+        แก้ 3 จุดใน starter.ino: เพิ่ม ledcAttach(ENA, 5000, 10) ใน setup() และ ledcWrite(ENA, motorSpeed) ใน BLYNK_WRITE(V5),
+        ย้ายการอ่าน LDR และส่ง V4, V6, V7, V8 ไปไว้ในฟังก์ชัน sendTelemetry() ที่กันแรงดัน 0.01f ก่อนเรียก pow(),
+        แล้วผูกด้วย timer.setInterval(1000, sendTelemetry) และเรียก timer.run() ใน loop()
+      tier3MinimalSnippetTh: |-
+        ledcAttach(ENA, 5000, 10);
+        ledcWrite(ENA, motorSpeed);
+        timer.setInterval(1000, sendTelemetry);
+        timer.run();
+    benchTier: 3
+    diagramPath: ../../../iot/circuits/tier2-actuators-lcd.diagram.json
+    requiredPins:
+      - 23
+      - 17
+      - 19
+      - 18
+      - 34
+      - 35
+    deterministicChecks:
+      - id: switch-and-dark-lamp-tick-500-loops-3-adc35-3242
+        descriptionTh: >-
+          รับ V0=1 สะท้อน V1/V2=1, สั่งมอเตอร์ CW 50% (V3=1, V5=512), เปิด Lamp V4/GPIO 23 และส่ง 3 ฟิลด์ V6-V8 ไร้ Flood
+        allowedEvidenceTiers: [E3]
+        blynkInputs:
+          - kind: virtual
+            pin: 0
+            value: 1
+            atMs: 0
+          - kind: virtual
+            pin: 3
+            value: 1
+            atMs: 0
+          - kind: virtual
+            pin: 5
+            value: 512
+            atMs: 0
+        expectedSerialLines:
+          - "raw=3242 V=2.61 lux=2.04 LAMP=ON"
+        expectedPinStates:
+          "23": HIGH
+          "17": HIGH
+          "19": LOW
+        networkExpect:
+          - protocol: blynk
+            action: virtualWrite
+            target: V1
+            valueContains: "1"
+          - protocol: blynk
+            action: virtualWrite
+            target: V2
+            valueContains: "1"
+          - protocol: blynk
+            action: virtualWrite
+            target: V4
+            valueContains: "1"
+            forbidWarning: blynk-flood-rate-limit
+          - protocol: blynk
+            action: virtualWrite
+            target: V6
+            valueContains: "3242"
+          - protocol: blynk
+            action: virtualWrite
+            target: V7
+            valueContains: "2.61"
+          - protocol: blynk
+            action: virtualWrite
+            target: V8
+            valueContains: "2.04"
+      - id: motor-ccw-bright-lamp-off-tick-500-loops-3-adc35-800
+        descriptionTh: >-
+          รับ V0=0 สะท้อน V1/V2=0, มอเตอร์ CCW (V3=0, V5=768), ปิด Lamp V4/GPIO 23 ไร้ Flood
+        allowedEvidenceTiers: [E3]
+        blynkInputs:
+          - kind: virtual
+            pin: 0
+            value: 0
+            atMs: 0
+          - kind: virtual
+            pin: 3
+            value: 0
+            atMs: 0
+          - kind: virtual
+            pin: 5
+            value: 768
+            atMs: 0
+        expectedSerialLines:
+          - "raw=800 V=0.64 lux=167.42 LAMP=OFF"
+        expectedPinStates:
+          "23": LOW
+          "17": LOW
+          "19": HIGH
+        networkExpect:
+          - protocol: blynk
+            action: virtualWrite
+            target: V4
+            valueContains: "0"
+            forbidWarning: blynk-flood-rate-limit
+      - id: torch-zero-guard-tick-500-loops-3-adc35-0
+        descriptionTh: >-
+          แรงดัน 0 V ต้องกันไม่ให้เกิด inf และปิด Lamp ขา 23 ไร้ Flood
+        allowedEvidenceTiers: [E3]
+        blynkInputs:
+          - kind: virtual
+            pin: 0
+            value: 0
+            atMs: 0
+        expectedSerialLines:
+          - "raw=0 V=0.00 lux=83801024.00 LAMP=OFF"
+        expectedPinStates:
+          "23": LOW
+        networkExpect:
+          - protocol: blynk
+            action: virtualWrite
+            target: V8
+            valueContains: "83801024.00"
+            forbidWarning: blynk-flood-rate-limit
+      - id: timer-no-flood-tick-250-loops-5-adc35-2500
+        descriptionTh: >-
+          ครบ 5 รอบ × 250 ms (= 1000 ms) ต้องส่ง V4 เพียง 1 ครั้งไร้คำเตือน blynk-flood-rate-limit
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        blynkInputs:
+          - kind: virtual
+            pin: 0
+            value: 0
+            atMs: 0
+        expectedSerialLines:
+          - "raw=2500 V=2.01 lux=4.62 LAMP=ON"
+        expectedPinStates:
+          "23": HIGH
+        networkExpect:
+          - protocol: blynk
+            action: virtualWrite
+            target: V4
+            minCount: 1
+            maxCount: 1
+            forbidWarning: blynk-flood-rate-limit
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายความแตกต่างระหว่าง Blynk Legacy กับ Blynk 2.0 สาเหตุของบั๊ก Lab 9-3 และ Lab 9-4
+      และเหตุใดการย้ายจาก NodeMCU V.3 (Direct Pin 2) มา ESP32 จึงแนะนำ Virtual Pin และ BlynkTimer
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมเราต้องประกาศ BLYNK_TEMPLATE_ID, BLYNK_TEMPLATE_NAME และ BLYNK_AUTH_TOKEN ก่อน #include <BlynkSimpleEsp32.h>
+        และทำไม Virtual Pin จึงย้ายข้ามบอร์ดได้ดีกว่า Direct Pin?
+      edgeCaseProbeTh: >-
+        เกิดอะไรขึ้นเมื่อลืม pinMode(LED, OUTPUT) และเรียก Blynk.virtualWrite ทุก 10 ms ใน Lab 9-4
+        รวมถึงกรณี Built-in LED ขา 2 บน NodeMCU (Active-LOW) เทียบ ESP32 (Active-HIGH)?
+      memoryTraceProbeTh: >-
+        ไล่ลำดับการทำงานเมื่อผู้ใช้กดสวิตช์ V0 บน Dashboard จนเกิด BLYNK_WRITE(V0), อัปเดต V1/V2
+        และเมื่อถึงรอบ 1000 ms ของ BlynkTimer จนค่า raw, volt และ lux ไปถึง V6-V8
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: lab09-1-virtual-switch
+    titleTh: การทดลองที่ 9-1 สวิตช์ V0 สะท้อน V1/V2
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      ตัวอย่างตามสมุดหน้า 98-99 รับค่า V0 ผ่าน BLYNK_WRITE(V0) แล้วส่งต่อไปที่ Label (V1) และ LED (V2)
+    starterCodePath: exercises/lab09-1-virtual-switch.ino
+    solutionCodePath: exercises/lab09-1-virtual-switch.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define BLYNK_TEMPLATE_ID "TMPL_PLACEHOLDER"
+        #define BLYNK_TEMPLATE_NAME "Blynk IoT"
+        #define BLYNK_AUTH_TOKEN "REPLACE_WITH_BLYNK_TOKEN"
+        #define SECRET_SSID "LabWiFi"
+        #define SECRET_PASS "replace-with-local-pass"
+        #endif
+    requiredPins: [23]
+    blynkInputs:
+      - kind: virtual
+        pin: 0
+        value: 1
+        atMs: 0
+    deterministicChecks:
+      - id: v0-on-loops-1
+        descriptionTh: กดสวิตช์ V0=1 ต้องสะท้อนค่า 1 ไปทั้ง V1 และ V2
+        allowedEvidenceTiers: [E3]
+        blynkInputs:
+          - kind: virtual
+            pin: 0
+            value: 1
+            atMs: 0
+        expectedSerialLines: ["V0=1"]
+        expectedPinStates: {}
+        networkExpect:
+          - protocol: blynk
+            action: virtualWrite
+            target: V1
+            valueContains: "1"
+          - protocol: blynk
+            action: virtualWrite
+            target: V2
+            valueContains: "1"
+  - id: lab09-2-direct-pin2-activelow
+    titleTh: การทดลองที่ 9-2 Direct Pin 2 Active-LOW
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      เติม Blynk.run() ใน loop() เพื่อรับคำสั่ง Direct Digital Pin 2 (D4 Active-LOW ของ NodeMCU)
+    starterCodePath: exercises/lab09-2-direct-pin2-activelow.starter.ino
+    solutionCodePath: exercises/lab09-2-direct-pin2-activelow.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define BLYNK_TEMPLATE_ID "TMPL_PLACEHOLDER"
+        #define BLYNK_TEMPLATE_NAME "Blynk IoT"
+        #define BLYNK_AUTH_TOKEN "REPLACE_WITH_BLYNK_TOKEN"
+        #define SECRET_SSID "LabWiFi"
+        #define SECRET_PASS "replace-with-local-pass"
+        #endif
+    requiredPins: [2]
+    blynkInputs:
+      - kind: digital
+        pin: 2
+        value: 0
+        atMs: 0
+    deterministicChecks:
+      - id: active-low-on-loops-1
+        descriptionTh: ค่า 0 จาก Dashboard ต้องเปิด LED ขา 2 (LOW = ON)
+        allowedEvidenceTiers: [E3]
+        blynkInputs:
+          - kind: digital
+            pin: 2
+            value: 0
+            atMs: 0
+        expectedSerialLines: ["LED=ON"]
+        expectedPinStates: { "2": LOW }
+        networkExpect:
+          - protocol: blynk
+            action: inbound-digital
+            target: GPIO2
+            valueContains: "0"
+      - id: active-low-off-loops-1
+        descriptionTh: ค่า 1 จาก Dashboard ต้องปิด LED ขา 2 (HIGH = OFF)
+        allowedEvidenceTiers: [E3]
+        blynkInputs:
+          - kind: digital
+            pin: 2
+            value: 1
+            atMs: 0
+        expectedSerialLines: ["LED=OFF"]
+        expectedPinStates: { "2": HIGH }
+  - id: esp32-led-polarity
+    titleTh: ย้ายขั้ว LED จาก NodeMCU สู่ ESP32
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เปลี่ยนจาก Active-LOW เป็น Active-HIGH บนขา GPIO 23 ที่ปลอดภัยของ ESP32
+    starterCodePath: exercises/esp32-led-polarity.starter.ino
+    solutionCodePath: exercises/esp32-led-polarity.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define BLYNK_TEMPLATE_ID "TMPL_PLACEHOLDER"
+        #define BLYNK_TEMPLATE_NAME "Blynk IoT"
+        #define BLYNK_AUTH_TOKEN "REPLACE_WITH_BLYNK_TOKEN"
+        #define SECRET_SSID "LabWiFi"
+        #define SECRET_PASS "replace-with-local-pass"
+        #endif
+    requiredPins: [23]
+    blynkInputs:
+      - kind: virtual
+        pin: 0
+        value: 1
+        atMs: 0
+    deterministicChecks:
+      - id: esp32-on-loops-1
+        descriptionTh: เมื่อ V0=1 ต้องขับ GPIO 23 เป็น HIGH
+        allowedEvidenceTiers: [E3]
+        blynkInputs:
+          - kind: virtual
+            pin: 0
+            value: 1
+            atMs: 0
+        expectedSerialLines: ["LED=ON"]
+        expectedPinStates: { "23": HIGH }
+      - id: esp32-off-loops-1
+        descriptionTh: เมื่อ V0=0 ต้องขับ GPIO 23 เป็น LOW
+        allowedEvidenceTiers: [E3]
+        blynkInputs:
+          - kind: virtual
+            pin: 0
+            value: 0
+            atMs: 0
+        expectedSerialLines: ["LED=OFF"]
+        expectedPinStates: { "23": LOW }
+  - id: lab09-3-motor-ena-errata
+    titleTh: การทดลองที่ 9-3 แก้ Errata ขาด PWM ENA
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      เพิ่ม ledcAttach(ENA, 5000, 10) และ ledcWrite(ENA, 512) คู่กับรับคำสั่งทิศทาง V3 และ Analog Pin 4
+    starterCodePath: exercises/lab09-3-motor-ena-errata.starter.ino
+    solutionCodePath: exercises/lab09-3-motor-ena-errata.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define BLYNK_TEMPLATE_ID "TMPL_PLACEHOLDER"
+        #define BLYNK_TEMPLATE_NAME "Blynk IoT"
+        #define BLYNK_AUTH_TOKEN "REPLACE_WITH_BLYNK_TOKEN"
+        #define SECRET_SSID "LabWiFi"
+        #define SECRET_PASS "replace-with-local-pass"
+        #endif
+    requiredPins: [4, 17, 18, 19]
+    blynkInputs:
+      - kind: virtual
+        pin: 3
+        value: 1
+        atMs: 0
+      - kind: analog
+        pin: 4
+        value: 512
+        atMs: 0
+    deterministicChecks:
+      - id: motor-cw-pwm-loops-1
+        descriptionTh: V3=1 ขับมอเตอร์ตามเข็มพร้อม PWM ขา 18 และ Analog Pin 4
+        allowedEvidenceTiers: [E3]
+        blynkInputs:
+          - kind: virtual
+            pin: 3
+            value: 1
+            atMs: 0
+          - kind: analog
+            pin: 4
+            value: 512
+            atMs: 0
+        expectedSerialLines: ["PWM=512", "DIR=CW"]
+        expectedPinStates:
+          "17": HIGH
+          "19": LOW
+        networkExpect:
+          - protocol: blynk
+            action: inbound-analog
+            target: GPIO4
+            valueContains: "512"
+  - id: lab09-4-flood-fix-timer
+    titleTh: การทดลองที่ 9-4 แก้ Errata Flood และ pinMode
+    kind: nu-lab
+    minTier: 1
+    descriptionTh: >-
+      เติม pinMode(LED_PIN, OUTPUT) และย้ายการส่ง V4 เข้า BlynkTimer (1000 ms) เพื่อกัน Flood
+    starterCodePath: exercises/lab09-4-flood-fix-timer.starter.ino
+    solutionCodePath: exercises/lab09-4-flood-fix-timer.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define BLYNK_TEMPLATE_ID "TMPL_PLACEHOLDER"
+        #define BLYNK_TEMPLATE_NAME "Blynk IoT"
+        #define BLYNK_AUTH_TOKEN "REPLACE_WITH_BLYNK_TOKEN"
+        #define SECRET_SSID "LabWiFi"
+        #define SECRET_PASS "replace-with-local-pass"
+        #endif
+    requiredPins: [23, 35]
+    deterministicChecks:
+      - id: timer-ok-tick-500-loops-3-adc35-3242
+        descriptionTh: เปิดไฟขา 23 และส่ง V4=1 เพียงครั้งเดียวใน 1.5 s ไร้คำเตือน Flood
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["LAMP=ON"]
+        expectedPinStates: { "23": HIGH }
+        networkExpect:
+          - protocol: blynk
+            action: virtualWrite
+            target: V4
+            valueContains: "1"
+            minCount: 1
+            maxCount: 1
+            forbidWarning: blynk-flood-rate-limit
+  - id: blynk-param-float-vpin
+    titleTh: รับแรงดันเกณฑ์ทศนิยมด้วย param.asFloat()
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      เปลี่ยน param.asInt() เป็น param.asFloat() เพื่อรับเกณฑ์ 1.50 V จาก V5 ได้แม่นยำ
+    starterCodePath: exercises/blynk-param-float-vpin.starter.ino
+    solutionCodePath: exercises/blynk-param-float-vpin.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define BLYNK_TEMPLATE_ID "TMPL_PLACEHOLDER"
+        #define BLYNK_TEMPLATE_NAME "Blynk IoT"
+        #define BLYNK_AUTH_TOKEN "REPLACE_WITH_BLYNK_TOKEN"
+        #define SECRET_SSID "LabWiFi"
+        #define SECRET_PASS "replace-with-local-pass"
+        #endif
+    requiredPins: [23, 35]
+    blynkInputs:
+      - kind: virtual
+        pin: 5
+        value: 1.5
+        atMs: 0
+    deterministicChecks:
+      - id: float-thr-tick-500-loops-3-adc35-1600
+        descriptionTh: ที่แรงดัน 1.29 V เทียบเกณฑ์ 1.50 V ไฟต้องดับ (ไม่โดนตัดเป็น 1.00 V)
+        allowedEvidenceTiers: [E3]
+        blynkInputs:
+          - kind: virtual
+            pin: 5
+            value: 1.5
+            atMs: 0
+        expectedSerialLines: ["V=1.29 THR=1.50"]
+        expectedPinStates: { "23": LOW }
+  - id: ldr-3field-blynk-exercise
+    titleTh: แบบฝึกหัดท้ายบท 3 ฟิลด์ (NodeMCU 10 บิต)
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      กันแรงดัน 0 V และส่ง Raw ADC (V6), Analog Volt (V7) และ Illuminance (V8) ด้วย BlynkTimer
+    starterCodePath: exercises/ldr-3field-blynk-exercise.starter.ino
+    solutionCodePath: exercises/ldr-3field-blynk-exercise.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define BLYNK_TEMPLATE_ID "TMPL_PLACEHOLDER"
+        #define BLYNK_TEMPLATE_NAME "Blynk IoT"
+        #define BLYNK_AUTH_TOKEN "REPLACE_WITH_BLYNK_TOKEN"
+        #define SECRET_SSID "LabWiFi"
+        #define SECRET_PASS "replace-with-local-pass"
+        #endif
+    requiredPins: [34]
+    deterministicChecks:
+      - id: blynk-3f-tick-500-loops-3-adc34-3242
+        descriptionTh: ค่าดิบ 810 ส่ง V6=810, V7=2.61 และ V8=2.04 ไร้คำเตือน Flood
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["V6=810 V7=2.61 V8=2.04"]
+        expectedPinStates: {}
+        networkExpect:
+          - protocol: blynk
+            action: virtualWrite
+            target: V6
+            valueContains: "810"
+          - protocol: blynk
+            action: virtualWrite
+            target: V7
+            valueContains: "2.61"
+          - protocol: blynk
+            action: virtualWrite
+            target: V8
+            valueContains: "2.04"
+            forbidWarning: blynk-flood-rate-limit
+  - id: edge-triggered-lamp
+    titleTh: ส่งสถานะ V4 เฉพาะเมื่อค่าเปลี่ยน
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      เช็ก state != lastState ใน BlynkTimer เพื่อส่ง V4 เพียงครั้งเดียวแม้เวลาผ่านไปหลายรอบ
+    starterCodePath: exercises/edge-triggered-lamp.starter.ino
+    solutionCodePath: exercises/edge-triggered-lamp.solved.ino
+    files:
+      secrets.h: |-
+        #ifndef SECRETS_H
+        #define SECRETS_H
+        #define BLYNK_TEMPLATE_ID "TMPL_PLACEHOLDER"
+        #define BLYNK_TEMPLATE_NAME "Blynk IoT"
+        #define BLYNK_AUTH_TOKEN "REPLACE_WITH_BLYNK_TOKEN"
+        #define SECRET_SSID "LabWiFi"
+        #define SECRET_PASS "replace-with-local-pass"
+        #endif
+    requiredPins: [23, 35]
+    deterministicChecks:
+      - id: single-push-tick-500-loops-5-adc35-3242
+        descriptionTh: ผ่านไป 2.5 วินาที (2 รอบ Timer) ต้องส่ง V4 เพียง 1 ครั้ง
+        allowedEvidenceTiers: [E3]
+        expectedSerialLines: ["PUSH=1"]
+        expectedPinStates: { "23": HIGH }
+        networkExpect:
+          - protocol: blynk
+            action: virtualWrite
+            target: V4
+            minCount: 1
+            maxCount: 1
+            forbidWarning: blynk-flood-rate-limit

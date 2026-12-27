@@ -1,0 +1,710 @@
+# Lesson manifest · LessonManifestSchema (code-and-memory) · Phase 3 Stage 7
+schemaVersion: "1.0.0"
+id: university-c-stage-07-multifile-projects-defensive-c
+languageId: c-cpp
+trackId: university-c
+moduleId: stage-07-multifile-projects-defensive-c
+stageNumber: 7
+titleTh: "Stage 7: โปรเจกต์หลายไฟล์และการเขียน C แบบตั้งรับ"
+titleEn: "Stage 7: Multi-File C Projects & Defensive C"
+createdAt: "2026-12-27T06:35:31+07:00"
+updatedAt: "2026-12-27T06:35:31+07:00"
+workbenchMode: code-and-memory
+masteryTiers:
+  tier1:
+    objectiveTh: >-
+      แยกสัญญาหน้าบ้าน (.h) ออกจากโค้ดทำงานจริง (.c) ได้ ใส่ #ifndef Include Guard กันการนำเข้าซ้ำได้
+      ใช้ static กับ extern คุมการมองเห็นข้ามไฟล์ได้ และอ่านข้อความทั้งบรรทัดอย่างปลอดภัยด้วย fgets()
+    passCriteriaTh: >-
+      ทายผลข้อความจากตัวแปลภาษาเมื่อไฟล์ส่วนหัวซ้ำได้ถูก เรียงบรรทัด Include Guard ได้ถูกต้อง และทำแบบฝึกทั้ง 7 ข้อระดับพื้นฐานผ่าน
+  tier2:
+    objectiveTh: >-
+      สร้างโมดูลหลายไฟล์ ledger.h, ledger.c และ report.h ที่ทำงานร่วมกันได้ ตรวจ NULL, ตัด '\n'/'\r',
+      คัดกรองตัวเลขไม่ให้เกิน MAX_AMOUNT และตรวจยอดไม่ให้ล้นหรือติดลบด้วยรหัสข้อผิดพลาด
+    passCriteriaTh: >-
+      ผ่านชุดตรวจโจทย์หลักครบ 5 กรณี (รวมกรณีขอบและบรรทัดว่าง) พร้อมทำแบบฝึกแยกโมดูลตรวจสอบรหัส PIN ผ่านครบ
+  tier3:
+    objectiveTh: >-
+      อธิบายขั้นตอน preprocess, compile, assemble และ link ได้ครบ แยกความต่างของ internal/external linkage,
+      กฎ One Definition Rule และกับดัก fgets เทียบ scanf พร้อมเทียบกับ Python, Java และ Rust
+    passCriteriaTh: >-
+      ได้คะแนน Professor Defense อย่างน้อย 8 จาก 10 ตามเกณฑ์ 3 แกน (4/4/2) และรับตรา Professor Defense Seal
+primmWarmup:
+  predict:
+    code: |-
+      #include <stdio.h>
+
+      static int count = 0;
+
+      static int next_id(void) {
+          count = count + 1;
+          return count;
+      }
+
+      int main(void) {
+          printf("%d %d %d\n", next_id(), next_id(), count);
+          return 0;
+      }
+    questionTh: >-
+      ตัวแปร static int count = 0; อยู่นอกฟังก์ชัน เมื่อเรียก next_id() สองครั้งแล้วพิมพ์ count ปิดท้าย ทายว่าหน้าจอจะแสดงอะไร?
+    expectedAnswer: "1 2 2"
+    explanationTh: >-
+      static ระดับไฟล์ทำให้ count กับ next_id มองเห็นได้เฉพาะภายในหน่วยแปลนี้ (internal linkage) และมีอายุอยู่ตลอดโปรแกรม
+      เรียกครั้งแรกรับ 1 ครั้งที่สองรับ 2 ดังนั้นค่าสุดท้ายของ count คือ 2 หากย้ายไปอีกไฟล์ .c ชื่อเดียวกันจะไม่ชนกัน
+  parsons:
+    promptTh: >-
+      เรียง 5 บรรทัดนี้ให้เป็นไฟล์ส่วนหัวที่มี Include Guard และประกาศ prototype อย่างปลอดภัย
+    solutionLines:
+      - "#ifndef MATH_OPS_H"
+      - "#define MATH_OPS_H"
+      - "#define MAX_LIMIT 100"
+      - "int clamp_score(int score);"
+      - "#endif"
+misconceptions:
+  - id: MC-S7-01
+    wrongBeliefTh: >-
+      ไฟล์ .h สามารถวางคำนิยามฟังก์ชันหรือตัวแปรธรรมดาได้เหมือนไฟล์ .c เพราะเดี๋ยวตัวแปลภาษาก็รวมให้เอง
+    detectionSignal: >-
+      ข้อความจากตัวแปลภาษา `duplicate-symbol` หรือ `multiple definition` เมื่อมีไฟล์ .c มากกว่าหนึ่งไฟล์ #include ไฟล์ .h เดียวกัน
+    socraticCounterQuestionTh: >-
+      ถ้า main.c กับ ledger.c ต่างคัดลอกเนื้อหาของไฟล์ .h เข้าไปในหน่วยแปลของตัวเอง ตอน linker มารวมไฟล์ออบเจ็กต์ทั้งคู่จะเจอฟังก์ชันชื่อนี้กี่ชุด?
+  - id: MC-S7-02
+    wrongBeliefTh: >-
+      ใส่ #ifndef Include Guard แล้วจะกันข้อผิดพลาดนิยามซ้ำข้ามไฟล์ .c ได้ทั้งหมด
+    detectionSignal: >-
+      ผู้เรียนยังวางคำนิยามตัวแปร `int g_tx_count = 0;` ไว้ในไฟล์ .h แม้จะครอบ #ifndef แล้ว
+    socraticCounterQuestionTh: >-
+      #ifndef ทำงานในหนึ่งไฟล์ .c หรือจำค่าข้ามไปอีกไฟล์ .c ได้ไหม? พอเริ่มแปลไฟล์ .c ที่สอง ค่าที่เคย #define ไว้ในไฟล์แรกยังอยู่หรือเปล่า?
+  - id: MC-S7-03
+    wrongBeliefTh: >-
+      fgets() กับ scanf("%s") อ่านข้อความเหมือนกันทุกอย่าง และ fgets() จะตัด '\n' ทิ้งให้เอง
+    detectionSignal: >-
+      เทียบ strcmp(line, "END") == 0 แล้วไม่ตรง หรือความยาว strlen(name) เกินมา 1 เพราะยังมี '\n' ติดท้าย
+    socraticCounterQuestionTh: >-
+      ลองพิมพ์คำว่า END แล้วกด Enter ดูสิ ในบัฟเฟอร์ที่ fgets() เก็บมามีตัวอักษรที่ 4 เป็นเลขอะไรในตาราง ASCII?
+crossLanguageLinks:
+  - languageId: python
+    idiom: "import module / if __name__ == '__main__':"
+    contrastTh: >-
+      Python ไม่มีไฟล์ส่วนหัวแยกและไม่ต้องเขียน Include Guard แต่ละไฟล์ .py เป็นโมดูลหนึ่งตัวที่นำเข้าด้วย import
+      และใช้ชื่อขึ้นต้นขีดล่าง _helper เป็นธรรมเนียมบอกว่าเป็นตัวช่วยภายใน ส่วนการอ่านหนึ่งบรรทัดใช้ input() ซึ่งตัด '\n' ให้เอง
+  - languageId: java
+    idiom: "package / public vs private / BufferedReader.readLine()"
+    contrastTh: >-
+      Java รวมสัญญาและโค้ดไว้ในไฟล์ .java เดียวแล้วคุมการมองเห็นด้วยคำว่า public กับ private แทน static/extern
+      ส่วน BufferedReader.readLine() ตัดตัวขึ้นบรรทัดใหม่ให้และคืน null เมื่อถึงจุดสิ้นสุดข้อมูล
+  - languageId: rust
+    idiom: "mod / pub fn / stdin().read_line()"
+    contrastTh: >-
+      Rust แยกโมดูลด้วย mod และซ่อนทุกฟังก์ชันเป็นค่าเริ่มต้น ต้องเขียน pub ถึงจะเรียกข้ามไฟล์ได้ จึงไม่มีปัญหาชื่อชนกันข้ามไฟล์แบบ C
+      ส่วน read_line คืน Result ให้บังคับตรวจข้อผิดพลาดตั้งแต่ตอนแปลภาษาและเก็บ '\n' ไว้เหมือน fgets ในภาษา C
+layers:
+  history:
+    eraLabel: "1972–1989 · จาก Unix Linker สู่มาตรฐาน ANSI C89"
+    mdxSectionId: history-multifile
+    sourceRefs:
+      - "Kernighan, B. W. & Ritchie, D. M. (1988). The C Programming Language, 2nd ed., §4.3–4.11."
+      - "ISO/IEC 9899:2018 (C17) §5.1.1.1 (Translation Phases) & §6.2.2 (Linkages of Identifiers)."
+      - "Ritchie, D. M. (1993). The Development of the C Language. ACM HOPL-II."
+  lexicon:
+    - translation-unit
+    - header-file
+    - include-guard
+    - linkage
+    - linker
+    - preprocessor
+    - buffer
+    - overflow
+  mentalModel:
+    visualizerKind: stdin-buffer
+    mdxSectionId: mental-model-stdin-buffer
+  guidedLab:
+    starterCodePath: starter.c
+    files:
+      ledger.h: |-
+        #ifndef LEDGER_H
+        #define LEDGER_H
+
+        #define LINE_CAP 32
+        #define MAX_AMOUNT 100000
+        #define MAX_BALANCE 100000
+
+        extern int g_tx_count;
+
+        void strip_newline(char *buf);
+        int parse_tx_amount(const char *text, int *out);
+        int safe_add_balance(int balance, int amount, int *out);
+
+        #endif
+      report.h: |-
+        #ifndef REPORT_H
+        #define REPORT_H
+
+        #include "ledger.h"
+
+        void print_summary(const char *label, int balance);
+
+        #endif
+      ledger.c: |-
+        #include "ledger.h"
+        #include <stdio.h>
+        #include <string.h>
+
+        int g_tx_count = 0;
+
+        static int is_ascii_digit(char c) {
+            return c >= '0' && c <= '9';
+        }
+
+        void strip_newline(char *buf) {
+            if (buf == NULL) {
+                return;
+            }
+            /* TODO: ลบ '\n' และ '\r' ท้ายสตริง */
+        }
+
+        int parse_tx_amount(const char *text, int *out) {
+            if (text == NULL || out == NULL || text[0] == '\0') {
+                return -1;
+            }
+            int i = 0;
+            int sign = 1;
+            if (text[i] == '-') {
+                sign = -1;
+                i++;
+            } else if (text[i] == '+') {
+                i++;
+            }
+            int acc = 0;
+            while (text[i] != '\0') {
+                if (!is_ascii_digit(text[i])) {
+                    return -1;
+                }
+                /* TODO: ตรวจ acc > (MAX_AMOUNT - digit) / 10 ก่อนคูณ 10 */
+                acc = acc * 10 + (text[i] - '0');
+                i++;
+            }
+            *out = sign * acc;
+            return 0;
+        }
+
+        int safe_add_balance(int balance, int amount, int *out) {
+            if (out == NULL) {
+                return -1;
+            }
+            /* TODO: คืน -2 ถ้าเกิน MAX_BALANCE และ -3 ถ้ายอดติดลบ */
+            *out = balance + amount;
+            return 0;
+        }
+    solutionFiles:
+      ledger.h: |-
+        #ifndef LEDGER_H
+        #define LEDGER_H
+
+        #define LINE_CAP 32
+        #define MAX_AMOUNT 100000
+        #define MAX_BALANCE 100000
+
+        extern int g_tx_count;
+
+        void strip_newline(char *buf);
+        int parse_tx_amount(const char *text, int *out);
+        int safe_add_balance(int balance, int amount, int *out);
+
+        #endif
+      report.h: |-
+        #ifndef REPORT_H
+        #define REPORT_H
+
+        #include "ledger.h"
+
+        void print_summary(const char *label, int balance);
+
+        #endif
+      ledger.c: |-
+        #include "ledger.h"
+        #include <stdio.h>
+        #include <string.h>
+
+        int g_tx_count = 0;
+
+        static int is_ascii_digit(char c) {
+            return c >= '0' && c <= '9';
+        }
+
+        void strip_newline(char *buf) {
+            if (buf == NULL) {
+                return;
+            }
+            int len = (int)strlen(buf);
+            while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r')) {
+                buf[len - 1] = '\0';
+                len--;
+            }
+        }
+
+        int parse_tx_amount(const char *text, int *out) {
+            if (text == NULL || out == NULL || text[0] == '\0') {
+                return -1;
+            }
+            int i = 0;
+            int sign = 1;
+            if (text[i] == '-') {
+                sign = -1;
+                i++;
+            } else if (text[i] == '+') {
+                i++;
+            }
+            if (text[i] == '\0') {
+                return -1;
+            }
+            int acc = 0;
+            while (text[i] != '\0') {
+                if (!is_ascii_digit(text[i])) {
+                    return -1;
+                }
+                int digit = text[i] - '0';
+                if (acc > (MAX_AMOUNT - digit) / 10) {
+                    return -1;
+                }
+                acc = acc * 10 + digit;
+                i++;
+            }
+            *out = sign * acc;
+            return 0;
+        }
+
+        int safe_add_balance(int balance, int amount, int *out) {
+            if (out == NULL) {
+                return -1;
+            }
+            if (amount > 0 && balance > MAX_BALANCE - amount) {
+                return -2;
+            }
+            if (amount < 0 && balance < -amount) {
+                return -3;
+            }
+            *out = balance + amount;
+            return 0;
+        }
+    unlockCardIds:
+      - CARD-C-MODULAR-FUNC
+      - CARD-MEM-SAFE-COPY
+    fallbackHints:
+      tier1AnalogicalTh: >-
+        มอง ledger.h เป็นใบเมนูหน้าบ้าน ledger.c เป็นครัวหลังบ้าน และ main.c เป็นพนักงานรับออร์เดอร์
+        ทุกบรรทัดที่พนักงานอ่านด้วย fgets() ยังมีกระดาษปิดท้าย '\n' ติดมาด้วย ต้องลอกออกก่อนส่งเข้าครัว
+        และเช็กเพดานก่อนเติมยอดเสมอเพื่อไม่ให้สมุดบัญชีล้น
+      tier2PinpointTh: >-
+        แก้ 3 จุดใน ledger.c และ 2 จุดใน main.c: strip_newline วนลบ '\n'/'\r' ท้ายสตริง, parse_tx_amount
+        กันเครื่องหมายเปล่า ("-" หรือ "+") และกัน acc > (MAX_AMOUNT - digit) / 10 ก่อนคูณ 10, safe_add_balance
+        คืน -2 เมื่อ balance > MAX_BALANCE - amount และคืน -3 เมื่อ balance < -amount ส่วน main.c ให้เรียก strip_newline(name)
+        ตรวจชื่อว่าง และแยกรหัส -2 (ERR overflow) กับ -3 (ERR insufficient)
+      tier3MinimalSnippetTh: |-
+        while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r')) {
+            buf[--len] = '\0';
+        }
+        if (amount > 0 && balance > MAX_BALANCE - amount) return -2;
+        if (amount < 0 && balance < -amount) return -3;
+    deterministicChecks:
+      - id: normal-ledger-session
+        descriptionTh: >-
+          ชื่อบัญชีที่มีช่องว่าง ฝาก 500 ถอน 200 แล้ว END ต้องตัด '\n' และสรุปยอดตรง 300
+        allowedEvidenceTiers:
+          - E3
+        stdin: "Somchai Lab\n500\n-200\nEND\n"
+        expectedStdout: "OK 500\nOK 300\nSUM Somchai Lab count=2 bal=300\n"
+      - id: rejects-bad-and-insufficient
+        descriptionTh: >-
+          ข้อความไม่ใช่ตัวเลขต้องขึ้น ERR invalid และถอนเกินยอดต้องขึ้น ERR insufficient โดยไม่นับรายการ
+        allowedEvidenceTiers:
+          - E3
+        stdin: "Narin\n100\nabc\n-250\n50\nEND\n"
+        expectedStdout: "OK 100\nERR invalid\nERR insufficient\nOK 150\nSUM Narin count=2 bal=150\n"
+      - id: rejects-amount-overflow
+        descriptionTh: >-
+          ยอดฝากที่เกิน MAX_AMOUNT (100000) ต้องขึ้น ERR invalid และยอดรวมเกิน MAX_BALANCE ต้องขึ้น ERR overflow
+        allowedEvidenceTiers:
+          - E3
+        stdin: "Vault\n99999\n100001\n5\nEND\n"
+        expectedStdout: "OK 99999\nERR invalid\nERR overflow\nSUM Vault count=1 bal=99999\n"
+      - id: empty-name-rejected
+        descriptionTh: >-
+          บรรทัดชื่อบัญชีที่ว่างเปล่า (มีเพียง '\n') ต้องตอบ ERR empty name ทันที
+        allowedEvidenceTiers:
+          - E3
+        minTier: 2
+        stdin: "\n100\nEND\n"
+        expectedStdout: "ERR empty name\n"
+      - id: lone-sign-and-eof
+        descriptionTh: >-
+          เครื่องหมาย "-" เดี่ยว ๆ ต้องถือเป็น ERR invalid และจบอย่างถูกต้องแม้ไม่มีคำว่า END
+        allowedEvidenceTiers:
+          - E3
+        minTier: 3
+        stdin: "Edge\n-\n+\n25\n"
+        expectedStdout: "ERR invalid\nERR invalid\nOK 25\nSUM Edge count=1 bal=25\n"
+  professorDefense:
+    challengePromptTh: >-
+      อธิบายให้เจ้ากบฟังว่าทำไมเราจึงต้องแยกโค้ดเป็น ledger.h กับ ledger.c ถ้าเอาคำนิยาม int g_tx_count = 0;
+      ไปวางใน ledger.h แล้วทั้ง main.c และ ledger.c ต่าง #include "ledger.h" จะเกิดอะไรขึ้นตอนเชื่อมไฟล์
+      แม้จะมี #ifndef LEDGER_H ครอบอยู่ก็ตาม
+    probeQuestions:
+      whyQuestionTh: >-
+        ทำไมเราจึงต้องใช้คำว่า extern ในไฟล์ .h แต่ใช้ static กับฟังก์ชันตัวช่วยในไฟล์ .c?
+        สองคำนี้ส่งผลต่อตารางสัญลักษณ์ของ linker ต่างกันอย่างไร?
+      edgeCaseProbeTh: >-
+        ถ้าผู้ใช้พิมพ์เลข "999999999999999" ลงใน parse_tx_amount แล้วเราตรวจ acc > MAX_AMOUNT หลังคำนวณ
+        acc = acc * 10 + digit จะเกิดอันตรายอะไรในมาตรฐานภาษา C?
+      memoryTraceProbeTh: >-
+        ไล่ไบต์ใน char name[8] หลังเรียก fgets(name, sizeof(name), stdin) เมื่อผู้ใช้พิมพ์ "AB" แล้วกด Enter
+        บอกว่าช่องไหนเก็บ 'A', 'B', '\n' และ '\0' แล้วทำไมต้องลด len ก่อนเช็กตัวท้าย
+    rubricWeights:
+      conceptualAccuracyMax: 4
+      edgeCaseAwarenessMax: 4
+      terminologyClarityMax: 2
+      passingScore: 8
+exercises:
+  - id: split-header-intro
+    titleTh: แยก .h กับ .c คู่แรก
+    kind: example
+    minTier: 1
+    descriptionTh: >-
+      สลับแท็บดู main.c, math_ops.h และ math_ops.c สังเกตว่าไฟล์ .h มีเฉพาะสัญญา prototype ส่วนโค้ดจริงอยู่ใน .c
+    starterCodePath: exercises/split-header-intro.c
+    solutionCodePath: exercises/split-header-intro.c
+    files:
+      math_ops.h: |-
+        #ifndef MATH_OPS_H
+        #define MATH_OPS_H
+
+        int add_pair(int a, int b);
+        int square_val(int x);
+
+        #endif
+      math_ops.c: |-
+        #include "math_ops.h"
+
+        int add_pair(int a, int b) {
+            return a + b;
+        }
+
+        int square_val(int x) {
+            return x * x;
+        }
+    deterministicChecks:
+      - id: header-pair-output
+        descriptionTh: เรียกฟังก์ชันข้ามไฟล์จาก math_ops.c ได้ผลตรง 10 กับ 25
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "sum=10 sq=25\n"
+  - id: fix-include-guard
+    titleTh: ซ่อม Include Guard ที่ขาดหาย
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      main.c นำเข้าทั้ง limits_cfg.h และ sensor_fmt.h ซึ่งต่างก็นำเข้า limits_cfg.h ซ้ำ
+      เปิดแท็บ limits_cfg.h แล้วเติม #ifndef, #define และ #endif เพื่อกันมาโครถูกประกาศซ้ำ
+    starterCodePath: exercises/fix-include-guard.starter.c
+    solutionCodePath: exercises/fix-include-guard.solved.c
+    files:
+      limits_cfg.h: |-
+        /* TODO: ครอบด้วย #ifndef LIMITS_CFG_H / #define LIMITS_CFG_H / #endif */
+        #define MAX_TEMP 80
+      sensor_fmt.h: |-
+        #ifndef SENSOR_FMT_H
+        #define SENSOR_FMT_H
+        #include "limits_cfg.h"
+        int format_limit(void);
+        #endif
+      sensor_fmt.c: |-
+        #include "sensor_fmt.h"
+        int format_limit(void) {
+            return MAX_TEMP;
+        }
+    solutionFiles:
+      limits_cfg.h: |-
+        #ifndef LIMITS_CFG_H
+        #define LIMITS_CFG_H
+        #define MAX_TEMP 80
+        #endif
+      sensor_fmt.h: |-
+        #ifndef SENSOR_FMT_H
+        #define SENSOR_FMT_H
+        #include "limits_cfg.h"
+        int format_limit(void);
+        #endif
+      sensor_fmt.c: |-
+        #include "sensor_fmt.h"
+        int format_limit(void) {
+            return MAX_TEMP;
+        }
+    deterministicChecks:
+      - id: guarded-header-compiles
+        descriptionTh: ไม่มีคำเตือนหรือข้อผิดพลาดจากการนำเข้าซ้ำ และพิมพ์ค่า MAX_TEMP ครบ
+        allowedEvidenceTiers: [E3]
+        stdin: ""
+        expectedStdout: "limit=80 fmt=80\n"
+  - id: hide-with-static
+    titleTh: ซ่อนตัวช่วยด้วย static แก้ชื่อชนกัน
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      mod_a.c และ mod_b.c ต่างมีฟังก์ชันชื่อ helper(int x) เหมือนกัน ทำให้ linker ฟ้อง multiple definition
+      เติมคำว่า static หน้า helper ในทั้งสองไฟล์เพื่อให้เป็น internal linkage
+    starterCodePath: exercises/hide-with-static.starter.c
+    solutionCodePath: exercises/hide-with-static.solved.c
+    files:
+      mod_a.c: |-
+        int helper(int x) {
+            return x + 10;
+        }
+
+        int compute_a(int x) {
+            return helper(x) * 2;
+        }
+      mod_b.c: |-
+        int helper(int x) {
+            return x + 1;
+        }
+
+        int compute_b(int x) {
+            return helper(x) * 3;
+        }
+    solutionFiles:
+      mod_a.c: |-
+        static int helper(int x) {
+            return x + 10;
+        }
+
+        int compute_a(int x) {
+            return helper(x) * 2;
+        }
+      mod_b.c: |-
+        static int helper(int x) {
+            return x + 1;
+        }
+
+        int compute_b(int x) {
+            return helper(x) * 3;
+        }
+    deterministicChecks:
+      - id: static-isolates-both
+        descriptionTh: ป้อน 5 ได้ a=30 b=18 โดย linker ไม่ชนกัน
+        allowedEvidenceTiers: [E3]
+        stdin: "5\n"
+        expectedStdout: "a=30 b=18\n"
+      - id: static-zero-input
+        descriptionTh: ป้อน 0 ได้ a=20 b=3
+        allowedEvidenceTiers: [E3]
+        stdin: "0\n"
+        expectedStdout: "a=20 b=3\n"
+  - id: share-with-extern
+    titleTh: แชร์ตัวแปรข้ามไฟล์ด้วย extern
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      main.c ต้องการอ่าน g_hits ที่ถูกเพิ่มค่าใน counter.c เติมคำว่า extern ใน counter.h
+      และนิยามตัวแปรจริงครั้งเดียวใน counter.c
+    starterCodePath: exercises/share-with-extern.starter.c
+    solutionCodePath: exercises/share-with-extern.solved.c
+    files:
+      counter.h: |-
+        #ifndef COUNTER_H
+        #define COUNTER_H
+        /* TODO: ประกาศ extern int g_hits; */
+        void record_hit(void);
+        #endif
+      counter.c: |-
+        #include "counter.h"
+        /* TODO: นิยาม int g_hits = 0; เพียงที่เดียว */
+        void record_hit(void) {
+            g_hits = g_hits + 1;
+        }
+    solutionFiles:
+      counter.h: |-
+        #ifndef COUNTER_H
+        #define COUNTER_H
+        extern int g_hits;
+        void record_hit(void);
+        #endif
+      counter.c: |-
+        #include "counter.h"
+        int g_hits = 0;
+        void record_hit(void) {
+            g_hits = g_hits + 1;
+        }
+    deterministicChecks:
+      - id: extern-counts-four
+        descriptionTh: เรียก record_hit() 4 ครั้งแล้ว main อ่าน g_hits ได้ 4
+        allowedEvidenceTiers: [E3]
+        stdin: "4\n"
+        expectedStdout: "hits=4\n"
+      - id: extern-counts-zero
+        descriptionTh: ป้อน 0 ได้ hits=0
+        allowedEvidenceTiers: [E3]
+        stdin: "0\n"
+        expectedStdout: "hits=0\n"
+  - id: fgets-strip-newline
+    titleTh: อ่านชื่อมีช่องว่างด้วย fgets แล้วตัด '\n'
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      fgets เก็บ '\n' ไว้ท้ายสตริงด้วย วนลบ '\n' และ '\r' ออกจากปลายสตริงก่อนตรวจว่างและวัดความยาว
+    starterCodePath: exercises/fgets-strip-newline.starter.c
+    solutionCodePath: exercises/fgets-strip-newline.solved.c
+    deterministicChecks:
+      - id: full-name-with-space
+        descriptionTh: อ่าน "Naresuan Lab\n" ได้ความยาว 12 โดยไม่มี '\n' ติดมา
+        allowedEvidenceTiers: [E3]
+        stdin: "Naresuan Lab\n"
+        expectedStdout: "[Naresuan Lab] len=12\n"
+      - id: empty-line-prints-empty
+        descriptionTh: บรรทัดว่างต้องแสดง empty
+        allowedEvidenceTiers: [E3]
+        stdin: "\n"
+        expectedStdout: "empty\n"
+  - id: safe-line-parser
+    titleTh: แปลงสตริงเป็นจำนวนเต็มแบบตรวจขอบ
+    kind: drill
+    minTier: 1
+    descriptionTh: >-
+      แก้ parse_uint ให้ปฏิเสธสตริงว่าง อักขระที่ไม่ใช่เลข '0'..'9' และค่าที่เกิน MAX_VAL (1000) ก่อนคูณ 10
+    starterCodePath: exercises/safe-line-parser.starter.c
+    solutionCodePath: exercises/safe-line-parser.solved.c
+    deterministicChecks:
+      - id: valid-number
+        descriptionTh: ป้อน 256 ได้ VAL 256
+        allowedEvidenceTiers: [E3]
+        stdin: "256\n"
+        expectedStdout: "VAL 256\n"
+      - id: rejects-alpha
+        descriptionTh: ป้อน 12a ต้องคืน INVALID
+        allowedEvidenceTiers: [E3]
+        stdin: "12a\n"
+        expectedStdout: "INVALID\n"
+      - id: rejects-over-max
+        descriptionTh: ป้อน 1001 ต้องคืน INVALID
+        allowedEvidenceTiers: [E3]
+        minTier: 2
+        stdin: "1001\n"
+        expectedStdout: "INVALID\n"
+  - id: null-and-bounds-guard
+    titleTh: สัญญารหัสข้อผิดพลาดกัน NULL และหารศูนย์
+    kind: modify
+    minTier: 1
+    descriptionTh: >-
+      เติมการตรวจพอยน์เตอร์ NULL (คืน -1) และ n <= 0 (คืน -2) ใน safe_avg ก่อนวนอ่านอาร์เรย์และหารด้วย n
+    starterCodePath: exercises/null-and-bounds-guard.starter.c
+    solutionCodePath: exercises/null-and-bounds-guard.solved.c
+    deterministicChecks:
+      - id: valid-avg
+        descriptionTh: ป้อน 3 ได้ avg=20
+        allowedEvidenceTiers: [E3]
+        stdin: "3\n"
+        expectedStdout: "avg=20\n"
+      - id: null-pointer-code
+        descriptionTh: กรณี NULL ต้องคืน rc=-1
+        allowedEvidenceTiers: [E3]
+        stdin: "-1\n"
+        expectedStdout: "rc=-1\n"
+      - id: zero-length-code
+        descriptionTh: ป้อน 0 ต้องคืน rc=-2 ไม่หารด้วยศูนย์
+        allowedEvidenceTiers: [E3]
+        stdin: "0\n"
+        expectedStdout: "rc=-2\n"
+  - id: multi-module-validator
+    titleTh: โมดูลตรวจรหัส PIN หลายไฟล์
+    kind: challenge
+    minTier: 2
+    descriptionTh: >-
+      เติม logic ใน validator.c โดยใช้ฟังก์ชันตัวช่วย static เพื่อยอมรับเฉพาะตัวเลขล้วนยาว 4 ถึง 6 หลัก และห้ามเป็นเลขซ้ำเหมือนกันทุกหลัก
+    starterCodePath: exercises/multi-module-validator.starter.c
+    solutionCodePath: exercises/multi-module-validator.solved.c
+    files:
+      validator.h: |-
+        #ifndef VALIDATOR_H
+        #define VALIDATOR_H
+
+        int is_valid_pin(const char *pin);
+
+        #endif
+      validator.c: |-
+        #include "validator.h"
+        #include <string.h>
+
+        static int all_digits(const char *s) {
+            for (int i = 0; s[i] != '\0'; i++) {
+                if (s[i] < '0' || s[i] > '9') {
+                    return 0;
+                }
+            }
+            return 1;
+        }
+
+        int is_valid_pin(const char *pin) {
+            /* TODO: คืน 1 เมื่อยาว 4..6 เป็นเลขล้วน และไม่ได้เหมือนกันทุกหลัก */
+            (void)all_digits;
+            (void)pin;
+            return 0;
+        }
+    solutionFiles:
+      validator.h: |-
+        #ifndef VALIDATOR_H
+        #define VALIDATOR_H
+
+        int is_valid_pin(const char *pin);
+
+        #endif
+      validator.c: |-
+        #include "validator.h"
+        #include <string.h>
+
+        static int all_digits(const char *s) {
+            for (int i = 0; s[i] != '\0'; i++) {
+                if (s[i] < '0' || s[i] > '9') {
+                    return 0;
+                }
+            }
+            return 1;
+        }
+
+        int is_valid_pin(const char *pin) {
+            if (pin == NULL) {
+                return 0;
+            }
+            int len = (int)strlen(pin);
+            if (len < 4 || len > 6 || !all_digits(pin)) {
+                return 0;
+            }
+            int same = 1;
+            for (int i = 1; i < len; i++) {
+                if (pin[i] != pin[0]) {
+                    same = 0;
+                    break;
+                }
+            }
+            return same ? 0 : 1;
+        }
+    deterministicChecks:
+      - id: good-pin
+        descriptionTh: ป้อน 2468 ต้องตอบ GOOD
+        allowedEvidenceTiers: [E3]
+        stdin: "2468\n"
+        expectedStdout: "GOOD\n"
+      - id: rejects-all-same
+        descriptionTh: ป้อน 1111 ต้องตอบ BAD
+        allowedEvidenceTiers: [E3]
+        stdin: "1111\n"
+        expectedStdout: "BAD\n"
+      - id: rejects-short-pin
+        descriptionTh: ป้อน 123 ต้องตอบ BAD
+        allowedEvidenceTiers: [E3]
+        stdin: "123\n"
+        expectedStdout: "BAD\n"
+      - id: rejects-alpha-pin
+        descriptionTh: ป้อน 12a4 ต้องตอบ BAD
+        allowedEvidenceTiers: [E3]
+        minTier: 3
+        stdin: "12a4\n"
+        expectedStdout: "BAD\n"

@@ -1,0 +1,40 @@
+/* แบบฝึกหัดท้ายการทดลองที่ 9 (3 ฟิลด์บน NodeMCU 10-bit compat) · โค้ดตั้งต้น */
+#include "secrets.h"
+#include <ESP8266WiFi.h>
+#include <BlynkSimpleEsp8266.h>
+
+BlynkTimer timer;
+
+String format2(float v) {
+  long whole = (long)v;
+  int frac = (int)((v - whole) * 100.0 + 0.5);
+  if (frac >= 100) {
+    whole++;
+    frac -= 100;
+  }
+  return String(whole) + "." + (frac < 10 ? "0" : "") + String(frac);
+}
+
+void sendLdr() {
+  int raw = analogRead(A0); // 10-bit (0..1023)
+  float volts = (3.3 / 1024.0) * raw;
+  // TODO: กันแรงดัน 0 V ก่อนเรียก pow และส่ง V7 กับ V8 ให้ครบ 3 ฟิลด์
+  float lux = 42.0 * pow(volts, -3.15);
+
+  String voltStr = format2(volts);
+  String luxStr = format2(lux);
+
+  Blynk.virtualWrite(V6, raw);
+  Serial.println("V6=" + String(raw) + " V7=" + voltStr + " V8=" + luxStr);
+}
+
+void setup() {
+  Serial.begin(115200);
+  Blynk.begin(BLYNK_AUTH_TOKEN, SECRET_SSID, SECRET_PASS);
+  timer.setInterval(1000, sendLdr);
+}
+
+void loop() {
+  Blynk.run();
+  timer.run();
+}

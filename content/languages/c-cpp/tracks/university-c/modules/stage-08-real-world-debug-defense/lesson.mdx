@@ -1,0 +1,182 @@
+---
+title: "Stage 8: คลินิกดีบักบั๊กจริงและสอบอธิบายกลับ"
+description: "ปิดสาย Core C ด้วยการล่าบั๊กจริง 6 กลุ่มใน 5 ตอน · UB, signed overflow, off-by-one, สตริงขาด '\\0', memory leak และ dangling pointer พร้อมสอบอธิบายกลับ 3 แกนและปลดล็อกการ์ดปิดจบ"
+timestamp: "2026-12-27T06:35:31+07:00"
+created_at: "2026-12-27T06:35:31+07:00"
+updated_at: "2026-12-27T06:35:31+07:00"
+status: "active"
+owner: "main-director"
+---
+
+# Stage 8: คลินิกดีบักบั๊กจริงและสอบอธิบายกลับ
+
+การเขียนโค้ดให้ "รันผ่านในรอบที่ลองเอง" เป็นแค่ครึ่งทาง งานวิศวกรรมจริงวัดกันตรงที่โค้ดยังยืนอยู่ได้ไหมเมื่อเจอข้อมูลเข้าผิดรูป ขนาดเกินขอบ หรือข้อผิดพลาดกลางทาง บทปิดสายนี้จะฝึกให้เราคิดแบบนักสืบ ไล่จับบั๊กยอดฮิตทั้ง 6 กลุ่มในภาษา C และอธิบายกลไกในหน่วยความจำกลับได้ครบทั้ง 3 แกน
+
+## ที่มา: บั๊กหนึ่งบรรทัดกับบทเรียนระดับโลก [#history-debugging]
+
+วันที่ 2 พฤศจิกายน 1988 หนอนอินเทอร์เน็ต Morris Worm แพร่กระจายผ่านช่องโหว่ <Term id="buffer">buffer</Term> overflow จากฟังก์ชัน `gets()` ที่ไม่ตรวจความยาว จนมาตรฐาน C11 ตัดสินใจถอด `gets()` ออกจากภาษาอย่างถาวร
+
+อีกแปดปีต่อมา จรวด Ariane 5 เที่ยวบิน 501 (1996) สูญเสียการควบคุมหลังขึ้นบินเพียง 37 วินาทีเพราะการแปลงค่าจนเกิด integer <Term id="overflow">overflow</Term> บทเรียนเหล่านี้ผลักดันให้เกิดมาตรฐาน <Term id="defensive-programming">defensive programming</Term> อย่าง CERT C และ MISRA C เพื่อจับบั๊กตั้งแต่ก่อนส่งมอบจริง
+
+## ตอนที่ 1: ขั้นตอนสืบหาบั๊กอย่างเป็นระบบ [#mental-model-call-stack]
+
+เมื่อโปรแกรมให้ผลเพี้ยนหรือมีข้อความจากตัวแปลภาษา ห้ามเดาสุ่มแล้วแก้ไปเรื่อย ๆ ให้เดินตามวงจร 4 ขั้น: ทำซ้ำให้เล็กที่สุด (Reproduce) → แยกจุดเกิดเหตุทีละชั้น (Isolate) → ตั้งสมมติฐานและดู Call Stack / ค่าจริง (Trace) → แก้ที่ต้นเหตุแล้วเพิ่มชุดตรวจกันซ้ำ (Verify)
+
+<FlowDiagram
+  title="วงจรดีบัก 4 ขั้นของวิศวกรภาษา C"
+  caption="ทุกครั้งที่เจออาการแปลก ให้ย่อข้อมูลเข้าให้เล็กที่สุดก่อนแล้วค่อยเปิดดู Call Stack และค่าในหน่วยความจำ"
+  direction="horizontal"
+  steps={[
+    { id: "rep", label: "ทำซ้ำเคสเล็ก", detail: "minimal repro", kind: "start" },
+    { id: "iso", label: "แยกจุดพัง", detail: "ไฟล์/บรรทัด", kind: "process" },
+    { id: "fix", label: "แก้ต้นเหตุ", detail: "ปิดช่อง UB", kind: "process" },
+    { id: "ver", label: "เพิ่มชุดตรวจ", detail: "กันกลับมาซ้ำ", kind: "end" },
+  ]}
+  edges={[
+    { from: "rep", to: "iso" },
+    { from: "iso", to: "fix" },
+    { from: "fix", to: "ver" },
+  ]}
+/>
+
+ลองกดเดินทีละขั้นใน Call Stack เพื่อทบทวนว่าตัวแปรท้องถิ่นของแต่ละฟังก์ชันแยกบ้านกันอย่างไร และทำไมการแก้บั๊กจึงต้องดูทั้งเฟรมของผู้เรียกและผู้ถูกเรียก
+
+<MentalModelSlot />
+
+<TryCode exerciseId="triage-repro-example" title="สร้างเคสจำลองขนาดเล็กก่อนลงมือแก้" />
+
+## ตอนที่ 2: Signed Overflow (UB) เทียบ Unsigned Wrap [#ub-overflow]
+
+<Term id="undefined-behavior">undefined behavior</Term> (UB) คืออาการที่มาตรฐานภาษา C ไม่รับประกันผลลัพธ์ใด ๆ คอมไพเลอร์มีสิทธิ์สมมติว่าโปรแกรมที่ถูกต้องจะไม่มีทางเกิด UB แล้วตัดโค้ดตรวจของเราทิ้งเพื่อเร่งความเร็ว
+
+| ชนิด | เมื่อบวกเกินพิกัด | มาตรฐาน ISO C |
+| :--- | :--- | :--- |
+| `unsigned` (`uint8_t`, `uint32_t`) | วนกลับตามโมดูโล 2ⁿ เช่น `255 + 1 = 0` | กำหนดชัดเจน (ไม่ใช่ UB) |
+| `signed` (`int`, `long`) | ห้ามเดาว่าจะติดลบหรือวนกลับ | **Undefined Behavior** |
+
+<TrapCard
+  belief={<>เช็ก <code>if (a + b &lt; 0)</code> หรือ <code>if (a + b &gt; MAX)</code> หลังบวกแล้วก็ดัก signed overflow ได้</>}
+  truth={<>ทันทีที่คำนวณ <code>a + b</code> จนล้นค่าสูงสุดของ <code>int</code> เกิด UB ไปเรียบร้อยแล้ว เงื่อนไขหลังบวกอาจถูกตัดทิ้งได้</>}
+  fix={<>ตรวจเงื่อนไข <strong>ก่อนบวก</strong> เสมอ: <code>if (b &gt; 0 &amp;&amp; a &gt; MAX - b) return -1;</code></>}
+/>
+
+<TryCode exerciseId="fix-signed-overflow" title="แก้การตรวจ signed overflow ให้ตรวจก่อนบวก" />
+
+## ตอนที่ 3: Off-by-One และสตริงขาด `'\0'` [#bounds-and-null]
+
+อาร์เรย์ `int arr[n]` มีดัชนีที่ถูกต้องเพียง `0` ถึง `n - 1` เท่านั้น การเขียน `i <= n` เป็นบั๊ก off-by-one ที่อ่านเลยขอบไปหนึ่งช่อง เช่นเดียวกับสตริงภาษา C ที่ต้องจบด้วย <Term id="null-terminator">null terminator</Term> (`'\0'`) เสมอ
+
+<MemoryLayoutDiagram
+  title="dst[6] หลัง strncpy(dst, &quot;NARESUAN&quot;, 6) เทียบแบบปิด '\0'"
+  caption="ถ้าคัดลอกครบ 6 ไบต์จะไม่เหลือช่องให้ '\0' ฟังก์ชัน printf(&quot;%s&quot;, dst) จึงอ่านทะลุออกไปนอกกล่อง"
+  totalBytes={6}
+  cells={[
+    { label: "dst[0]", value: "'N'", offset: 0, bytes: 1, kind: "data" },
+    { label: "dst[1]", value: "'A'", offset: 1, bytes: 1, kind: "data" },
+    { label: "dst[2]", value: "'R'", offset: 2, bytes: 1, kind: "data" },
+    { label: "dst[3]", value: "'E'", offset: 3, bytes: 1, kind: "data" },
+    { label: "dst[4]", value: "'S'", offset: 4, bytes: 1, kind: "data" },
+    { label: "dst[5]", value: "'\\0'", offset: 5, bytes: 1, kind: "pointer" },
+  ]}
+  note="คัดลอกไม่เกิน sizeof(dst) - 1 ตัวแล้วตั้ง dst[sizeof(dst) - 1] = '\0' ด้วยตัวเองทุกครั้ง"
+/>
+
+<TrapCard
+  belief={<><code>strncpy(dst, src, sizeof(dst))</code> เติม <code>'\0'</code> ปิดท้ายให้เหมือน <code>strcpy</code></>}
+  truth={<>ถ้าความยาวของ <code>src</code> มากกว่าหรือเท่ากับ <code>sizeof(dst)</code> ฟังก์ชัน <code>strncpy</code> จะไม่เติม <code>'\0'</code> ให้เลย</>}
+  fix={<>เรียก <code>strncpy(dst, src, sizeof(dst) - 1);</code> แล้วเขียน <code>dst[sizeof(dst) - 1] = '\0';</code> ปิดท้ายเสมอ</>}
+/>
+
+<TryCode exerciseId="fix-off-by-one" title="แก้ลูป off-by-one เลยขอบอาร์เรย์" />
+
+<TryCode exerciseId="fix-null-terminator" title="แก้ strncpy ที่ลืมปิด '\0'" />
+
+## ตอนที่ 4: Heap Leak, Dangling Pointer และคิว `stdin` [#heap-and-stdin]
+
+บั๊กสองตัวที่ชอบซ่อนตัวตอนรีบเขียนโค้ดมีดังนี้:
+
+1. **<Term id="memory-leak">memory leak</Term> บนเส้นทาง error:** หลายครั้งเราจำได้ว่าต้อง `free(buf)` ก่อนจบฟังก์ชันด้านล่าง แต่ลืมคืนตอน `if (ผิดพลาด) return;` กลางทาง
+2. **<Term id="dangling-pointer">dangling pointer</Term>:** หลังเรียก `free(p)` พื้นที่นั้นถูกคืนให้ระบบไปแล้ว แต่ตัวแปร `p` ยังถือที่อยู่เดิมอยู่ การอ่าน `*p` จึงเป็น use-after-free (UB)
+
+<TrapCard
+  belief={<>เรียก <code>free(p)</code> แล้วตัวแปร <code>p</code> จะกลายเป็น <code>NULL</code> เองโดยอัตโนมัติ</>}
+  truth={<>ภาษา C ส่งสำเนาของที่อยู่ให้ <code>free()</code> จึงไม่มีทางเปลี่ยนค่าตัวแปร <code>p</code> ของผู้เรียกได้</>}
+  fix={<>เขียน <code>p = NULL;</code> ต่อท้ายทุกครั้งหลัง <code>free(p);</code> เพื่อให้เงื่อนไข <code>if (p != NULL)</code> ตรวจจับได้จริง</>}
+/>
+
+อีกกับดักยอดฮิตคือการผสม `scanf("%d", &id)` กับ `fgets()` ตัวแรกทิ้ง `'\n'` ไว้ในคิว stdin ทำให้ `fgets()` อ่านเจอ `'\n'` ทันทีและได้บรรทัดว่าง ต้องล้างคิวจนพ้น `'\n'` ก่อนเสมอ
+
+<TryCode exerciseId="fix-leak-on-error" title="อุด memory leak บนเส้นทาง error" />
+
+<TryCode exerciseId="fix-dangling-reset" title="ป้องกัน dangling pointer หลัง free" />
+
+<TryCode exerciseId="fix-scanf-fgets-mix" title="แก้กับดัก '\n' ค้างเมื่อผสม scanf กับ fgets" />
+
+## ตอนที่ 5: เช็กลิสต์ปิดบั๊กก่อนส่งงานจริง [#zero-defect-checklist]
+
+ก่อนจบงานหลายไฟล์ทุกครั้ง ให้ไล่ตรวจครบ 4 ด้านตามการ์ด <CardRef id="CARD-DEFENSE-ZERO-DEFECT">เช็กลิสต์ปิดบั๊กและสอบอธิบายกลับ</CardRef>:
+
+| ด้านที่ตรวจ | สิ่งที่ต้องยืนยัน |
+| :--- | :--- |
+| ขอบเขตและสตริง | ลูปใช้ `< n`, อ่านด้วย `fgets`, ปิดท้ายสตริงด้วย `'\0'` |
+| การคำนวณและ UB | ตรวจก่อนบวก signed, ไม่หารศูนย์, ใช้ชนิด `unsigned` เมื่อต้องการการวนกลับ |
+| หน่วยความจำ Heap | ทุก `malloc` มี `free` ในทุกเส้นทาง `return`, ตั้ง `ptr = NULL` หลังคืน |
+| โปรเจกต์หลายไฟล์ | มี `#ifndef` ครอบ `.h`, ซ่อนตัวช่วยด้วย `static`, คุม <Term id="linkage">linkage</Term> ให้มีนิยามเดียว |
+
+<DeepDive minTier={2} title="แบบฝึกท้าทาย: ตรวจรับโมดูลหลายไฟล์ก่อนส่งงานจริง">
+
+ลองสวมบทบาทผู้ตรวจโค้ด (code reviewer) ซ่อมทั้ง `stats.h` และ `stats.c` ให้ผ่านครบ 4 ด้านของเช็กลิสต์
+
+<TryCode exerciseId="multifile-zero-defect-audit" title="ตรวจรับโมดูลหลายไฟล์ก่อนส่งงานจริง" />
+
+</DeepDive>
+
+## ทายก่อนรัน [#primm-predict]
+
+ในโค้ดทายผล ตัวแปร `u` เป็น `uint8_t` เริ่มที่ `250` เมื่อบวก `10` ได้ `260` ซึ่งเกิน `255` ลองคำนวณ `260 mod 256` ในใจก่อนกดรัน
+
+## รันแล้วสืบหาเหตุผล [#primm-investigate]
+
+ได้ `4` เพราะ `uint8_t` เป็นจำนวนเต็มไม่มีเครื่องหมายที่มาตรฐานรับประกันการลดแบบโมดูโล 2⁸ = 256 อย่างชัดเจน แต่ห้ามนำหลักคิดนี้ไปใช้กับ `signed int` โดยเด็ดขาด
+
+<DeepDive minTier={3} title="เทียบความปลอดภัยหน่วยความจำและตัวเลขกับ Python, Java และ Rust">
+
+| ประเด็นบั๊ก | C | Python | Java | Rust |
+| :--- | :--- | :--- | :--- | :--- |
+| Integer overflow | signed = UB, unsigned = mod 2ⁿ | ขยายขนาดไม่จำกัด | 32-bit wrap (`Math.addExact` โยน error) | แยก `checked_add` / `wrapping_add` ชัดเจน |
+| Array bounds | ไม่ตรวจ (UB) | โยน `IndexError` | โยน exception | ตรวจและ panic เมื่อเกินขอบ |
+| Memory leak / UAF | รับผิดชอบเองด้วย `free` | GC จัดการ | GC จัดการ | borrow checker กันตั้งแต่คอมไพล์ |
+
+</DeepDive>
+
+## ปฏิบัติการ: คลินิกซ่อมโปรเจกต์ `audit` 4 บั๊ก [#guided-lab]
+
+โปรเจกต์บนโต๊ะทดลองมี 3 แท็บ: `main.c`, `audit.h` และ `audit.c` ซ่อนบั๊กจริงไว้ 4 จุดกระจายข้าม 2 ไฟล์:
+
+| บั๊ก | ไฟล์ | อาการ | วิธีแก้ |
+| :---: | :--- | :--- | :--- |
+| 1 | `main.c` | ลูป `i <= n` เลยขอบ | เปลี่ยนเป็น `i < n` |
+| 2 | `main.c` | ลืม `free(vals)` บนเส้นทาง error | เติม `free(vals); vals = NULL;` ก่อนออกทุกจุด |
+| 3 | `audit.c` | `audit_copy_tag` ไม่เติม `'\0'` | ใช้ `cap - 1` แล้วตั้ง `dst[cap - 1] = '\0'` |
+| 4 | `audit.c` | `audit_safe_add` เช็กหลังบวก | ตรวจ `sum < 0 || val < 0 || val > MAX_TOTAL - sum` ก่อนบวก |
+
+ผลตรวจได้จากการจำลองในเบราว์เซอร์จึงติดป้ายหลักฐาน `E3` เมื่อผ่านครบทุกกรณีจะปลดล็อกการ์ดปิดสาย Core C คือ <CardRef id="CARD-DEFENSE-ZERO-DEFECT">เช็กลิสต์ปิดบั๊กและสอบอธิบายกลับ</CardRef>
+
+## กรณีขอบและ Undefined Behavior [#edge-cases]
+
+| อาการ | ต้นเหตุ | การแก้ไขถาวร |
+| :--- | :--- | :--- |
+| สตริงพิมพ์ขยะต่อท้าย | `strncpy` เต็มช่องไร้ `'\0'` | เผื่อ 1 ไบต์และปิด `'\0'` เอง |
+| เงื่อนไขกันล้นไม่ทำงาน | คำนวณ `a + b` ก่อนตรวจ | ย้ายพจน์ไปลบจาก `MAX` ก่อนบวก |
+| แจ้งเตือน `memory-leak` | ลืม `free()` บนสาขา `ERR` | คืนหน่วยความจำและตั้ง `NULL` ทุกทางออก |
+| `fgets()` ได้บรรทัดว่าง | `'\n'` จาก `scanf` ค้างในคิว | ล้างจนพ้น `'\n'` หรือใช้ `fgets` ทั้งหมด |
+
+## Professor Defense [#professor-defense]
+
+อธิบายให้เจ้ากบฟังว่าทำไมบั๊กทั้ง 4 จุดในโปรเจกต์ `audit` ถึงอันตรายในระดับหน่วยความจำและมาตรฐาน ISO C แม้บางจุดจะดูเหมือนรันผ่านในเคสตัวอย่างปกติ
+
+| แกนการให้คะแนน | คะแนนเต็ม | สิ่งที่เจ้ากบมองหา |
+| :--- | :---: | :--- |
+| ความถูกต้องของแนวคิด | 4 | แยก signed UB กับ unsigned wrap, บทบาท `'\0'`, Heap lifetime และ `linkage` |
+| การรู้เท่าทันกรณีขอบ | 4 | ป้องกันก่อนบวก, ปิดท้ายสตริงเมื่อยาวเกิน, `free()` ทุกทางออก และล้างคิว `stdin` |
+| ความชัดเจนของศัพท์เทคนิค | 2 | อธิบายด้วยคำที่แม่นยำและเทียบข้ามภาษากับ Python, Java หรือ Rust ได้ |

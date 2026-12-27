@@ -16,3 +16,5 @@ moduleIds:
   - stage-04-arrays-strings-pointers
   - stage-05-heap-recursion-files
   - stage-06-linked-list-stack-queue
+  - stage-07-multifile-projects-defensive-c
+  - stage-08-real-world-debug-defense

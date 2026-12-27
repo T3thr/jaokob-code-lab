@@ -1,0 +1,24 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 8 Track university-c หรือ iot
+schemaVersion: "1.0.0"
+id: CARD-DEFENSE-ZERO-DEFECT
+titleEn: Zero-Defect Audit & Professor Defense
+titleTh: เช็กลิสต์ปิดบั๊กและสอบอธิบายกลับ
+stageNumber: 8
+trackIds:
+  - university-c
+  - iot
+  - nu-303203
+evidenceTier: E3
+visualKind: truth-table
+summaryTh: >-
+  ตรวจ 4 ด่านก่อนส่งงานจริง: (1) ขอบเขตและสตริง ใช้ fgets(buf, sizeof(buf), stdin) ตรวจ NULL ตัด '\n' และปิด '\0' เอง ·
+  (2) การล้นของจำนวนเต็ม ตรวจเงื่อนไขก่อนบวก signed เพื่อเลี่ยง UB ส่วน unsigned วนตามโมดูโล 2ⁿ ·
+  (3) หน่วยความจำ Heap คืนทุกก้อนด้วย free ทุกเส้นทางรวมกรณี error แล้วตั้งพอยน์เตอร์เป็น NULL ·
+  (4) โปรเจกต์หลายไฟล์ ใส่ #ifndef Include Guard ซ่อนตัวช่วยด้วย static และประกาศ extern ให้ตรงนิยามเดียว ·
+  สอบอธิบายกลับ 3 แกน: Why (4) + Edge Case (4) + Memory Trace (2) ผ่านที่ ≥ 8/10
+review:
+  questionTh: >-
+    ทำไมการเขียน if (a + b < 0) เพื่อตรวจว่าจำนวนเต็ม signed int สองตัวบวกกันจนล้นหรือไม่ จึงไม่น่าเชื่อถือในภาษา C?
+  answerTh: >-
+    เพราะ signed overflow เป็น Undefined Behavior ทันทีที่ทำ a + b คอมไพเลอร์มีสิทธิ์สมมติว่ามันไม่มีวันเกิดและตัดเงื่อนไข
+    ทิ้งได้ ต้องตรวจก่อนบวก เช่น if (b > 0 && a > MAX - b)

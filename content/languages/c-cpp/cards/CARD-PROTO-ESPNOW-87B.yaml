@@ -1,0 +1,20 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 7 Track iot
+schemaVersion: "1.0.0"
+id: CARD-PROTO-ESPNOW-87B
+titleEn: ESP-NOW 87 B Action Frame (Core 3.x)
+titleTh: เฟรม ESP-NOW 87 ไบต์และ Core 3.x
+stageNumber: 7
+trackIds:
+  - iot
+evidenceTier: E3
+visualKind: bit-diagram
+summaryTh: >-
+  ESP-NOW ส่งตรงระดับ IEEE 802.11 Data-Link 2.4 GHz โดยไม่ผ่านเราเตอร์ โครง struct_message ขนาด 44 B
+  (char a[32], int b, float c, bool d + padding 3 B) รวม MAC Header 24 B, Vendor Header 15 B และ FCS 4 B
+  เป็น Action Frame 87 B ขีดจำกัด v1.0 คือสูงสุด 250 B และ 20 peers (เข้ารหัสได้ 7)
+  บน Arduino-ESP32 Core 3.x callback OnDataSent ใช้ const wifi_tx_info_t *
+review:
+  questionTh: >-
+    ทำไม struct_message (a[32], int, float, bool) จึงมีขนาด 44 ไบต์และเฟรม ESP-NOW ทั้งก้อนยาว 87 ไบต์?
+  answerTh: >-
+    ชิป Xtensa 32 บิตเติม padding ท้าย 3 ไบต์ให้หาร 4 ลงตัว (41 + 3 = 44 B) เมื่อบวกส่วนหัว 24 + 15 และ FCS 4 B จึงเป็น 87 B

@@ -1,0 +1,21 @@
+# IC-Datasheet Spec Card · CardSchema · ปลดล็อกเมื่อผ่านชุดตรวจ Stage 7 Track iot
+schemaVersion: "1.0.0"
+id: CARD-PROTO-TLS-8883
+titleEn: MQTT TLS 8883 vs Plaintext 1883
+titleTh: MQTT TLS พอร์ต 8883 เทียบพอร์ต 1883
+stageNumber: 7
+trackIds:
+  - iot
+  - nu-303203
+evidenceTier: E3
+visualKind: truth-table
+summaryTh: >-
+  พอร์ต 1883 (WiFiClient) ส่งข้อมูลและรหัสผ่านแบบไม่เข้ารหัส เสี่ยงถูกดักฟังและมักถูกบล็อกบนเครือข่ายนิสิต ·
+  การเรียก setInsecure() บนพอร์ต 8883 ข้ามการตรวจใบรับรอง CA จึงเสี่ยงถูกโจมตีแบบ MITM ·
+  แนวทางที่ถูกต้องคือ WiFiClientSecure พอร์ต 8883 คู่กับ setCACert(), เรียก configTime() ผ่าน NTP ก่อนจับมือ TLS
+  และแยกคีย์ไว้ในไฟล์ secrets.h
+review:
+  questionTh: >-
+    ทำไมการเชื่อมต่อ TLS ด้วย setCACert() บน ESP32 จึงต้องเรียก configTime() ผ่าน NTP ก่อน?
+  answerTh: >-
+    เพราะบอร์ดเริ่มนาฬิการะบบที่ปี 1970 หากไม่เทียบเวลาปัจจุบัน การตรวจวันหมดอายุของใบรับรอง CA จะล้มเหลว
