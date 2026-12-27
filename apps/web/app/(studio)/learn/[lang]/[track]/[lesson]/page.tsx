@@ -14,9 +14,13 @@ import {
 } from "@/components/diagrams";
 import { CardRef, PeekProvider } from "@/components/PeekPreview";
 import { ScrollTable } from "@/components/ScrollTable";
+import { CodeAnatomy } from "@/components/studio/CodeAnatomy";
+import { CompareCode } from "@/components/studio/CompareCode";
 import { MentalModelSlot } from "@/components/studio/explorables";
+import { IpoPlanner } from "@/components/studio/IpoPlanner";
 import { DeepDive, TrapCard } from "@/components/studio/LessonBlocks";
 import { Term } from "@/components/studio/LexiconTerm";
+import { StepWalkthrough } from "@/components/studio/StepWalkthrough";
 import { Studio } from "@/components/studio/Studio";
 import { TryCode } from "@/components/studio/TryCode";
 import { toClientLesson } from "@/components/studio/types";
@@ -95,6 +99,10 @@ export default async function LessonPage({ params }: Props) {
             TrapCard,
             TryCode,
             MentalModelSlot,
+            StepWalkthrough,
+            CompareCode,
+            CodeAnatomy,
+            IpoPlanner,
             Term,
             CardRef,
             MemoryLayoutDiagram,

@@ -82,8 +82,9 @@ describe("buildPreviewRegistry(c-cpp)", () => {
 
   it("gives every page and section a short, plain, non-empty excerpt", () => {
     for (const [key, entry] of [...ofKind("lesson"), ...ofKind("history")]) {
+      const limit = key.includes("#") ? 121 : 201;
       expect(entry.excerptTh.length, key).toBeGreaterThan(20);
-      expect(entry.excerptTh.length, key).toBeLessThanOrEqual(261);
+      expect(entry.excerptTh.length, key).toBeLessThanOrEqual(limit);
       // A header name is C, not markup: `<stdio.h>` in a code span is part of the sentence.
       expect(entry.excerptTh.replace(/#include\s*<[\w./]+>|<[\w./]+\.h>/g, ""), key).not.toMatch(/`|\*\*|\]\(|\[#|<\/?[A-Za-z]|\| :?-|\n/);
     }
@@ -96,10 +97,51 @@ describe("buildPreviewRegistry(c-cpp)", () => {
     for (const [key, { href }] of Object.entries(registry)) expect(href === key || (href === "#lexicon" && key.startsWith("lexicon:"))).toBe(true);
   });
 
-  it("survives JSON and stays small on the wire", () => {
+  it("survives JSON, drops unused lesson titleEn, caches only default root, and stays well under budget", () => {
     const json = JSON.stringify(registry);
     expect(JSON.parse(json)).toEqual(registry);
-    expect(gzipSync(json).length).toBeLessThan(120_000);
+    expect(gzipSync(json).length).toBeLessThan(90_000);
+    expect(registry[STAGE0]).not.toHaveProperty("titleEn");
+    expect(buildPreviewRegistry("c-cpp")).toBe(registry);
+  });
+
+  it("stays under 120 KB gzipped and 120 KB raw per page at 165+ lexicon entries (3x scale budget)", () => {
+    const scaled = { ...registry };
+    const template = registry["lexicon:binary"];
+    if (template?.kind !== "lexicon") throw new Error("missing template lexicon entry");
+    const stems = ["semaphore", "mutex", "deadlock", "watchdog", "interrupt", "bootloader", "register", "pipeline", "debounce", "hysteresis", "brownout", "endianness", "alignment", "checksum", "telemetry"];
+    const contexts = ["RTOS", "SPI", "I2C", "UART", "PWM", "DMA", "ADC", "DAC", "CAN", "JTAG", "MMIO", "NVIC", "GPIO", "MQTT", "HTTP"];
+    const roots = ["ละติน แปลว่า ตัวกั้นสัญญาณ", "กรีก แปลว่า จังหวะเวลาคงที่", "ฝรั่งเศส แปลว่า บัฟเฟอร์พักข้อมูล", "อังกฤษ แปลว่า วงจรหน่วงกันแกว่ง", "ละติน แปลว่า เส้นทางส่งคำสั่ง", "เยอรมัน แปลว่า หน้าต่างตรวจขอบเขต", "กรีก แปลว่า พื้นที่หน่วยความจำร่วม", "อังกฤษ แปลว่า สภาวะแรงดันตกชั่วคราว", "ละติน แปลว่า การเรียงลำดับไบต์"];
+    const meanings = ["ควบคุมสิทธิ์เข้าถึงทรัพยากรร่วมของงานหลายเธรด", "ป้องกันการแกว่งของหน้าสัมผัสด้วยช่วงต่างแรงดัน", "ตรวจสอบค่าผิดปกติจากเซนเซอร์ก่อนสั่งเปิดรีเลย์", "จัดวางข้อมูลตามขอบเขตไบต์ของซีพียู 32 บิต", "สลับบริบทการประมวลผลเมื่อเกิดสัญญาณขัดจังหวะ", "ส่งต่อเฟรมข้อมูลแบบไม่บล็อกลูปหลักของบอร์ด", "แยกส่วนรีจิสเตอร์ฮาร์ดแวร์ออกจากตัวแปรสแต็ก", "บีบอัดผลรวมตรวจสอบเพื่อจับข้อมูลเสียหายระหว่างทาง", "ลดสัญญาณรบกวนดิจิทัลบนขารับปุ่มกดแบบแอกทีฟโลว์"];
+    const histories = ["ริเริ่มในงานระบบปฏิบัติการเมนเฟรมทศวรรษ 1960", "พัฒนาต่อยอดในไมโครคอนโทรลเลอร์ตระกูล 8051", "บรรจุในมาตรฐาน POSIX และ C11 สำหรับงานระบบ", "แพร่หลายมากในเฟิร์มแวร์ควบคุมหุ่นยนต์ยุคปี 1990", "กลายเป็นแนวคิดหลักของ ESP-IDF และ FreeRTOS", "ใช้แก้ปัญหาการล็อกบัสในเครือข่ายเซนเซอร์อุตสาหกรรม", "ปรับปรุงจากงานสื่อสารอนุกรมความเร็วสูงในโทรคมนาคม", "พิสูจน์ความถูกต้องในบทปฏิบัติการระบบสมองกลฝังตัว"];
+    const ipaSyllables = ["ˈsɛm.ə", "ˈmjuː.tɛks", "ˈdɛd.lɒk", "ˈwɒtʃ.dɒɡ", "ˌɪn.təˈrʌpt", "ˈbuːt.loʊ", "ˈrɛdʒ.ɪs", "ˈpaɪp.laɪn", "diːˈbaʊns", "ˌhɪs.təˈriː", "ˈbraʊn.aʊt", "ˈɛn.di.ən"];
+    const thPhonetics = ["เซม-อะ-ฟอร์", "มิว-เทกซ์", "เดด-ล็อก", "วอตช์-ด็อก", "อิน-เทอ-รัปต์", "บูต-โหลด", "เร-จิส-เตอร์", "ไปป์-ไลน์", "ดี-เบานซ์", "ฮิส-เทอ-รี-ซิส", "บราวน์-เอาต์", "เอน-เดียน-เนส"];
+    const existing = ofKind("lexicon").length;
+    const needed = Math.max(0, 165 - existing);
+    for (let i = 0; i < needed; i++) {
+      const stem = stems[i % stems.length] ?? "term";
+      const ctx = contexts[(i * 7 + Math.floor(i / stems.length)) % contexts.length] ?? "IO";
+      const id = `${stem}-${ctx.toLowerCase()}-${i}`;
+      scaled[`lexicon:${id}`] = {
+        ...template,
+        id,
+        termEn: `${stem} ${ctx} #${i}`,
+        ipa: `/${ipaSyllables[(i * 5) % ipaSyllables.length]}.${ctx.toLowerCase()}.${i}/`,
+        thaiPhonetic: `${thPhonetics[(i * 5) % thPhonetics.length]}-${ctx}-${i}`,
+        literalRootTh: `${roots[(i * 4 + 1) % roots.length]} (${stem} ${ctx})`,
+        csMeaningTh: `${meanings[(i * 7 + 2) % meanings.length]} ในบริบท ${ctx} และ ${stem} ระดับปฏิบัติการ ${i + 1}`,
+        historyNoteTh: `${histories[(i * 3 + 5) % histories.length]} สำหรับกลไก ${stem} บน ${ctx}`,
+      };
+    }
+    const pages = [
+      ...lessonParams().map((p) => loadLesson(p.lang, p.track, p.lesson).mdxPath),
+      ...historyParams().map((p) => historyPath(p.lang, p.story)),
+    ].map((path) => ({ path, mdx: readFileSync(join(LANGUAGES_ROOT, path), "utf8") }));
+    expect(Object.keys(scaled).filter((k) => k.startsWith("lexicon:")).length).toBeGreaterThanOrEqual(165);
+    expect(gzipSync(JSON.stringify(scaled)).length).toBeLessThan(120_000);
+    for (const { path, mdx } of pages) {
+      expect(Buffer.byteLength(JSON.stringify(pickPagePreviewRegistry(scaled, path, mdx))), path).toBeLessThan(120_000);
+    }
   });
 });
 
@@ -241,6 +283,10 @@ describe("excerptOf", () => {
       '<FlowDiagram\n  title="x"\n  steps={[{ id: "a", label: "i < 5" }]}\n  edges={[{ from: "a", to: "a", label: "-> วน" }]}\n/>',
       '<TimingDiagram\n  title="x"\n  signals={[{ name: "LED", levels: [{ at: 0, high: true }] }]} />',
       '<PinoutWiringDiagram\n  title="x"\n  connections={[\n    { gpio: "GPIO 23", role: "OUTPUT", component: "LED" },\n  ]}\n/>',
+      '<StepWalkthrough\n  title="ก้าว"\n  code={"a -> b /> {"}\n  steps={[{ titleTh: "เริ่ม", stateSummaryTh: "x=1", explanationTh: "อธิบาย" }]}\n/>',
+      '<CompareCode\n  title="เทียบ"\n  left={{ labelTh: "ซ้าย", code: "a /> b", noteTh: "เก่า" }}\n  right={{ labelTh: "ขวา", code: "c", noteTh: "ใหม่" }}\n/>',
+      '<CodeAnatomy\n  title="ชำแหละ"\n  code={"int x = 1;"}\n  parts={[{ id: "x", token: "x", line: 1, roleTh: "ตัวแปร", detailTh: "บน Stack" }]}\n  lifelines={[{ name: "x", scopeTh: "main", bornLine: 1, endLine: 1 }]}\n/>',
+      '<IpoPlanner\n  title="แผน"\n  promptTh="จัดกลุ่ม"\n  items={[{ id: "i1", labelTh: "ปุ่ม", bucket: "input" }]}\n/>',
     ]) {
       expect(excerptOf(`## ข [#x]\n\nก่อนภาพ\n\n${diagram}\n\nหลังภาพ`), diagram).toBe("ก่อนภาพ หลังภาพ");
       expect(excerptOf(`${diagram}\n\nหลังภาพ`), diagram).toBe("หลังภาพ");

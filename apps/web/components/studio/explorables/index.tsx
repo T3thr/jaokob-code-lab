@@ -2,13 +2,16 @@
 
 import { type ComponentType, createContext, type ReactNode, useContext } from "react";
 import type { ClientLesson } from "../types";
+import { AdcPwmI2c } from "./AdcPwmI2c";
 import { BitsAndAscii } from "./BitsAndAscii";
 import { BitsAndOhms } from "./BitsAndOhms";
 import { BitwiseLeds } from "./BitwiseLeds";
 import { BranchPath } from "./BranchPath";
 import { CallStack } from "./CallStack";
 import { FsmTimeline } from "./FsmTimeline";
-import { Preview } from "./Preview";
+import { IsrLatency } from "./IsrLatency";
+import { L298nHbridge } from "./L298nHbridge";
+import { MultifileLinker } from "./MultifileLinker";
 import { ProtocolFrame } from "./ProtocolFrame";
 import { StackHeap } from "./StackHeap";
 import { StdinBuffer } from "./StdinBuffer";
@@ -21,11 +24,14 @@ const EXPLORABLES: Record<VisualizerKind, ComponentType> = {
   "stdin-buffer": StdinBuffer,
   "branch-path": BranchPath,
   "call-stack": CallStack,
+  "multifile-linker": MultifileLinker,
   "bits-and-ohms": BitsAndOhms,
   "stack-heap": StackHeap,
   "bitwise-leds": BitwiseLeds,
   "fsm-timeline": FsmTimeline,
-  "isr-latency": () => <Preview kind="isr-latency" />,
+  "isr-latency": IsrLatency,
+  "l298n-hbridge": L298nHbridge,
+  "adc-pwm-i2c": AdcPwmI2c,
   "protocol-frame": ProtocolFrame,
 };
 

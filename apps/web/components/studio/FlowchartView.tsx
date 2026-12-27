@@ -475,7 +475,7 @@ function Shape({
 }) {
   const condition = isCondition(node);
   const pointed = condition || node.kind === "switch";
-  const pill = node.kind === "start" || node.kind === "end" || node.kind === "case";
+  const pill = node.kind === "start" || node.kind === "end" || node.kind === "case" || node.kind === "label";
   const look = {
     fill: state === "current" ? paint.tint : pill ? paint.raised : paint.surface,
     stroke: state === "current" ? paint.accent : state === "skipped" ? paint.line : pointed ? paint.high : paint.muted,

@@ -17,6 +17,7 @@ import {
   useState,
 } from "react";
 import { ExecutionFlowView } from "./ExecutionFlowView";
+import { MachineTheater } from "./MachineTheater";
 
 const PLAY_MS = 800;
 
@@ -238,6 +239,10 @@ export interface MemoryViewProps {
   bits?: boolean;
   /** Shares the step with another view; its owner sets it back to null for a new result. */
   trace?: TraceStep;
+  /** Stage index controls whether MachineTheater starts open (-1..2) or collapsed (3+). */
+  stageNumber?: number;
+  /** Selects ESP32 IoT topology when true, Standard C topology when false. */
+  circuit?: boolean;
   /**
    * The 1-based source line of the step on show, for CodeEditor's `activeLine`; null when there is
    * no step to stand on and when the view unmounts.
@@ -252,7 +257,15 @@ export interface MemoryViewProps {
  * globals, every value's bytes, ASCII and (with `bits`) the bit pattern of the Bitwise Trace.
  * What a step wrote is marked against the step before it.
  */
-export function MemoryView({ result, bits = false, trace, onStepLineChange, onInspect }: MemoryViewProps) {
+export function MemoryView({
+  result,
+  bits = false,
+  trace,
+  stageNumber = 0,
+  circuit,
+  onStepLineChange,
+  onInspect,
+}: MemoryViewProps) {
   const own = useState<number | null>(null);
   const [at, setAt] = trace ?? own;
   const [playing, setPlaying] = useState(false);
@@ -396,6 +409,13 @@ export function MemoryView({ result, bits = false, trace, onStepLineChange, onIn
           .reverse()}
       </section>
       <ExecutionFlowView result={result} index={index} onSelectStep={go} bits={bits} />
+      <MachineTheater
+        step={step}
+        stepIndex={index}
+        totalSteps={last + 1}
+        circuit={circuit ?? bits}
+        defaultOpen={stageNumber <= 2}
+      />
       <Heap snapshot={snapshot} previous={previous} bits={bits} />
       <Variables
         title="ตัวแปร global"

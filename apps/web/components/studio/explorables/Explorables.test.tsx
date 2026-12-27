@@ -9,7 +9,7 @@ import { MentalModelContext, MentalModelExplorer, MentalModelSlot, type Visualiz
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const KINDS = VisualizerKindSchema.options;
-const PREVIEWS: VisualizerKind[] = ["isr-latency"];
+const PREVIEWS: VisualizerKind[] = [];
 const INTERACTIVE = KINDS.filter((kind) => !PREVIEWS.includes(kind));
 
 let root: Root | null = null;
@@ -51,8 +51,9 @@ const drawing = (i = 0) => document.querySelectorAll("svg[role=img] > title")[i]
 const page = () => document.body.textContent ?? "";
 
 describe("every explorable", () => {
-  it("covers all 9 interactive kinds and the remaining preview", () => {
-    expect(INTERACTIVE).toHaveLength(9);
+  it("covers all 13 interactive kinds with 0 previews", () => {
+    expect(INTERACTIVE).toHaveLength(13);
+    expect(PREVIEWS).toHaveLength(0);
   });
 
   it.each(KINDS)("%s stays labelled, NaN-free and dash-free through every control", (kind) => {
@@ -61,6 +62,13 @@ describe("every explorable", () => {
       const html = document.body.innerHTML;
       expect(html).not.toMatch(/NaN|undefined|Infinity|\u2014/);
       expect(html).not.toMatch(/#[0-9a-f]{3,8}\b(?=["; ])/i);
+      const clone = document.body.cloneNode(true) as HTMLElement;
+      for (const codeEl of clone.querySelectorAll("code")) codeEl.remove();
+      const plainText = (clone.textContent ?? "").replaceAll("!=", "");
+      expect(plainText, kind).not.toContain("!");
+      for (const svgNode of document.querySelectorAll("svg text, svg title")) {
+        expect((svgNode.textContent ?? "").replaceAll("!=", ""), kind).not.toContain("!");
+      }
       expect(status().length).toBeGreaterThan(10);
       for (const svg of document.querySelectorAll("svg[role=img]")) {
         const title = document.getElementById(svg.getAttribute("aria-labelledby") ?? "");
@@ -313,6 +321,72 @@ describe("protocol-frame", () => {
     expect(status()).toContain("1000UL << shift");
     expect(status()).toContain("8,000");
     expect(drawing()).toContain("Exponential Backoff");
+  });
+});
+
+describe("isr-latency", () => {
+  it("warns on tick budget overrun, missing IRAM_ATTR, non-volatile flag, and race condition caveat", () => {
+    mount("isr-latency");
+    expect(status()).toContain("ปลอดภัย");
+    expect(status()).toContain("race condition");
+    expect(status()).toContain("critical section");
+    press("1200 µs");
+    expect(status()).toContain("เกินงบ");
+    press("IRAM_ATTR: เปิดอยู่");
+    expect(status()).toContain("Flash");
+    press("volatile: เปิดอยู่");
+    expect(status()).toContain("ไม่มี volatile");
+  });
+});
+
+describe("l298n-hbridge", () => {
+  it("switches H-Bridge states, clarifies discrete Q1+Q3 shoot-through, and tracks flyback diode safety", () => {
+    mount("l298n-hbridge");
+    expect(status()).toContain("หมุนตามเข็ม");
+    press("CCW 0/1");
+    expect(status()).toContain("หมุนทวนเข็ม");
+    press("Brake 1/1");
+    expect(status()).toContain("เบรกไฟฟ้า");
+    press("Shoot-Through");
+    expect(status()).toContain("ลัดวงจร");
+    expect(status()).toContain("Discrete H-Bridge");
+    expect(status()).toContain("Short Brake");
+    press("Flyback Diode: ต่อครบ (ปลอดภัย)");
+    expect(status()).toContain("ถอด Flyback Diode");
+    expect(document.body.textContent).not.toContain("No flyback!");
+  });
+});
+
+describe("adc-pwm-i2c", () => {
+  it("maps 12-bit ADC to flat/pulsed PWM waveforms, labels GPIO 26 as ADC2, and raises WiFi conflict", () => {
+    mount("adc-pwm-i2c");
+    expect(status()).toContain("2048/4095");
+    expect(document.querySelector('[data-pwm-wave="pulse"]')).not.toBeNull();
+    slide(0);
+    expect(document.querySelector('[data-pwm-wave="low"]')).not.toBeNull();
+    slide(4095);
+    expect(status()).toContain("100%");
+    expect(document.querySelector('[data-pwm-wave="high"]')).not.toBeNull();
+    press("GPIO 26 (ADC2)");
+    expect(document.querySelector("svg")?.textContent).toContain("ADC2 4095");
+    expect(document.querySelector("svg")?.textContent).not.toContain("ADC1 4095");
+    press("Wi-Fi: ปิดอยู่");
+    expect(status()).toContain("ข้อขัดแย้งฮาร์ดแวร์");
+    expect(drawing()).toContain("ข้อขัดแย้ง ADC2");
+    expect(document.querySelector('[data-pwm-wave="low"]')).not.toBeNull();
+  });
+});
+
+describe("multifile-linker", () => {
+  it("simulates include guards, static vs extern, and ODR duplicate symbols", () => {
+    mount("multifile-linker");
+    expect(status()).toContain("external linkage");
+    press("static int count");
+    expect(status()).toContain("internal linkage");
+    press("duplicate (ODR)");
+    expect(status()).toContain("duplicate symbol");
+    press("#ifndef guard: เปิดอยู่");
+    expect(status()).toContain("redefinition");
   });
 });
 

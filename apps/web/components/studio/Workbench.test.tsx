@@ -1281,4 +1281,144 @@ describe("<Workbench /> multi-file tabs & LiveTerminal label fix (Wave 22)", () 
     await act(async () => button(host, /^รัน/).click());
     expect(runner.run.mock.calls[0]?.[0].hardwareInputs?.httpRequests).toEqual(httpRequests);
   });
+
+  it("ignores Blynk mentions in comments when deciding whether to show Blynk controls (EC1)", async () => {
+    const { lesson } = loadLesson("c-cpp", "nu-303203", "stage-09-lab08-thingspeak-cloud");
+    const commented = "// unlike Blynk.begin()\n/* Blynk.virtualWrite(V0, 1); */\nvoid setup() {}\nvoid loop() {}\n";
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () =>
+      root?.render(
+        <Workbench
+          lessonKey="c-cpp/nu-303203/ec1-comment"
+          lesson={toClientLesson(lesson)}
+          starterCode={commented}
+          onCodeChange={() => {}}
+          onResult={() => {}}
+          onChecked={() => {}}
+          focusPin={null}
+        />,
+      ),
+    );
+    const blynkPanel = () => host.querySelector('fieldset[aria-label="แผงจำลองคำสั่ง Blynk"]');
+    expect(blynkPanel()).toBeNull();
+    type(host, "#include <BlynkSimpleEsp32.h>\nvoid setup() {}\nvoid loop() {}\n");
+    expect(blynkPanel()).not.toBeNull();
+  });
+});
+
+describe("<Workbench /> Progressive De-Scaffolding, strictWarnings & exerciseTag (FR-P35-DESCAF-001)", () => {
+  const errResult = (request: RunRequest): RunResult => ({
+    ...emptyResult(request),
+    diagnostics: [{ severity: "error", code: "undeclared", message: "undeclared identifier 'x'", line: 2, column: 3 }],
+  });
+  const chooseEngine = (host: HTMLElement, label: RegExp) =>
+    act(async () =>
+      [...host.querySelectorAll("label")].find((l) => label.test(l.textContent ?? ""))?.querySelector("input")?.click(),
+    );
+
+  it("Stage 0 (full): expands Thai Compiler Doctor under raw diagnostics with no production banner", async () => {
+    runner.run.mockImplementationOnce(async (req) => errResult(req));
+    const host = await mount("university-c", "stage-00-binary-ascii-stdio");
+    expect(host.querySelector('[data-slot="production-banner"]')).toBeNull();
+    await act(async () => button(host, /^รัน/).click());
+    expect(host.querySelector('ul[aria-label="ข้อความจากตัวแปลภาษา"]')?.textContent).toContain("undeclared identifier 'x'");
+    const doctor = host.querySelector('[data-slot="compiler-doctor"]');
+    expect(doctor?.tagName).toBe("SECTION");
+    expect(doctor?.getAttribute("data-band")).toBe("full");
+    expect(doctor?.textContent).toContain("เกิดอะไรขึ้น");
+    expect(doctor?.textContent).toContain("ทำไมเครื่องถึงงง");
+    expect(doctor?.textContent).toContain("ลองตรวจ 2 จุดนี้");
+
+    clang.run.mockImplementationOnce(async (req) => emptyResult(req));
+    await chooseEngine(host, /Clang WASM/);
+    await act(async () => button(host, /^รัน/).click());
+    expect(clang.run.mock.calls[0]?.[0].strictWarnings).toBeUndefined();
+  });
+
+  it("Stage 3 (guided): shows raw diagnostics first and collapses Thai Compiler Doctor in details", async () => {
+    runner.run.mockImplementationOnce(async (req) => errResult(req));
+    const host = await mount("university-c", "stage-03-loops-and-modular-atm");
+    expect(host.querySelector('[data-slot="production-banner"]')).toBeNull();
+    await act(async () => button(host, /^รัน/).click());
+    const raw = host.querySelector('ul[aria-label="ข้อความจากตัวแปลภาษา"]');
+    const doctor = host.querySelector('details[data-slot="compiler-doctor"]') as HTMLDetailsElement;
+    expect(raw?.textContent).toContain("undeclared identifier 'x'");
+    expect(doctor).not.toBeNull();
+    expect(doctor.dataset.band).toBe("guided");
+    expect(doctor.open).toBe(false);
+    expect(raw && doctor && raw.compareDocumentPosition(doctor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("Stage 6 C (production): shows Clang -Wall -Wextra banner and sets strictWarnings on Clang RunRequest", async () => {
+    const host = await mount("university-c", "stage-06-linked-list-stack-queue");
+    expect(host.querySelector('[data-slot="production-banner"]')?.textContent).toContain("โหมดมาตรฐานงานจริง: Clang -Wall -Wextra");
+    clang.run.mockImplementationOnce(async (req) => errResult(req));
+    await chooseEngine(host, /Clang WASM/);
+    await act(async () => button(host, /^รัน/).click());
+    expect(clang.run.mock.calls[0]?.[0].strictWarnings).toBe(true);
+    const doctor = host.querySelector('details[data-slot="compiler-doctor"]') as HTMLDetailsElement;
+    expect(doctor.dataset.band).toBe("production");
+    expect(doctor.open).toBe(false);
+  });
+
+  it("nu-303203 Stage 9 shows production banner only at Tier 3", async () => {
+    const { lesson, starterCode } = loadLesson("c-cpp", "nu-303203", "stage-09-lab08-thingspeak-cloud");
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    const render = (tier: MasteryTier) =>
+      act(async () =>
+        root?.render(
+          <DepthContext value={tier}>
+            <Workbench
+              lessonKey="c-cpp/nu-303203/s9"
+              lesson={toClientLesson(lesson)}
+              starterCode={starterCode}
+              onCodeChange={() => {}}
+              onResult={() => {}}
+              onChecked={() => {}}
+              focusPin={null}
+            />
+          </DepthContext>,
+        ),
+      );
+    await render(2);
+    expect(host.querySelector('[data-slot="production-banner"]')).toBeNull();
+    await render(3);
+    expect(host.querySelector('[data-slot="production-banner"]')?.textContent).toBe("โหมดมาตรฐานงานจริง");
+  });
+
+  it("renders crisp exerciseTag badges for legacy-debug and spec-only exercises", async () => {
+    const { lesson, starterCode } = loadLesson("c-cpp", "university-c", "stage-06-linked-list-stack-queue");
+    const client = {
+      ...toClientLesson(lesson),
+      exercises: [
+        { id: "leg", kind: "drill" as const, exerciseTag: "legacy-debug" as const, titleTh: "บั๊กเก่า", minTier: 1 as const, starterCode: "int main(void){}" },
+        { id: "spc", kind: "challenge" as const, exerciseTag: "spec-only" as const, titleTh: "สเปกเปล่า", minTier: 1 as const, starterCode: "int main(void){}" },
+      ],
+    };
+    const host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () =>
+      root?.render(
+        <Workbench
+          lessonKey="c-cpp/university-c/tags"
+          lesson={client}
+          starterCode={starterCode}
+          onCodeChange={() => {}}
+          onResult={() => {}}
+          onChecked={() => {}}
+          focusPin={null}
+        />,
+      ),
+    );
+    const tabs = [...host.querySelectorAll<HTMLButtonElement>('[aria-label="แท็บงานบนโต๊ะทดลอง"] [role="tab"]')];
+    await act(async () => tabs.find((t) => t.textContent === "แบบฝึก 1")?.click());
+    expect(host.querySelector('[data-slot="exercise-tag"][data-tag="legacy-debug"]')?.textContent).toBe("ซ่อมโค้ดเก่า (Legacy Debug)");
+    await act(async () => tabs.find((t) => t.textContent === "แบบฝึก 2")?.click());
+    expect(host.querySelector('[data-slot="exercise-tag"][data-tag="spec-only"]')?.textContent).toBe("โจทย์ตามสเปก (Spec-Only)");
+  });
 });

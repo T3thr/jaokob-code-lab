@@ -18,8 +18,9 @@ import { resolveContentLink } from "./lesson-links";
 import { previewKey } from "./preview-key";
 
 /** Characters of a page intro, and of each section: there are ten sections to a page. */
-const EXCERPT_MAX = 260;
-const SECTION_EXCERPT_MAX = 180;
+const EXCERPT_MAX = 200;
+const SECTION_EXCERPT_MAX = 120;
+const defaultRegistryCache = new Map<string, PreviewRegistry>();
 
 export type LexiconPreview = { kind: "lexicon"; href: string } & Pick<
   LexiconEntry,
@@ -33,7 +34,6 @@ export interface LessonPreview {
   kind: "lesson";
   href: string;
   titleTh: string;
-  titleEn: string;
   stageNumber: number;
   trackTitleTh: string;
   /** Set on a `#section` entry, absent on the lesson's own. */
@@ -165,6 +165,10 @@ function outline(path: string, root: string) {
 }
 
 export function buildPreviewRegistry(lang: string, root = LANGUAGES_ROOT): PreviewRegistry {
+  if (root === LANGUAGES_ROOT) {
+    const cached = defaultRegistryCache.get(lang);
+    if (cached) return cached;
+  }
   const registry: PreviewRegistry = {};
   const language = loadLanguage(lang, root);
 
@@ -188,7 +192,6 @@ export function buildPreviewRegistry(lang: string, root = LANGUAGES_ROOT): Previ
       const shared = {
         kind: "lesson",
         titleTh: lesson.titleTh,
-        titleEn: lesson.titleEn,
         stageNumber: lesson.stageNumber,
         trackTitleTh: track.titleTh,
       } as const;
@@ -209,6 +212,7 @@ export function buildPreviewRegistry(lang: string, root = LANGUAGES_ROOT): Previ
     for (const { hash, ...section } of sections)
       registry[page + hash] = { kind: "history", titleTh: title, ...section, href: page + hash };
   }
+  if (root === LANGUAGES_ROOT) defaultRegistryCache.set(lang, registry);
   return registry;
 }
 
