@@ -112,6 +112,8 @@ for (const [stage, slug] of [
   "stage-04-struct-tables-callbacks",
   "stage-05-isr-relay-motor",
   "stage-06-adc1-pwm-lcd-serial",
+  "stage-07-networked-iot-protocols",
+  "stage-08-iot-debug-professor-defense",
 ].entries()) {
   test(`Stage ${stage}: 4 to 6 sub-lessons, a core that is never folded, and no overflow in the dark`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem("theme", "dark"));

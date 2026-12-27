@@ -99,7 +99,7 @@ describe("buildPreviewRegistry(c-cpp)", () => {
   it("survives JSON and stays small on the wire", () => {
     const json = JSON.stringify(registry);
     expect(JSON.parse(json)).toEqual(registry);
-    expect(gzipSync(json).length).toBeLessThan(80_000);
+    expect(gzipSync(json).length).toBeLessThan(120_000);
   });
 });
 
@@ -112,7 +112,7 @@ describe("pickPagePreviewRegistry (W11-02)", () => {
   const pick = (mdx: string) => pickPagePreviewRegistry(registry, STAGE0_MDX, mdx);
 
   it("keeps every c-cpp page under 120 KB of raw JSON", () => {
-    expect(pages).toHaveLength(24);
+    expect(pages).toHaveLength(30);
     for (const { path, mdx } of pages) {
       const size = Buffer.byteLength(JSON.stringify(pickPagePreviewRegistry(registry, path, mdx)));
       expect(size, path).toBeGreaterThan(2);

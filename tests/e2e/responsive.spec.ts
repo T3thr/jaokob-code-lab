@@ -74,6 +74,8 @@ const LESSONS = [
   "/learn/c-cpp/university-c/stage-04-arrays-strings-pointers",
   "/learn/c-cpp/university-c/stage-05-heap-recursion-files",
   "/learn/c-cpp/university-c/stage-06-linked-list-stack-queue",
+  "/learn/c-cpp/university-c/stage-07-multifile-projects-defensive-c",
+  "/learn/c-cpp/university-c/stage-08-real-world-debug-defense",
   IOT_STAGE0,
   "/learn/c-cpp/iot/stage-01-types-and-memory",
   IOT_STAGE2,
@@ -81,6 +83,8 @@ const LESSONS = [
   "/learn/c-cpp/iot/stage-04-struct-tables-callbacks",
   "/learn/c-cpp/iot/stage-05-isr-relay-motor",
   "/learn/c-cpp/iot/stage-06-adc1-pwm-lcd-serial",
+  "/learn/c-cpp/iot/stage-07-networked-iot-protocols",
+  "/learn/c-cpp/iot/stage-08-iot-debug-professor-defense",
   "/learn/c-cpp/nu-303203/stage-00-c-foundations-ascii",
   "/learn/c-cpp/nu-303203/stage-01-lab01-stdio-atm",
   "/learn/c-cpp/nu-303203/stage-02-lab02-conditions-grade",
@@ -90,6 +94,8 @@ const LESSONS = [
   "/learn/c-cpp/nu-303203/stage-06-lab05-relay-serial",
   "/learn/c-cpp/nu-303203/stage-07-lab06-l298n-motor-pwm-lcd",
   "/learn/c-cpp/nu-303203/stage-08-lab07-ldr-adc-lux-lcd",
+  "/learn/c-cpp/nu-303203/stage-09-lab08-thingspeak-cloud",
+  "/learn/c-cpp/nu-303203/stage-10-lab09-blynk-iot",
 ];
 
 for (const path of LESSONS) {

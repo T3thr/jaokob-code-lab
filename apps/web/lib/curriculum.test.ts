@@ -33,16 +33,16 @@ const status = (run: () => unknown) => {
 };
 
 describe("dynamic discovery of content/languages", () => {
-  it("finds c-cpp with its 23 lessons on 3 tracks and skips _template, dotfiles and symlinks", () => {
+  it("finds c-cpp with its 29 lessons on 3 tracks and skips _template, dotfiles and symlinks", () => {
     mkdirSync(join(root, ".hidden"));
     mkdirSync(join(root, "Not_A_Slug"));
     symlinkSync(join(root, "c-cpp"), join(root, "linked-lang"));
     expect(listLanguages(root)).toEqual(["c-cpp"]);
-    expect(lessonParams(root)).toHaveLength(23);
+    expect(lessonParams(root)).toHaveLength(29);
     expect(lessonParams(root).map((p) => p.track)).toEqual([
-      ...Array(7).fill("university-c"),
-      ...Array(7).fill("iot"),
-      ...Array(9).fill("nu-303203"),
+      ...Array(9).fill("university-c"),
+      ...Array(9).fill("iot"),
+      ...Array(11).fill("nu-303203"),
     ]);
     expect(historyParams(root)).toEqual([{ lang: "c-cpp", story: "00-silicon-to-c" }]);
   });
@@ -60,9 +60,9 @@ describe("dynamic discovery of content/languages", () => {
     expect(bundle.starterCode).toContain("void setup()");
     expect(bundle.lexicon.map((e) => e.id)).toEqual(bundle.lesson.layers.lexicon);
     expect(bundle.unlockCards.map((c) => c.id)).toEqual(["CARD-HW-RESISTOR-220", "CARD-TYPE-BIT-BYTE"]);
-    expect(bundle.trackLessons.map((l) => l.stageNumber)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(bundle.trackLessons.map((l) => l.stageNumber)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
     expect(bundle.mdxPath).toBe("c-cpp/tracks/iot/modules/stage-00-silicon-and-binary/lesson.mdx");
-    expect(loadCards("c-cpp", root)).toHaveLength(25);
+    expect(loadCards("c-cpp", root)).toHaveLength(30);
   });
 });
 

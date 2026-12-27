@@ -69,12 +69,16 @@ const lessons = readYaml("language.yaml").trackIds.flatMap((trackId) => {
           checks: exercise.deterministicChecks,
           lab,
           starter: codeOf(exercise, "starter"),
+          starterFiles: exercise.files,
           solution: codeOf(exercise, "solution"),
+          solutionFiles: exercise.solutionFiles ?? exercise.files,
         })),
       warmup: lesson.primmWarmup,
       lab,
       solution: read(`${dir}/solution.${CODE_EXT[profile]}`),
+      solutionFiles: lab.solutionFiles ?? lab.files,
       starter: read(`${dir}/${lab.starterCodePath}`),
+      starterFiles: lab.files,
     };
   });
 });
@@ -90,15 +94,46 @@ const serialLines = (stdout) => {
   return lines;
 };
 
-/** The run a circuit check describes: its id's bench scenario plus the bytes waiting on the Serial port. */
-const hardwareInputs = (check) => ({ ...benchScenario(check.id), serialInput: check.serialInput });
+/** The run a circuit check describes: its id's bench scenario plus Serial and optional network inputs. */
+const hardwareInputs = (check) => ({
+  ...benchScenario(check.id),
+  serialInput: check.serialInput,
+  ...(check.blynkInputs && { blynkInputs: check.blynkInputs }),
+  ...(check.httpRequests && { httpRequests: check.httpRequests }),
+});
 
 /** Runs one check the way the Studio will: stdin for standard-c, hardwareInputs() for arduino-esp32. */
-function execute(sourceCode, profile, check, compatMode) {
-  const request = { executionProfile: profile, sourceCode, compatMode };
+function execute(sourceCode, profile, check, compatMode, files) {
+  const request = {
+    executionProfile: profile,
+    sourceCode,
+    compatMode,
+    ...(files && Object.keys(files).length > 0 && { files }),
+  };
   return profile === "standard-c"
     ? runCpp({ ...request, stdin: check.stdin })
     : runCpp({ ...request, hardwareInputs: hardwareInputs(check) });
+}
+
+function matchNetworkExpect(events, rule) {
+  const matching = events.filter(
+    (e) =>
+      e.protocol === rule.protocol &&
+      e.action === rule.action &&
+      (rule.target === undefined || e.target === rule.target) &&
+      (rule.valueContains === undefined || (e.payload ?? "").includes(rule.valueContains)) &&
+      (rule.field === undefined || e.field === rule.field) &&
+      (rule.status === undefined || e.status === rule.status),
+  );
+  const min = rule.minCount ?? 1;
+  if (matching.length < min) return false;
+  if (rule.maxCount !== undefined && matching.length > rule.maxCount) return false;
+  if (
+    rule.forbidWarning !== undefined &&
+    events.some((e) => e.protocol === rule.protocol && e.warningCode === rule.forbidWarning)
+  )
+    return false;
+  return true;
 }
 
 /** What a check compares, as one object: a pass is a deep-equal with expectedOf(). */
@@ -114,28 +149,33 @@ function observe(result, profile, check, compatMode) {
       result.pinTelemetry.find((p) => p.pin === Number(pin))?.state ?? "UNTOUCHED",
     ]),
   );
-  return {
+  const base = {
     diagnostics,
     serialLines: serialLines(result.stdout),
     pinStates,
   };
+  if (check.networkExpect?.length) {
+    const netEvents = result.networkEvents ?? [];
+    base.networkOk = check.networkExpect.every((rule) => matchNetworkExpect(netEvents, rule));
+  }
+  return base;
 }
 
 function expectedOf(profile, check) {
-  return profile === "standard-c"
-    ? { diagnostics: [], stdout: check.expectedStdout }
-    : {
-        diagnostics: [],
-        serialLines: check.expectedSerialLines,
-        pinStates: check.expectedPinStates,
-      };
+  if (profile === "standard-c") return { diagnostics: [], stdout: check.expectedStdout };
+  return {
+    diagnostics: [],
+    serialLines: check.expectedSerialLines,
+    pinStates: check.expectedPinStates,
+    ...(check.networkExpect?.length && { networkOk: true }),
+  };
 }
 
 /** Every check must pass, inside the step and loop guards. */
-function expectSolved({ solution, profile, compatMode }, checks) {
+function expectSolved({ solution, solutionFiles, profile, compatMode }, checks) {
   for (const check of checks) {
     expect(check.allowedEvidenceTiers).toEqual(["E3"]);
-    const result = execute(solution, profile, check, compatMode);
+    const result = execute(solution, profile, check, compatMode, solutionFiles);
     expect(result.terminatedByGuard, check.id).toBeNull();
     expect(observe(result, profile, check, compatMode), check.id).toEqual(
       expectedOf(profile, check),
@@ -144,10 +184,10 @@ function expectSolved({ solution, profile, compatMode }, checks) {
 }
 
 /** One verdict per check of the untouched starter. */
-const starterVerdicts = ({ starter, profile, compatMode }, checks) =>
+const starterVerdicts = ({ starter, starterFiles, profile, compatMode }, checks) =>
   checks.map((check) =>
     isDeepStrictEqual(
-      observe(execute(starter, profile, check, compatMode), profile, check, compatMode),
+      observe(execute(starter, profile, check, compatMode, starterFiles), profile, check, compatMode),
       expectedOf(profile, check),
     ),
   );
@@ -180,7 +220,7 @@ function benchTrace(pinCommands, { hardwareEvents, ...options }) {
 }
 
 describe("curriculum solutions on @cp/code-runner (E3)", () => {
-  it("discovers 23 lessons on 3 tracks: 7 university-c, 7 iot and 9 nu-303203", () => {
+  it("discovers 29 lessons on 3 tracks: 9 university-c, 9 iot and 11 nu-303203", () => {
     expect(lessons.map((lesson) => lesson.name)).toEqual([
       "university-c/stage-00-binary-ascii-stdio",
       "university-c/stage-01-types-memory-buffer",
@@ -189,6 +229,8 @@ describe("curriculum solutions on @cp/code-runner (E3)", () => {
       "university-c/stage-04-arrays-strings-pointers",
       "university-c/stage-05-heap-recursion-files",
       "university-c/stage-06-linked-list-stack-queue",
+      "university-c/stage-07-multifile-projects-defensive-c",
+      "university-c/stage-08-real-world-debug-defense",
       "iot/stage-00-silicon-and-binary",
       "iot/stage-01-types-and-memory",
       "iot/stage-02-operators-and-bitwise",
@@ -196,6 +238,8 @@ describe("curriculum solutions on @cp/code-runner (E3)", () => {
       "iot/stage-04-struct-tables-callbacks",
       "iot/stage-05-isr-relay-motor",
       "iot/stage-06-adc1-pwm-lcd-serial",
+      "iot/stage-07-networked-iot-protocols",
+      "iot/stage-08-iot-debug-professor-defense",
       "nu-303203/stage-00-c-foundations-ascii",
       "nu-303203/stage-01-lab01-stdio-atm",
       "nu-303203/stage-02-lab02-conditions-grade",
@@ -205,6 +249,8 @@ describe("curriculum solutions on @cp/code-runner (E3)", () => {
       "nu-303203/stage-06-lab05-relay-serial",
       "nu-303203/stage-07-lab06-l298n-motor-pwm-lcd",
       "nu-303203/stage-08-lab07-ldr-adc-lux-lcd",
+      "nu-303203/stage-09-lab08-thingspeak-cloud",
+      "nu-303203/stage-10-lab09-blynk-iot",
     ]);
   });
 
@@ -226,7 +272,7 @@ describe("curriculum solutions on @cp/code-runner (E3)", () => {
 
 describe("exercises[] on @cp/code-runner (E3)", () => {
   it("gives every lesson 4 to 8 runnable exercises (Contract v2, rule 2)", () => {
-    expect(lessons).toHaveLength(9 + 7 + 7);
+    expect(lessons).toHaveLength(9 + 9 + 11);
     for (const { name, exercises: own } of lessons) {
       expect(own.length, name).toBeGreaterThanOrEqual(4);
       expect(own.length, name).toBeLessThanOrEqual(8);
@@ -306,13 +352,26 @@ describe("IoT solution pin traces on the @cp/circuit-sim Virtual Bench", () => {
       // GPIO 2 is a strapping pin: driving it is a documented caution (lesson §8), never a danger.
       const expectedAlerts = lesson.lab.requiredPins.includes(2) ? ["caution:strapping-pin:2"] : [];
       for (const check of lesson.lab.deterministicChecks) {
-        const result = execute(lesson.solution, lesson.profile, check);
+        const result = execute(
+          lesson.solution,
+          lesson.profile,
+          check,
+          lesson.compatMode,
+          lesson.solutionFiles,
+        );
         const { peakMa, alerts } = benchTrace(
           result.pinCommands,
           benchOptions(lesson, check, result),
         );
         expect(alerts, check.id).toEqual(expectedAlerts);
-        for (const led of benchLeds) {
+        const drivenHigh = new Set(
+          result.pinCommands.filter((c) => c.level === "HIGH").map((c) => c.pin),
+        );
+        const ledsToCheck =
+          lesson.lab.benchTier === 3
+            ? benchLeds.filter((led) => drivenHigh.has(led.gpio))
+            : benchLeds;
+        for (const led of ledsToCheck) {
           expect(peakMa[led.gpio], `${check.id} GPIO ${led.gpio}`).toBe(LED_MA[led.ohms]);
         }
       }
@@ -399,6 +458,52 @@ describe("Bench Tier 2 actuators, sensors and LCD as the solutions leave them", 
   });
 });
 
+describe("Bench Tier 3 networked IoT solutions (Stage 7 & Stage 8)", () => {
+  const lessonAt = (name) => iotTrackLessons.find((lesson) => lesson.name === name);
+
+  it("only iot Stage 7 and Stage 8 run on Bench Tier 3", () => {
+    expect(iotTrackLessons.filter((l) => l.lab.benchTier === 3).map((l) => l.name)).toEqual([
+      "iot/stage-07-networked-iot-protocols",
+      "iot/stage-08-iot-debug-professor-defense",
+    ]);
+  });
+
+  it("Stage 7 solution emits verified TLS 8883 MQTT events and responds to HTTP POST /23/on", () => {
+    const s7 = lessonAt("iot/stage-07-networked-iot-protocols");
+    const r1 = execute(s7.solution, s7.profile, s7.lab.deterministicChecks[0], s7.compatMode, s7.solutionFiles);
+    expect(r1.diagnostics).toEqual([]);
+    expect(r1.networkEvents?.some((e) => e.protocol === "mqtt" && e.action === "setServer" && e.secure === true)).toBe(true);
+    expect(r1.networkEvents?.some((e) => e.warningCode === "mqtt-plaintext-1883" || e.warningCode === "tls-insecure")).toBe(false);
+
+    const postOn = s7.lab.deterministicChecks.find((c) => c.id.startsWith("webserver-led-on"));
+    const r2 = execute(s7.solution, s7.profile, postOn, s7.compatMode, s7.solutionFiles);
+    expect(r2.diagnostics).toEqual([]);
+    expect(r2.networkEvents?.some((e) => e.protocol === "http" && e.action === "send" && e.status === 200 && e.payload === "LED23=ON")).toBe(true);
+  });
+
+  it("Stage 7 blynk-timer-nonblock processes blynkInputs without blynk-flood-rate-limit", () => {
+    const s7 = lessonAt("iot/stage-07-networked-iot-protocols");
+    const ex = s7.exercises.find((e) => e.name.endsWith("#blynk-timer-nonblock"));
+    const r = execute(ex.solution, ex.profile, ex.checks[0], ex.compatMode, ex.solutionFiles);
+    expect(r.diagnostics).toEqual([]);
+    expect(r.networkEvents?.filter((e) => e.protocol === "blynk" && e.action === "virtualWrite" && e.target === "V1")).toHaveLength(1);
+    expect(r.networkEvents?.some((e) => e.warningCode === "blynk-flood-rate-limit")).toBe(false);
+  });
+
+  it("Stage 8 solution clears adc2-wifi-conflict and tls-insecure while starter triggers them", () => {
+    const s8 = lessonAt("iot/stage-08-iot-debug-professor-defense");
+    const check = s8.lab.deterministicChecks[0];
+    const starterRun = execute(s8.starter, s8.profile, check, s8.compatMode, s8.starterFiles);
+    const starterWarns = starterRun.diagnostics.map((d) => d.code);
+    expect(starterWarns).toContain("adc2-wifi-conflict");
+    expect(starterWarns).toContain("tls-insecure");
+
+    const solRun = execute(s8.solution, s8.profile, check, s8.compatMode, s8.solutionFiles);
+    expect(solRun.diagnostics).toEqual([]);
+    expect(solRun.networkEvents?.some((e) => e.protocol === "mqtt" && e.action === "publish" && e.secure === true)).toBe(true);
+  });
+});
+
 describe("NU 303203 dual-board sketches on Bench Tier 2 (FR-P26-SCH-001)", () => {
   it("A0 follows POT-1 at 10 bits, analogWrite spins the L298N and the LCD answers", () => {
     const { in1, in2, ena } = BENCH_TIER2.motor;
@@ -442,18 +547,19 @@ void loop() {
   });
 });
 
-describe("nu-303203 Stage 5 to 8 on the Virtual Bench (FR-P26-NU-002)", () => {
-  const TIERS = [1, 2, 2, 2];
+describe("nu-303203 Stage 5 to 10 on the Virtual Bench (FR-P26-NU-002 & FR-P3-NU-001)", () => {
+  const TIERS = [1, 2, 2, 2, 3, 3];
   const STRAPPING = [0, 2, 12, 15];
-  const benchAfter = ({ lab, solution, profile, compatMode }, check) => {
-    const result = execute(solution, profile, check, compatMode);
+  const benchAfter = ({ lab, solution, solutionFiles, profile, compatMode }, check) => {
+    const result = execute(solution, profile, check, compatMode, solutionFiles);
     return simulateBench(result.pinCommands, benchOptions({ lab }, check, result)).tier2;
   };
-  const lessonAt = (stage) => nuCircuitLessons.find((lesson) => lesson.name.includes(`/stage-0${stage}-`));
+  const lessonAt = (stage) =>
+    nuCircuitLessons.find((lesson) => lesson.name.includes(`/stage-${String(stage).padStart(2, "0")}-`));
   const exerciseAt = (id) => nuCircuitLessons.flatMap((l) => l.exercises).find((e) => e.name.endsWith(`#${id}`));
   const checkOf = (checks, prefix) => checks.find((check) => check.id.startsWith(prefix));
 
-  it("starts on Bench Tier 1, then moves to Tier 2, on the diagrams the IoT track already ships", () => {
+  it("starts on Bench Tier 1, then moves to Tier 2 and Tier 3, on the diagrams the IoT track already ships", () => {
     expect(nuCircuitLessons.map((lesson) => lesson.lab.benchTier)).toEqual(TIERS);
     for (const { name, lab } of nuCircuitLessons) {
       expect(lab.diagramPath.split("/").at(-1), name).toBe(
@@ -474,7 +580,7 @@ describe("nu-303203 Stage 5 to 8 on the Virtual Bench (FR-P26-NU-002)", () => {
       const lit = new Set();
       for (const run of runs) {
         for (const check of run.checks) {
-          const result = execute(run.solution, run.profile, check, run.compatMode);
+          const result = execute(run.solution, run.profile, check, run.compatMode, run.solutionFiles);
           const { peakMa, alerts } = benchTrace(result.pinCommands, benchOptions(run, check, result));
           const strapped = result.pinCommands.map((c) => c.pin).filter((pin) => STRAPPING.includes(pin));
           expect(alerts, check.id).toEqual(
@@ -490,8 +596,13 @@ describe("nu-303203 Stage 5 to 8 on the Virtual Bench (FR-P26-NU-002)", () => {
           }
         }
       }
-      // Stage 5 lights the whole Tier 1 row; Stage 8 borrows LED2 for the second relay.
-      const expected = { "stage-05": [23, 25, 26, 27, 33], "stage-08": [26] };
+      // Stage 5 lights the whole Tier 1 row; Stage 8 borrows LED2 for the second relay; Stage 9 and 10 mirror Lamp/LED on LED1 (GPIO 23).
+      const expected = {
+        "stage-05": [23, 25, 26, 27, 33],
+        "stage-08": [26],
+        "stage-09": [23],
+        "stage-10": [23],
+      };
       expect([...lit].sort()).toEqual(expected[lesson.name.split("/")[1].slice(0, 8)] ?? []);
     },
   );
@@ -573,6 +684,38 @@ describe("nu-303203 Stage 5 to 8 on the Virtual Bench (FR-P26-NU-002)", () => {
     const { lcds } = benchAfter(exercise, checkOf(exercise.checks, prefix));
     expect(lcds[0].lines.map((line) => line.trimEnd())).toEqual(rows);
   });
+
+  it("Stage 9 solution writes 3 ThingSpeak fields with secrets.h and zero rate-limit warning", () => {
+    const lesson = lessonAt(9);
+    const check = checkOf(lesson.lab.deterministicChecks, "rate-limit-two");
+    const result = execute(lesson.solution, lesson.profile, check, lesson.compatMode, lesson.solutionFiles);
+    expect(result.diagnostics.filter((d) => !d.code.startsWith("nu-compat-"))).toEqual([]);
+    expect(result.networkEvents?.filter((e) => e.protocol === "thingspeak" && e.action === "writeFields")).toHaveLength(2);
+    expect(result.networkEvents?.some((e) => e.warningCode === "thingspeak-rate-limit")).toBe(false);
+  });
+
+  it("Stage 10 starter triggers blynk-flood-rate-limit while solution clears flood and runs Blynk V0-V8 + motor PWM", () => {
+    const lesson = lessonAt(10);
+    const check = checkOf(lesson.lab.deterministicChecks, "switch-and-dark-lamp");
+    const starterRun = execute(lesson.starter, lesson.profile, check, lesson.compatMode, lesson.starterFiles);
+    expect(starterRun.diagnostics.some((d) => d.code === "blynk-flood-rate-limit")).toBe(true);
+
+    const solRun = execute(lesson.solution, lesson.profile, check, lesson.compatMode, lesson.solutionFiles);
+    expect(solRun.diagnostics.filter((d) => !d.code.startsWith("nu-compat-"))).toEqual([]);
+    expect(solRun.networkEvents?.some((e) => e.warningCode === "blynk-flood-rate-limit")).toBe(false);
+    expect(solRun.networkEvents?.some((e) => e.protocol === "blynk" && e.action === "virtualWrite" && e.target === "V4" && e.payload === "1")).toBe(true);
+    const { motor } = benchAfter(lesson, check);
+    expect(motor).toEqual({ direction: "cw", speedPercent: 50 });
+
+    const ex93 = exerciseAt("lab09-3-motor-ena-errata");
+    const r93 = execute(ex93.solution, ex93.profile, ex93.checks[0], ex93.compatMode, ex93.solutionFiles);
+    expect(r93.networkEvents?.some((e) => e.protocol === "blynk" && e.action === "inbound-analog" && e.target === "GPIO4")).toBe(true);
+    expect(benchAfter(ex93, ex93.checks[0]).motor).toEqual({ direction: "cw", speedPercent: 50 });
+
+    const ex92 = exerciseAt("lab09-2-direct-pin2-activelow");
+    const r92 = execute(ex92.solution, ex92.profile, ex92.checks[0], ex92.compatMode, ex92.solutionFiles);
+    expect(r92.networkEvents?.some((e) => e.protocol === "blynk" && e.action === "inbound-digital" && e.target === "GPIO2")).toBe(true);
+  });
 });
 
 describe("tracks/iot/circuits/*.diagram.json", () => {
@@ -586,7 +729,7 @@ describe("tracks/iot/circuits/*.diagram.json", () => {
     const fileOf = (lesson) => lesson.lab.diagramPath.split("/").at(-1);
     expect([...new Set(iotTrackLessons.map(fileOf))].sort()).toEqual(files);
     for (const lesson of iotTrackLessons) {
-      expect(fileOf(lesson) === TIER2_CIRCUIT, lesson.name).toBe(lesson.lab.benchTier === 2);
+      expect(fileOf(lesson) === TIER2_CIRCUIT, lesson.name).toBe(lesson.lab.benchTier >= 2);
     }
   });
 

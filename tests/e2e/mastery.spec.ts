@@ -67,7 +67,7 @@ test("Stage 0 from first step to review: badge, checklist, map, logbook and home
     if (reload) await page.reload();
     const map = await openMap(page);
     await expect(map.getByText("ผ่านชุดตรวจ E3")).toHaveCount(1);
-    await expect(map.getByText("ยังไม่เริ่ม")).toHaveCount(6);
+    await expect(map.getByText("ยังไม่เริ่ม")).toHaveCount(8);
     const log = map.getByRole("region", { name: "สมุดบันทึกแล็บ" }).getByRole("listitem");
     await expect(log).toHaveCount(2);
     await expect(log.first()).toContainText("ผ่านชุดตรวจครบทุกกรณี");
@@ -84,7 +84,7 @@ test("Stage 0 from first step to review: badge, checklist, map, logbook and home
   await expect(page).toHaveURL("/");
   const next = page.getByRole("link", { name: "เรียนต่อ Stage 1" });
   await expect(next).toHaveAttribute("href", "/learn/c-cpp/university-c/stage-01-types-memory-buffer?tier=2");
-  await expect(homeCard(page, "ภาษา C มาตรฐาน")).toContainText("ผ่านแล้ว 1/7 ด่าน");
+  await expect(homeCard(page, "ภาษา C มาตรฐาน")).toContainText("ผ่านแล้ว 1/9 ด่าน");
   await expect(page.locator("form [data-passed]")).toHaveCount(1);
   await expect(page.locator("form [data-sealed]")).toHaveCount(0);
   await expect(cardsLink).toHaveAccessibleName("การ์ดสะสม ถึงรอบทบทวน 2 ใบ");

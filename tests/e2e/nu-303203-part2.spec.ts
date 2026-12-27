@@ -28,12 +28,12 @@ for (const theme of ["light", "dark"] as const) {
   test.describe(theme, () => {
     test.beforeEach(({ page }) => page.addInitScript((value) => localStorage.setItem("theme", value), theme));
 
-    test("the nine-stage home card fits, lines its radio up with the others and keeps the CTA in view", async ({ page }) => {
+    test("the eleven-stage home card fits, lines its radio up with the others and keeps the CTA in view", async ({ page }) => {
       await page.goto("/");
       const cards = page.locator("form fieldset:first-of-type label");
       await expect(cards).toHaveCount(3);
       const lab = cards.filter({ hasText: "แล็บ 303203" });
-      await expect(lab).toContainText("9 ด่าน");
+      await expect(lab).toContainText("11 ด่าน");
       const boxes = await cards.evaluateAll((nodes) =>
         nodes.map((card) => {
           const circle = card.querySelector("span[aria-hidden=true].size-4") as HTMLElement;
@@ -148,16 +148,17 @@ for (const theme of ["light", "dark"] as const) {
       await fits(page);
     });
 
-    test("/cards shows the lab track's 14 cards, each leading into the lab track", async ({ page }) => {
+    test("/cards shows the lab track's 18 cards, each leading into the lab track", async ({ page }) => {
       await page.goto("/cards");
       await page.getByRole("button", { name: "แล็บ ม.น. 303203", exact: true }).click();
       const cards = page.locator('li[id^="CARD-"]');
-      await expect(cards).toHaveCount(14);
-      const hrefs = await cards.getByRole("link", { name: /^ไปด่าน Stage \d →$/ }).evaluateAll((links) =>
-        links.map((link) => [link.getAttribute("href") ?? "", link.textContent?.match(/\d/)?.[0]]),
+      await expect(cards).toHaveCount(18);
+      const hrefs = await cards.getByRole("link", { name: /^ไปด่าน Stage \d+ →$/ }).evaluateAll((links) =>
+        links.map((link) => [link.getAttribute("href") ?? "", link.textContent?.match(/\d+/)?.[0]]),
       );
-      expect(hrefs).toHaveLength(14);
-      for (const [href, stage] of hrefs) expect(href).toMatch(new RegExp(`^${TRACK}/stage-0${stage}-`));
+      expect(hrefs).toHaveLength(18);
+      for (const [href, stage] of hrefs)
+        expect(href).toMatch(new RegExp(`^${TRACK}/stage-${String(stage).padStart(2, "0")}-`));
       expect(await overflow(page)).toBe(0);
       // The resistor card is Stage 0 on the IoT track and Stage 5 here.
       await page.locator("#CARD-HW-RESISTOR-220").getByRole("link").click();

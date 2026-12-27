@@ -90,6 +90,8 @@ for (const [stage, slug] of [
   "stage-06-lab05-relay-serial",
   "stage-07-lab06-l298n-motor-pwm-lcd",
   "stage-08-lab07-ldr-adc-lux-lcd",
+  "stage-09-lab08-thingspeak-cloud",
+  "stage-10-lab09-blynk-iot",
 ].entries()) {
   test(`Stage ${stage}: every try button opens the exercise it names`, { tag: "@desktop" }, async ({ page }) => {
     // Full depth: the deep notes are open, and so are the tabs of the harder exercises.
@@ -109,6 +111,6 @@ for (const [stage, slug] of [
 test("the cards page filters by the lab track", async ({ page }) => {
   await page.goto("/cards");
   await page.getByRole("button", { name: "แล็บ ม.น. 303203", exact: true }).click();
-  await expect(page.locator('li[id^="CARD-"]')).toHaveCount(14);
+  await expect(page.locator('li[id^="CARD-"]')).toHaveCount(18);
   expect(await overflow(page)).toBe(0);
 });
