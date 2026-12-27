@@ -12,7 +12,9 @@ export type CircuitAlertCode =
   | "floating-input"
   | "relay-missing-flyback"
   | "i2c-five-volt-pullup"
-  | "l298n-missing-common-gnd";
+  | "l298n-missing-common-gnd"
+  | "relay-chattering"
+  | "sensor-rail-fault";
 
 export interface CircuitAlert {
   type: "circuit-alert";
@@ -162,3 +164,154 @@ export const l298nStrappingAlert = (gpio: number, partId?: string): CircuitAlert
     `ขาควบคุม L298N ต่ออยู่กับ GPIO ${gpio} ซึ่งเป็นขา Strapping ตอนรีเซ็ตมอเตอร์อาจกระตุกหรือบอร์ดบูตไม่ขึ้น ให้ย้ายไป GPIO 17, 18 หรือ 19`,
     partId,
   );
+
+export interface RelayCommandSample {
+  op: "pinMode" | "digitalWrite";
+  pin: number;
+  level?: "HIGH" | "LOW";
+  atMs?: number;
+  step?: number;
+}
+
+export interface RelayHysteresisOptions {
+  relayGpio?: number;
+  windowMs?: number;
+  maxTransitionsInWindow?: number;
+  minDwellMs?: number;
+}
+
+export interface RelayHysteresisReport {
+  relayGpio: number;
+  transitions: number;
+  minDwellMs: number | null;
+  maxTransitionsInWindow: number;
+  chattering: boolean;
+  alerts: CircuitAlert[];
+}
+
+/** Detects rapid relay toggling caused by missing hysteresis (deadband) around a sensor threshold. */
+export function analyzeRelayHysteresis(
+  commands: readonly RelayCommandSample[],
+  options: RelayHysteresisOptions = {},
+): RelayHysteresisReport {
+  const relayGpio = options.relayGpio ?? 16;
+  const windowMs = options.windowMs ?? 2000;
+  const maxAllowed = options.maxTransitionsInWindow ?? 4;
+  const minDwellThreshold = options.minDwellMs ?? 500;
+
+  const writes = commands
+    .filter((c) => c.op === "digitalWrite" && c.pin === relayGpio && c.level !== undefined)
+    .map((c, idx) => ({ level: c.level as "HIGH" | "LOW", atMs: c.atMs ?? 0, order: c.step ?? idx }))
+    .sort((a, b) => a.atMs - b.atMs || a.order - b.order);
+
+  const times: number[] = [];
+  let prev: "HIGH" | "LOW" | undefined;
+  for (const w of writes) {
+    if (prev !== undefined && w.level !== prev) times.push(w.atMs);
+    prev = w.level;
+  }
+
+  let minDwellMs: number | null = null;
+  let maxInWindow = 0;
+  let left = 0;
+  for (let right = 0; right < times.length; right++) {
+    const now = times[right] as number;
+    if (right > 0) {
+      const dwell = now - (times[right - 1] as number);
+      minDwellMs = minDwellMs === null ? dwell : Math.min(minDwellMs, dwell);
+    }
+    while (now - (times[left] as number) > windowMs) left++;
+    maxInWindow = Math.max(maxInWindow, right - left + 1);
+  }
+
+  const chattering =
+    maxInWindow >= maxAllowed ||
+    (times.length >= 3 && minDwellMs !== null && minDwellMs < minDwellThreshold);
+
+  const alerts: CircuitAlert[] = chattering
+    ? [
+        alert(
+          "relay-chattering",
+          "caution",
+          relayGpio,
+          `รีเลย์ที่ GPIO ${relayGpio} สลับสถานะถี่เกินไป (${times.length} ครั้ง, ช่วงสั้นสุด ${minDwellMs ?? 0} ms) ควรเพิ่มแถบ Hysteresis (Deadband) เพื่อป้องกันหน้าสัมผัสสึกหรอ`,
+        ),
+      ]
+    : [];
+
+  return {
+    relayGpio,
+    transitions: times.length,
+    minDwellMs,
+    maxTransitionsInWindow: maxInWindow,
+    chattering,
+    alerts,
+  };
+}
+
+export interface SensorFault {
+  gpio: number;
+  raw: number;
+  reason: "short-gnd" | "open-rail";
+}
+
+export interface SensorSanityOptions {
+  sensorPins?: readonly number[];
+  lowRail?: number;
+  highRail?: number;
+  relayEnergized?: boolean;
+  relayGpio?: number;
+}
+
+export interface SensorSanityReport {
+  faults: SensorFault[];
+  failSafeActive: boolean;
+  alerts: CircuitAlert[];
+}
+
+/** Checks 12-bit analog sensors for shorted (0) or open/rail (4095) faults and verifies fail-safe relay state. */
+export function checkSensorSanity(
+  analogLevels: Readonly<Record<number, number>>,
+  options: SensorSanityOptions = {},
+): SensorSanityReport {
+  const lowRail = options.lowRail ?? 0;
+  const highRail = options.highRail ?? 4095;
+  const relayEnergized = options.relayEnergized ?? false;
+  const relayGpio = options.relayGpio ?? 16;
+  const pins =
+    options.sensorPins ??
+    Object.keys(analogLevels)
+      .map(Number)
+      .sort((a, b) => a - b);
+
+  const faults: SensorFault[] = [];
+  for (const gpio of pins) {
+    const raw = analogLevels[gpio];
+    if (raw === undefined) continue;
+    if (raw <= lowRail) faults.push({ gpio, raw, reason: "short-gnd" });
+    else if (raw >= highRail) faults.push({ gpio, raw, reason: "open-rail" });
+  }
+
+  if (faults.length === 0) return { faults, failSafeActive: false, alerts: [] };
+
+  const failSafeActive = !relayEnergized;
+  const alerts: CircuitAlert[] = faults.map((f) => {
+    const kindTh = f.reason === "short-gnd" ? "ลัดวงจรลง GND (ค่า 0)" : "สายหลุดหรือติดรางไฟ 3.3 V (ค่า 4095)";
+    if (failSafeActive) {
+      return alert(
+        "sensor-rail-fault",
+        "caution",
+        f.gpio,
+        `เซนเซอร์ที่ GPIO ${f.gpio} ผิดปกติ: ${kindTh} แต่ระบบตัดรีเลย์ที่ GPIO ${relayGpio} เข้าโหมด Fail-Safe แล้ว`,
+      );
+    }
+    return alert(
+      "sensor-rail-fault",
+      "danger",
+      f.gpio,
+      `เซนเซอร์ที่ GPIO ${f.gpio} ผิดปกติ: ${kindTh} ขณะที่รีเลย์ที่ GPIO ${relayGpio} ยังทำงานอยู่ เสี่ยงสั่งโหลดค้าง ควรตัดรีเลย์เข้าสถานะ Fail-Safe`,
+    );
+  });
+
+  return { faults, failSafeActive, alerts };
+}

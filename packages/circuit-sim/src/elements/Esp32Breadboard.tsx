@@ -49,6 +49,8 @@ export interface Esp32BreadboardProps {
   blynkInputs?: readonly BlynkInput[];
   /** Fires when the learner toggles a Blynk control in Tier 3 inspector. */
   onBlynkInputsChange?: (next: BlynkInput[]) => void;
+  /** Explicitly show or hide Blynk simulation controls inside Tier 3 inspector. */
+  showBlynkControls?: boolean;
 }
 
 // The board draws at 1:1 (360 user units = 360 px, scrolling on narrow screens) so 11-unit labels render at 11 px.
@@ -202,6 +204,7 @@ export function Esp32Breadboard({
   networkEvents,
   blynkInputs,
   onBlynkInputsChange,
+  showBlynkControls,
 }: Esp32BreadboardProps) {
   const tier2 = benchTier > 1;
   const inLesson = (...gpios: number[]) =>
@@ -419,6 +422,7 @@ export function Esp32Breadboard({
           events={networkEvents ?? []}
           blynkInputs={blynkInputs}
           onBlynkInputsChange={onBlynkInputsChange}
+          showBlynkControls={showBlynkControls}
         />
       )}
 

@@ -308,4 +308,36 @@ describe("<Esp32Breadboard benchTier={3} /> Network Inspector (FR-P3-NET-001)", 
     expect(html).toContain("Analog Pin 4");
     expect(html).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|[Gg]radient|box-shadow|\u2014/);
   });
+
+  it("hides Blynk controls on ThingSpeak-only runs and obeys explicit showBlynkControls (EC1)", () => {
+    const thingSpeakOnly = [
+      { atMs: 0, step: 1, protocol: "thingspeak" as const, action: "writeFields", target: "channel:1", status: 200 },
+    ];
+    const autoHidden = renderToStaticMarkup(
+      <Esp32Breadboard benchTier={3} networkEvents={thingSpeakOnly} onBlynkInputsChange={() => {}} />,
+    );
+    expect(autoHidden).toContain("ThingSpeak");
+    expect(autoHidden).not.toContain("แผงจำลองคำสั่ง Blynk");
+
+    const forcedHidden = renderToStaticMarkup(
+      <Esp32Breadboard
+        benchTier={3}
+        networkEvents={[{ atMs: 0, step: 1, protocol: "blynk", action: "begin", target: "blynk.cloud" }]}
+        blynkInputs={[{ kind: "virtual", pin: 0, value: 1 }]}
+        showBlynkControls={false}
+        onBlynkInputsChange={() => {}}
+      />,
+    );
+    expect(forcedHidden).not.toContain("แผงจำลองคำสั่ง Blynk");
+
+    const forcedShown = renderToStaticMarkup(
+      <Esp32Breadboard
+        benchTier={3}
+        networkEvents={thingSpeakOnly}
+        showBlynkControls={true}
+        onBlynkInputsChange={() => {}}
+      />,
+    );
+    expect(forcedShown).toContain("แผงจำลองคำสั่ง Blynk");
+  });
 });

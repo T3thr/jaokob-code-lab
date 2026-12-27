@@ -10,7 +10,20 @@ import {
   type Tier2State,
 } from "./hal/esp32-hal.ts";
 import { type LedBranch, solveCircuit } from "./solver/dc-nodal-solver.ts";
-import type { CircuitAlert } from "./solver/safety-guards.ts";
+import {
+  analyzeRelayHysteresis,
+  type CircuitAlert,
+  checkSensorSanity,
+  type RelayHysteresisReport,
+  type SensorSanityReport,
+} from "./solver/safety-guards.ts";
+
+export interface BenchSafetyChecks {
+  hysteresis?: boolean;
+  sensorSanity?: boolean;
+  relayGpio?: number;
+  sensorPins?: readonly number[];
+}
 
 export interface BenchState {
   snapshot: CircuitPinSnapshot;
@@ -18,6 +31,10 @@ export interface BenchState {
   alerts: CircuitAlert[];
   /** Present once a Tier 2 bench, hardware events or ADC levels are in play. */
   tier2?: Tier2State;
+  /** Present only when options.safetyChecks.hysteresis is enabled. */
+  hysteresis?: RelayHysteresisReport;
+  /** Present only when options.safetyChecks.sensorSanity is enabled. */
+  sensorSanity?: SensorSanityReport;
 }
 
 export interface BenchOptions {
@@ -32,6 +49,8 @@ export interface BenchOptions {
   analogLevels?: Readonly<Record<number, number>>;
   /** The circuit to check instead of the default bench wiring. */
   diagram?: CircuitDiagram;
+  /** Opt-in Wave 26 safety analyzers; omitted keeps alerts 100% unchanged for existing lessons. */
+  safetyChecks?: BenchSafetyChecks;
 }
 
 /**
@@ -88,8 +107,28 @@ export function simulateBench(
     hal.pins(),
     pressed,
   );
+  const extraAlerts: CircuitAlert[] = [];
+  let hysteresis: RelayHysteresisReport | undefined;
+  let sensorSanity: SensorSanityReport | undefined;
+  if (options.safetyChecks) {
+    const relayGpio = options.safetyChecks.relayGpio ?? 16;
+    if (options.safetyChecks.hysteresis) {
+      hysteresis = analyzeRelayHysteresis(commands, { relayGpio });
+      extraAlerts.push(...hysteresis.alerts);
+    }
+    if (options.safetyChecks.sensorSanity) {
+      const relayPin = hal.pinState(relayGpio);
+      const relayEnergized = relayPin.mode === "OUTPUT" && relayPin.level === "LOW";
+      sensorSanity = checkSensorSanity(analogLevels, {
+        sensorPins: options.safetyChecks.sensorPins,
+        relayEnergized,
+        relayGpio,
+      });
+      extraAlerts.push(...sensorSanity.alerts);
+    }
+  }
   const seen = new Set<string>();
-  const alerts = [...halAlerts, ...circuitAlerts].filter((a) => {
+  const alerts = [...halAlerts, ...circuitAlerts, ...extraAlerts].filter((a) => {
     const key = `${a.code}:${a.gpio}:${a.partId ?? ""}`;
     if (seen.has(key)) return false;
     seen.add(key);
@@ -108,5 +147,12 @@ export function simulateBench(
     tier > 1 ||
     hardwareEvents.some((e) => e.device !== "adc" && e.device !== "wifi") ||
     Object.keys(analogLevels).length > 0;
-  return { snapshot, branches, alerts, ...(hasTier2 ? { tier2: hal.tier2() } : {}) };
+  return {
+    snapshot,
+    branches,
+    alerts,
+    ...(hasTier2 ? { tier2: hal.tier2() } : {}),
+    ...(hysteresis ? { hysteresis } : {}),
+    ...(sensorSanity ? { sensorSanity } : {}),
+  };
 }

@@ -22,6 +22,8 @@ export interface Tier3NetworkProps {
   events: readonly BenchNetworkEvent[];
   blynkInputs?: readonly BlynkInput[];
   onBlynkInputsChange?: (next: BlynkInput[]) => void;
+  /** Explicitly show or hide Blynk simulation controls; omitted auto-detects from inputs/events. */
+  showBlynkControls?: boolean;
 }
 
 const WARNING_LABEL: Record<string, string> = {
@@ -80,8 +82,13 @@ function readInputValue(list: readonly BlynkInput[], kind: BlynkInput["kind"], p
  * (Wi-Fi, HTTP, MQTT, ESP-NOW, ThingSpeak, Blynk) with TLS/plaintext badges, rate-limit alerts,
  * and interactive Blynk virtual/digital/analog test controls.
  */
-export function Tier3Network({ events, blynkInputs = [], onBlynkInputsChange }: Tier3NetworkProps) {
+export function Tier3Network({ events, blynkInputs = [], onBlynkInputsChange, showBlynkControls }: Tier3NetworkProps) {
   const warnings = [...new Set(events.flatMap((e) => (e.warningCode ? [e.warningCode] : [])))];
+  const blynkVisible =
+    Boolean(onBlynkInputsChange) &&
+    (showBlynkControls !== undefined
+      ? showBlynkControls
+      : blynkInputs.length > 0 || events.some((e) => e.protocol === "blynk"));
   const hasMqttTls = events.some((e) => e.protocol === "mqtt" && e.secure === true);
   const hasMqttPlain = events.some(
     (e) => e.protocol === "mqtt" && (e.warningCode === "mqtt-plaintext-1883" || e.target.endsWith(":1883")),
@@ -157,7 +164,7 @@ export function Tier3Network({ events, blynkInputs = [], onBlynkInputsChange }: 
         </div>
       )}
 
-      {onBlynkInputsChange && (
+      {blynkVisible && (
         <fieldset
           aria-label="แผงจำลองคำสั่ง Blynk"
           style={{
